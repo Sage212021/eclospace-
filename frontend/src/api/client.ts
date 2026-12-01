@@ -7863,6 +7863,8 @@ export interface CatalogueItem {
   isBackCatalogue: boolean;
   summary: string | null;
   hasCover: boolean;
+  // Vrai si une légende / informations conformes ont été installées sur la fiche.
+  hasLegend: boolean;
   // Légende bilingue (fiche partageable) — demande opérateur 19/11/2026.
   summaryEn: string | null;
   isbn: string | null;

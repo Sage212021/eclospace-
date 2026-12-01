@@ -56,6 +56,9 @@ type Row = {
   isBackCatalogue: boolean;
   summary: string | null;
   hasCover: boolean;
+  // Vrai dès qu'une légende / informations conformes (bilingue) ont été installées
+  // sur la fiche — sert au contrôle « couverture OK mais légende manquante ».
+  hasLegend: boolean;
   // Légende bilingue (fiche partageable) — demande opérateur 19/11/2026.
   summaryEn: string | null;           // synopsis anglais
   isbn: string | null;                // ISBN imprimé (fiche)
@@ -171,6 +174,10 @@ export default async function catalogueRoutes(fastify: FastifyInstance) {
         isBackCatalogue: w.isBackCatalogue,
         summary: w.summary,
         hasCover: withCover.has(w.id),
+        hasLegend: Boolean(
+          w.legendPages != null || w.summaryEn || w.legendCollectionFr || w.legendCollectionEn ||
+          w.legendGenreFr || w.legendGenreEn || w.legendIsbn || w.legendAuthor,
+        ),
         summaryEn: w.summaryEn,
         isbn,
         pages,

@@ -14,6 +14,7 @@ import {
 } from "../api/client";
 import { BulkCoverUpload } from "../components/BulkCoverUpload";
 import { MissingCoversWorklist } from "../components/MissingCoversWorklist";
+import { MissingLegendsWorklist } from "../components/MissingLegendsWorklist";
 import { ShareCatalogueDialog } from "../components/ShareCatalogueDialog";
 import type { ShareLang } from "../lib/catalogueShareCard";
 
@@ -160,6 +161,7 @@ export function CataloguePage({ onOpenManuscript, canAdmin, canUploadCovers }: {
       </div>
 
       {canUploadCovers && <MissingCoversWorklist reloadToken={reloadTick} />}
+      {canUploadCovers && <MissingLegendsWorklist reloadToken={reloadTick} />}
       {canUploadCovers && <BulkCoverUpload onDone={() => setReloadTick((t) => t + 1)} />}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>

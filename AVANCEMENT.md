@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 — Catalogue : listes « à compléter » (sans couverture + couverture sans légende) (D-080)
+- **Demande opérateur** : les deux listes — ouvrages sans couverture, et ouvrages avec couverture mais sans légende / informations conformes.
+- La liste « sans couverture » existait déjà (`MissingCoversWorklist`). **Ajout** de la 2ᵉ : backend `catalogue.ts` expose `hasLegend` (vrai dès qu'un champ de légende bilingue est renseigné) ; frontend `MissingLegendsWorklist` (`hasCover && !hasLegend`, groupé par catégorie, export CSV avec ISBN), sous la liste des couvertures manquantes (page Catalogue, gardé par `canUploadCovers`).
+- Vérifs : `catalogue-legend` 7/7 (+2 assertions `hasLegend`) ; tsc back+front + build front au vert. Note « Nouveauté » (MKT/COM/INFOG/DIRED/DG).
+- **Remarque** : pas d'accès à la base de production depuis la session → livré comme fonctionnalité live/à jour dans l'app (données du catalogue en temps réel).
+
 ### 23/11/2026 (suite) — Clôture de l'étape réception depuis la carte + correctif blocage (D-079)
 - **Retour opérateur** : « remise à l'auteur ✓ validée mais réception toujours EN COURS — incohérent ». Cause : les ✓ = sous-opérations faites ; l'étape attend la validation finale, dont le bouton est loin de la carte de réception.
 - **Correctif** : une fois le travail terminal fait (remise à l'auteur / entrée en stock), un **encadré doré « ✓ terminé — il reste à clôturer l'étape » + bouton de validation** apparaît DANS la carte de réception (`PrintingSection` `onCloseStep`/`stepCloseLabel` ; `validateStep` → confirmation → suite). Proposé seulement si l'étape courante est la réception et que l'utilisateur peut clôturer. Le panneau habituel reste disponible.

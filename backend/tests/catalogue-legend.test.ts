@@ -84,6 +84,20 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(row.isbn).toBe("978-9956-0-7767-0");
     expect(row.authorDisplay).toBe("Tchebal Dafrik");
     expect(row.pricePublic).toBe(2500);
+    // Contrôle du catalogue : un ouvrage dont la légende est installée est marqué hasLegend.
+    expect(row.hasLegend).toBe(true);
+  });
+
+  it("marque hasLegend = false pour un ouvrage sans légende installée", async () => {
+    // Un ouvrage du catalogue général (import en masse) sans légende bilingue.
+    const res = await app.inject({ method: "GET", url: "/api/v1/catalogue", headers: { cookie: adminCookie } });
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { reference: string; hasLegend: boolean }[];
+    const withLegend = items.filter((r) => r.hasLegend);
+    const withoutLegend = items.filter((r) => !r.hasLegend);
+    // Les 5 légendes installées sont marquées ; le reste du catalogue ne l'est pas.
+    expect(withLegend.length).toBeGreaterThanOrEqual(5);
+    expect(withoutLegend.length).toBeGreaterThan(0);
   });
 
   it("enregistre le synopsis anglais sans toucher au résumé français", async () => {

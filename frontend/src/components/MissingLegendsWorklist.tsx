@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCatalogue, type CatalogueItem } from "../api/client";
-import { printCatalogueWorklist } from "../lib/print";
+import { printCatalogueCollectionForm } from "../lib/print";
+
+// Éléments à FOURNIR pour compléter la légende / les informations conformes d'un
+// ouvrage (ordre identique dans le CSV et le formulaire imprimé).
+const LEGEND_FIELDS = [
+  "Résumé (français)",
+  "Résumé (anglais)",
+  "Collection",
+  "Genre / catégorie",
+  "Nombre de pages",
+  "ISBN officiel",
+  "Nom d'auteur en couverture (si pseudonyme)",
+  "Prix public (FCFA)",
+  "Observations",
+];
 
 // Liste de travail « légendes / informations manquantes » (demande opérateur) :
 // recense les ouvrages du catalogue qui ONT une couverture mais n'ont PAS encore
@@ -54,23 +68,25 @@ export function MissingLegendsWorklist({ reloadToken }: { reloadToken?: number }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [missing]);
 
+  // CSV « à compléter » : identité pré-remplie + une colonne VIDE par élément à
+  // fournir. À envoyer à un tiers (Excel) qui remplit puis renvoie le fichier.
   function exportCsv() {
-    const rows: string[][] = [["Titre", "Auteur(s)", "Catégorie", "Référence", "ISBN", "Année"]];
+    const rows: string[][] = [["Titre", "Auteur(s)", "Catégorie", "Référence", "ISBN actuel", ...LEGEND_FIELDS.map((f) => `${f} (à remplir)`)]];
     for (const [cat, list] of byCategory) {
-      for (const it of list) rows.push([it.title, it.authors.join(", "), cat, it.reference, it.isbn ?? "", it.year ? String(it.year) : ""]);
+      for (const it of list) rows.push([it.title, it.authors.join(", "), cat, it.reference, it.isbn ?? "", ...LEGEND_FIELDS.map(() => "")]);
     }
-    download(`legendes-manquantes-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+    download(`legendes-a-completer-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
   }
 
-  function printList() {
-    printCatalogueWorklist(
-      "Catalogue — couverture OK, légende manquante",
-      "Ouvrages qui ont déjà une couverture mais dont la légende / les informations conformes (résumé bilingue, collection, genre, pages, ISBN, auteur d'affichage) ne sont pas encore renseignées.",
+  function printForm() {
+    printCatalogueCollectionForm(
+      "Catalogue — informations à compléter (légendes)",
+      "Pour chaque ouvrage ci-dessous (couverture déjà disponible), merci de fournir les éléments manquants, puis de retourner ce document.",
       byCategory.map(([category, list]) => ({
         category,
         items: list.map((it) => ({ title: it.title, authors: it.authors.join(", "), reference: it.reference, isbn: it.isbn, year: it.year })),
       })),
-      { withIsbn: true },
+      LEGEND_FIELDS,
     );
   }
 
@@ -83,8 +99,8 @@ export function MissingLegendsWorklist({ reloadToken }: { reloadToken?: number }
           📝 Couverture OK, légende manquante <span style={{ color: missing.length ? "var(--eclosion-retard, #C4661F)" : "var(--positive, #2F7D4A)", fontWeight: 700 }}>({missing.length})</span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          {missing.length > 0 && <button onClick={printList} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>🖨 Imprimer</button>}
-          {missing.length > 0 && <button onClick={exportCsv} style={{ background: "var(--eclosion, #D9B21A)", color: "#0B0B0C", border: "none", borderRadius: 8, padding: "6px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>⬇ Exporter la liste (CSV)</button>}
+          {missing.length > 0 && <button onClick={printForm} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>📋 Fiche à compléter (impression / PDF)</button>}
+          {missing.length > 0 && <button onClick={exportCsv} style={{ background: "var(--eclosion, #D9B21A)", color: "#0B0B0C", border: "none", borderRadius: 8, padding: "6px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>⬇ Télécharger à compléter (Excel/CSV)</button>}
           <button onClick={() => setOpen((v) => !v)} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>{open ? "Masquer ▴" : "Voir la liste ▾"}</button>
         </div>
       </div>

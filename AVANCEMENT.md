@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Listes du catalogue en « fiches à compléter » (collecte tiers) (D-082)
+- **Demande opérateur** : pouvoir envoyer la liste à quelqu'un pour qu'il **fournisse** les informations manquantes (téléchargeable + à remplir).
+- `print.ts` : `printCatalogueCollectionForm(heading, intro, groups, fields)` — document maison, identité pré-remplie + une **ligne vide par élément** à fournir, par catégorie.
+- `MissingLegendsWorklist` (résumé FR/EN, collection, genre, pages, ISBN officiel, auteur couverture, prix, observations) et `MissingCoversWorklist` (lien/source couverture, fournie oui/non, observations) : bouton « 📋 Fiche à compléter (PDF) » + l'export **CSV passe en mode « à compléter »** (identité + colonnes vides « … (à remplir) »), renommé « ⬇ Télécharger à compléter (Excel/CSV) ».
+- Vérifs : tsc front + build front au vert. Note « Nouveauté » (MKT/COM/INFOG/DIRED/DG). Purement frontend.
+
 ### 01/12/2026 (suite) — Listes de contrôle du catalogue imprimables (document maison) (D-081)
 - **Demande opérateur** : « rends ces listes imprimables en document maison ».
 - `print.ts` : `printCatalogueWorklist(heading, intro, groups, {withIsbn})` (gabarit maison `openPrintWindow` : en-tête/logo Éclosion, date, total ; tableau groupé par catégorie). Bouton « 🖨 Imprimer » ajouté aux deux worklists (couvertures sans ISBN ; légendes avec ISBN), à côté de l'export CSV. Imprimable / « Enregistrer en PDF ».

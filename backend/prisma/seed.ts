@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-fiches-a-completer",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : envoyer une « fiche à compléter » à remplir par un tiers",
+      body: "Les listes de contrôle du catalogue deviennent des FORMULAIRES à compléter, à envoyer à quelqu'un pour qu'il fournisse les informations manquantes. Deux boutons : « 📋 Fiche à compléter (impression / PDF) » produit un document maison où, sous chaque ouvrage (déjà identifié : titre, auteur, référence, ISBN), figurent des lignes vides à remplir — pour les légendes : résumé FR, résumé EN, collection, genre, pages, ISBN officiel, nom d'auteur en couverture, prix, observations ; pour les couvertures : lien/source de la couverture, fournie (oui/non), observations. « ⬇ Télécharger à compléter (Excel/CSV) » donne le même contenu en tableau Excel, avec une colonne vide par information : la personne remplit les colonnes et vous renvoie le fichier. Vous n'avez plus qu'à reporter les réponses sur les fiches.",
+      permissionModules: ["commercial", "manuscripts"],
+      departmentCodes: ["MKT", "COM", "INFOG", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-listes-imprimables",
       version: "2026.12",
       title: "Nouveauté — Catalogue : imprimer les listes « à compléter » en document maison",

@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { requirePermission } from "../lib/permissions.js";
 import { editorialIndicators, productionIndicators, commercialIndicators, financialIndicators } from "../lib/kpi.js";
 import { availableQuantity } from "../lib/stock.js";
+import { invoiceNetPayable } from "../lib/invoicing.js";
 
 // Ch. 5 : module Direction générale — agrège et restitue les données déjà
 // produites par les modules opérationnels (§5.1), ne saisit rien.
@@ -222,7 +223,7 @@ export default async function directionRoutes(fastify: FastifyInstance) {
     for (const invoice of overdueInvoices) {
       const allocated = invoice.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
       const credited = invoice.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-      const due = Number(invoice.totalTtc) - allocated - credited;
+      const due = invoiceNetPayable(invoice) - allocated - credited;
       if (due <= 0) continue;
       const daysLate = Math.floor((now.getTime() - invoice.dueDate!.getTime()) / (1000 * 60 * 60 * 24));
       alerts.push({

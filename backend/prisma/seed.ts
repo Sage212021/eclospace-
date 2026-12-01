@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-reste-a-payer-egal-nap",
+      version: "2026.12",
+      title: "Nouveauté — Factures avec retenue : le « reste à payer » = N.A.P",
+      body: "Pour une facture qui porte une retenue à la source, le client ne vous verse que le N.A.P (net à payer) — il reverse l'IR directement à l'État. Le logiciel en tient compte désormais : le « reste à payer » (et l'encours client, les relances, les états de créances) se calcule sur le N.A.P, pas sur le montant brut. Conséquence : dès que le client règle son N.A.P, la facture passe « réglée » proprement, sans laisser traîner le montant de la retenue comme s'il restait dû. Rien à faire de votre côté.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-retenue-source-base-ht-taux-libre",
       version: "2026.12",
       title: "Nouveauté — Retenue à la source : calcul sur le HT, N.A.P = HT − IR, taux libre",

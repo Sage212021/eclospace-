@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import { availableQuantity } from "./stock.js";
+import { invoiceNetPayable } from "./invoicing.js";
 
 // Ch. 5 §5.3, Ch. 20 §20.2-20.3 : le tableau de bord Direction générale et le
 // module Rapports lisent tous deux ce registre — une seule source de
@@ -203,7 +204,7 @@ export async function financialIndicators() {
   const invoicesPending = invoices.reduce((sum, invoice) => {
     const allocated = invoice.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
     const credited = invoice.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-    const due = Number(invoice.totalTtc) - allocated - credited;
+    const due = invoiceNetPayable(invoice) - allocated - credited;
     return sum + Math.max(due, 0);
   }, 0);
 

@@ -132,6 +132,23 @@ describe("commandes à facturer + validation par seuil", () => {
     expect(Number(invoice.withholdingRatePct)).toBe(0);
   });
 
+  it("mémorise le taux de retenue sur le client (pré-remplit les commandes suivantes)", async () => {
+    const order1 = await createOrder(300_000);
+    const inv = await app.inject({ method: "POST", url: `/api/v1/billing-orders/${order1.json().id}/invoice`, headers: { cookie: admin }, payload: { withholding_rate_pct: 5.5 } });
+    expect(inv.statusCode).toBe(201);
+    invoiceIds.push(inv.json().id);
+    // Le client porte désormais le taux mémorisé.
+    const cust = await prisma.customer.findUniqueOrThrow({ where: { id: customerId } });
+    expect(Number(cust.withholdingRatePct)).toBe(5.5);
+    // Une nouvelle commande du même client expose le taux mémorisé (pré-remplissage).
+    const order2 = await createOrder(200_000);
+    const list = await app.inject({ method: "GET", url: "/api/v1/billing-orders?status=pending", headers: { cookie: admin } });
+    const row = (list.json() as { id: string; customer_withholding_rate_pct?: number }[]).find((o) => o.id === order2.json().id);
+    expect(row?.customer_withholding_rate_pct).toBe(5.5);
+    // Remise à zéro pour ne pas polluer les autres tests (client partagé).
+    await prisma.customer.update({ where: { id: customerId }, data: { withholdingRatePct: 0 } });
+  });
+
   it("au-dessus du seuil : la facture attend la validation du DG, puis est validée", async () => {
     const order = await createOrder(2_000_000);
     const inv = await app.inject({ method: "POST", url: `/api/v1/billing-orders/${order.json().id}/invoice`, headers: { cookie: admin } });

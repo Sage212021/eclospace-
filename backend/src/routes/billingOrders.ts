@@ -62,6 +62,7 @@ type OrderLineRow = { id: string; description: string; quantity: number; unitPri
 function orderView(
   o: { id: string; orderNumber: string; category: string; label: string; amountHt: unknown; taxRate: unknown; discountPct?: unknown; status: string; createdAt: Date; customerId?: string; note?: string | null; lines?: OrderLineRow[] },
   customerName: string,
+  customerWithholdingRatePct: number = 0,
 ) {
   const ht = Number(o.amountHt);
   const rate = Number(o.taxRate);
@@ -76,6 +77,8 @@ function orderView(
     tax_rate: rate,
     amount_ttc: Math.round(ht * (1 + rate / 100) * 100) / 100,
     discount_pct: discount,
+    // Taux de retenue à la source I.R. mémorisé pour le client (pré-remplissage).
+    customer_withholding_rate_pct: customerWithholdingRatePct,
     status: o.status,
     created_at: o.createdAt,
     customer_id: o.customerId ?? null,
@@ -199,11 +202,11 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
     const status = q.success ? q.data.status : undefined;
     const orders = await prisma.billingOrder.findMany({
       where: { deletedAt: null, ...(status ? { status } : { status: "pending" }) },
-      include: { customer: { select: { name: true } }, lines: true },
+      include: { customer: { select: { name: true, withholdingRatePct: true } }, lines: true },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
-    return reply.send(orders.map((o) => orderView(o, o.customer.name)));
+    return reply.send(orders.map((o) => orderView(o, o.customer.name, Number(o.customer.withholdingRatePct ?? 0))));
   });
 
   // Annulation d'une commande à facturer (client qui se désiste). Ouvert au
@@ -381,6 +384,11 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
       const withholdingRatePct = parsed.data.withholding_rate_pct ?? 0;
       const invoice = await prisma.$transaction((tx) => createInvoiceFromBillingOrder(tx, id, threshold, discountPct, advance, withholdingRatePct));
       await writeAuditLog({ userId: request.user!.id, action: "create", entityType: "invoice", entityId: invoice.id, newValues: { invoiceNumber: invoice.invoiceNumber, fromBillingOrder: order.orderNumber, status: invoice.status }, ipAddress: request.ip });
+      // Mémorise le taux de retenue pour le client (uniquement si fourni
+      // explicitement) : le prochain établissement de facture le pré-remplira.
+      if (parsed.data.withholding_rate_pct !== undefined && order.customerId) {
+        await prisma.customer.update({ where: { id: order.customerId }, data: { withholdingRatePct } }).catch(() => {});
+      }
       // Facture au-dessus du seuil → décision de GOUVERNANCE : c'est le DG (ou
       // l'administrateur général) qui valide, pas la Finance. On avertit les
       // décideurs de gouvernance par une cloche, sans se notifier soi-même.

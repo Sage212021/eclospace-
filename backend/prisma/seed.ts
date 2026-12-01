@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-retenue-memorisee-par-client",
+      version: "2026.12",
+      title: "Nouveauté — Retenue à la source : le taux est mémorisé par client",
+      body: "Suite à la retenue à la source sur les factures : le taux choisi est désormais MÉMORISÉ pour le client. Quand vous établissez une facture, le sélecteur « Retenue I.R. » se pré-remplit tout seul avec le taux retenu la dernière fois pour ce client (ex. telle administration = toujours 2,2 %) — un repère « ✓ mémorisé pour ce client » l'indique. Vous pouvez toujours le modifier au cas par cas : le nouveau choix devient le taux mémorisé. Plus besoin de le ressaisir à chaque facture.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-facture-retenue-source-nap",
       version: "2026.12",
       title: "Nouveauté — Factures : retenue à la source I.R., N.A.P et montant en toutes lettres",

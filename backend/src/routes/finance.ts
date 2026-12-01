@@ -1279,19 +1279,35 @@ export default async function financeRoutes(fastify: FastifyInstance) {
       // directement dans un grand livre sans retraitement.
       const rows = [
         "type,reference,date,montant,compte_debit,compte_credit,journal,centre_analytique,piece",
-        ...invoices.map((i) =>
-          [
-            i.type,
-            i.invoiceNumber,
-            i.createdAt.toISOString(),
-            i.totalTtc,
-            i.type === "credit_note" ? SYSCOHADA_ACCOUNTS.ventesMarchandises : SYSCOHADA_ACCOUNTS.clients,
-            i.type === "credit_note" ? SYSCOHADA_ACCOUNTS.clients : SYSCOHADA_ACCOUNTS.ventesMarchandises,
-            i.type === "credit_note" ? JOURNAL_CODES.avoirs : JOURNAL_CODES.ventes,
-            "",
-            i.invoiceNumber,
-          ].join(","),
-        ),
+        ...invoices.flatMap((i) => {
+          // Facture avec RETENUE À LA SOURCE I.R. (précompte subi) : le client ne
+          // doit que le N.A.P ; la retenue est une créance sur l'État. On scinde
+          // alors l'écriture de vente : clients = N.A.P, précompte subi = retenue,
+          // ventes = TTC (411 débit N.A.P + 449 débit retenue = 707 crédit TTC).
+          const wr = Number(i.withholdingRatePct ?? 0);
+          const ttc = Number(i.totalTtc);
+          if (i.type !== "credit_note" && wr > 0) {
+            const retenue = Math.round(ttc * wr) / 100;
+            const nap = Math.round((ttc - retenue) * 100) / 100;
+            return [
+              ["invoice", i.invoiceNumber, i.createdAt.toISOString(), nap, SYSCOHADA_ACCOUNTS.clients, SYSCOHADA_ACCOUNTS.ventesMarchandises, JOURNAL_CODES.ventes, "", i.invoiceNumber].join(","),
+              ["invoice_retenue_ir", i.invoiceNumber, i.createdAt.toISOString(), retenue, SYSCOHADA_ACCOUNTS.precompteSubi, SYSCOHADA_ACCOUNTS.ventesMarchandises, JOURNAL_CODES.ventes, "", i.invoiceNumber].join(","),
+            ];
+          }
+          return [
+            [
+              i.type,
+              i.invoiceNumber,
+              i.createdAt.toISOString(),
+              i.totalTtc,
+              i.type === "credit_note" ? SYSCOHADA_ACCOUNTS.ventesMarchandises : SYSCOHADA_ACCOUNTS.clients,
+              i.type === "credit_note" ? SYSCOHADA_ACCOUNTS.clients : SYSCOHADA_ACCOUNTS.ventesMarchandises,
+              i.type === "credit_note" ? JOURNAL_CODES.avoirs : JOURNAL_CODES.ventes,
+              "",
+              i.invoiceNumber,
+            ].join(","),
+          ];
+        }),
         ...payments.map((p) => {
           const treasuryAccount = p.bankAccount?.type === "caisse" ? SYSCOHADA_ACCOUNTS.caisse : SYSCOHADA_ACCOUNTS.banque;
           const counterpartAccount = p.royaltyPayment

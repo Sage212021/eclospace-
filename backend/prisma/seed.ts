@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-retenue-source-export-comptable",
+      version: "2026.12",
+      title: "Nouveauté — Retenue à la source dans l'export comptable",
+      body: "Suite à la retenue à la source sur les factures : elle figure maintenant aussi dans l'export comptable (états finance), et plus seulement sur la facture imprimée. Pour une facture avec retenue, l'écriture de vente est scindée : le client ne doit que le N.A.P (compte clients), la retenue est portée en créance sur l'État (compte « précompte subi »), en contrepartie des ventes. Les numéros de compte restent indicatifs, à valider par le comptable comme le reste de l'export. Rien à faire de votre côté : l'export le reprend automatiquement.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-depot-legal-saisie-en-page-format-perso",
       version: "2026.12",
       title: "Nouveauté — Dépôt légal : saisie réparée (plus de blocage) + format personnalisé",

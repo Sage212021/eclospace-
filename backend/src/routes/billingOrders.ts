@@ -348,6 +348,9 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
     const parsed = z
       .object({
         discount_pct: z.number().min(0).max(100).optional(),
+        // Retenue à la source I.R. (précompte, Cameroun) — % appliqué au Total TTC
+        // quand le client est collecteur (0 = aucune ; usuels 2,2 / 5,5 / 11).
+        withholding_rate_pct: z.number().min(0).max(100).optional(),
         // Avance (acompte) versée à l'établissement : montant, libellé imprimé
         // (défaut « Avance ») et mode de paiement (code de la liste configurable).
         advance_amount: z.number().min(0).optional(),
@@ -355,7 +358,7 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
         advance_method: z.string().max(60).optional(),
       })
       .safeParse(request.body ?? {});
-    if (!parsed.success) return reply.code(400).send({ code: "validation_error", message: "Remise ou avance invalide." });
+    if (!parsed.success) return reply.code(400).send({ code: "validation_error", message: "Remise, retenue ou avance invalide." });
     const order = await prisma.billingOrder.findFirst({ where: { id, deletedAt: null } });
     if (!order) return reply.code(404).send({ code: "not_found", message: "Commande introuvable." });
     if (order.status !== "pending") return reply.code(409).send({ code: "not_pending", message: "Cette commande est déjà facturée ou annulée." });
@@ -375,7 +378,8 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
 
     const threshold = await getThreshold();
     try {
-      const invoice = await prisma.$transaction((tx) => createInvoiceFromBillingOrder(tx, id, threshold, discountPct, advance));
+      const withholdingRatePct = parsed.data.withholding_rate_pct ?? 0;
+      const invoice = await prisma.$transaction((tx) => createInvoiceFromBillingOrder(tx, id, threshold, discountPct, advance, withholdingRatePct));
       await writeAuditLog({ userId: request.user!.id, action: "create", entityType: "invoice", entityId: invoice.id, newValues: { invoiceNumber: invoice.invoiceNumber, fromBillingOrder: order.orderNumber, status: invoice.status }, ipAddress: request.ip });
       // Facture au-dessus du seuil → décision de GOUVERNANCE : c'est le DG (ou
       // l'administrateur général) qui valide, pas la Finance. On avertit les

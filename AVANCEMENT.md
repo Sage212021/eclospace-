@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Factures : retenue à la source I.R., N.A.P, montant en lettres (D-083)
+- **Demande DAF** : factures avec « Total → Retenue à la source I.R. 2,2 % → N.A.P » + net en toutes lettres. Arbitrages : au cas par cas, taux réglable (2,2 / 5,5 / 11, défaut aucune) ; base Total TTC après remise ; en lettres = N.A.P.
+- **Schéma** `Invoice.withholdingRatePct` (défaut 0) + migration `20261201120000_invoice_withholding`. Figé à l'émission.
+- **Backend** : `createInvoiceRecord`/`createInvoiceFromBillingOrder` stockent le taux ; endpoint facture accepte `withholding_rate_pct`. **Impression** : Total TTC → Retenue I.R. (taux) → N.A.P + montant NET en toutes lettres (« Arrêtée la présente facture à… francs CFA »), solde (avance) sur le N.A.P.
+- **Frontend** `BillingOrdersSection` : sélecteur « Retenue I.R. » par commande (Aucune / 2,2 / 5,5 / 11 %) + calcul immédiat → N.A.P ; proforma incluse.
+- Vérifs : `billing-orders` 41/41 (+2) ; tsc back+front + build front au vert. Note « Nouveauté » (FIN/DG). Cachet + signature déjà présents (inchangés).
+
 ### 01/12/2026 (suite) — Listes du catalogue en « fiches à compléter » (collecte tiers) (D-082)
 - **Demande opérateur** : pouvoir envoyer la liste à quelqu'un pour qu'il **fournisse** les informations manquantes (téléchargeable + à remplir).
 - `print.ts` : `printCatalogueCollectionForm(heading, intro, groups, fields)` — document maison, identité pré-remplie + une **ligne vide par élément** à fournir, par catégorie.

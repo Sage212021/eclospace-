@@ -32,6 +32,9 @@ async function createInvoiceRecord(
     // le brut (total_ht/total_tax) reste la somme des lignes. N'affecte PAS les
     // droits d'auteur (calculés au prix unitaire de chaque ligne, avant remise).
     discountPct?: number;
+    // Retenue à la source I.R. (précompte) en % (0 = aucune). Appliquée au Total TTC
+    // à l'impression ; figée ici à la création (facture immuable).
+    withholdingRatePct?: number;
     // Avance (acompte) et son libellé imprimé, + mode de paiement conservé pour
     // encaisser l'avance (ici ou à la validation d'une facture au-dessus du seuil).
     advanceAmount?: number;
@@ -68,6 +71,7 @@ async function createInvoiceRecord(
       totalTax: Math.round(totalTax * 100) / 100,
       discountPct,
       totalTtc: Math.round(totalTtc * 100) / 100,
+      withholdingRatePct: Math.max(0, Math.min(100, params.withholdingRatePct ?? 0)),
       dueDate,
       status: params.status ?? "issued",
       // Date d'émission officielle : fixée tout de suite si la facture est émise
@@ -530,6 +534,7 @@ export async function createInvoiceFromBillingOrder(
   thresholdTtc: number,
   discountPct = 0,
   advance?: { amount: number; label?: string | null; method: string },
+  withholdingRatePct = 0,
 ) {
   const order = await tx.billingOrder.findUniqueOrThrow({ where: { id: orderId }, include: { lines: true } });
   if (order.status !== "pending") throw new Error("order_not_pending");
@@ -575,6 +580,7 @@ export async function createInvoiceFromBillingOrder(
     lines,
     status,
     discountPct: clampedDiscount,
+    withholdingRatePct,
     advanceAmount,
     advanceLabel: advance?.label ?? null,
     advanceMethod: advance?.method ?? null,

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCatalogue, type CatalogueItem } from "../api/client";
-import { printCatalogueWorklist } from "../lib/print";
+import { printCatalogueCollectionForm } from "../lib/print";
+
+// Éléments à FOURNIR pour une couverture manquante (ordre identique CSV / formulaire).
+const COVER_FIELDS = [
+  "Lien ou source de la couverture",
+  "Couverture fournie (oui / non)",
+  "Observations",
+];
 
 // Liste de travail « couvertures manquantes » (demande opérateur) : recense tous
 // les ouvrages du catalogue SANS couverture, groupés par catégorie, et l'exporte
@@ -53,22 +60,25 @@ export function MissingCoversWorklist({ reloadToken }: { reloadToken?: number })
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [missing]);
 
+  // CSV « à compléter » : identité pré-remplie + colonnes vides à fournir (lien de
+  // la couverture, fournie oui/non, observations). À envoyer à un tiers.
   function exportCsv() {
-    const rows: string[][] = [["Titre", "Auteur(s)", "Catégorie", "Référence", "Année"]];
+    const rows: string[][] = [["Titre", "Auteur(s)", "Catégorie", "Référence", "Année", ...COVER_FIELDS.map((f) => `${f} (à remplir)`)]];
     for (const [cat, list] of byCategory) {
-      for (const it of list) rows.push([it.title, it.authors.join(", "), cat, it.reference, it.year ? String(it.year) : ""]);
+      for (const it of list) rows.push([it.title, it.authors.join(", "), cat, it.reference, it.year ? String(it.year) : "", ...COVER_FIELDS.map(() => "")]);
     }
-    download(`couvertures-manquantes-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+    download(`couvertures-a-fournir-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
   }
 
-  function printList() {
-    printCatalogueWorklist(
-      "Catalogue — couvertures manquantes",
-      "Ouvrages du catalogue sans couverture, par catégorie. À récupérer sur le site d'Éclosion puis à déposer via « Ajouter les couvertures en masse ».",
+  function printForm() {
+    printCatalogueCollectionForm(
+      "Catalogue — couvertures à fournir",
+      "Pour chaque ouvrage ci-dessous (sans couverture), merci d'indiquer où trouver la couverture (lien / fichier), puis de retourner ce document.",
       byCategory.map(([category, list]) => ({
         category,
         items: list.map((it) => ({ title: it.title, authors: it.authors.join(", "), reference: it.reference, year: it.year })),
       })),
+      COVER_FIELDS,
     );
   }
 
@@ -81,8 +91,8 @@ export function MissingCoversWorklist({ reloadToken }: { reloadToken?: number })
           🖼️ Couvertures manquantes <span style={{ color: missing.length ? "var(--eclosion-retard, #C4661F)" : "var(--positive, #2F7D4A)", fontWeight: 700 }}>({missing.length})</span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          {missing.length > 0 && <button onClick={printList} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>🖨 Imprimer</button>}
-          {missing.length > 0 && <button onClick={exportCsv} style={{ background: "var(--eclosion, #D9B21A)", color: "#0B0B0C", border: "none", borderRadius: 8, padding: "6px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>⬇ Exporter la liste (CSV)</button>}
+          {missing.length > 0 && <button onClick={printForm} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>📋 Fiche à compléter (impression / PDF)</button>}
+          {missing.length > 0 && <button onClick={exportCsv} style={{ background: "var(--eclosion, #D9B21A)", color: "#0B0B0C", border: "none", borderRadius: 8, padding: "6px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>⬇ Télécharger à compléter (Excel/CSV)</button>}
           <button onClick={() => setOpen((v) => !v)} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>{open ? "Masquer ▴" : "Voir la liste ▾"}</button>
         </div>
       </div>

@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-depot-legal-saisie-en-page-format-perso",
+      version: "2026.12",
+      title: "Nouveauté — Dépôt légal : saisie réparée (plus de blocage) + format personnalisé",
+      body: "Correction à l'étape « ISBN, dépôt légal et métadonnées ». 1) Le bouton « + Nouvelle fiche » (dépôt légal) ne réagissait pas sur téléphone : il ouvrait de petites fenêtres du navigateur, souvent bloquées. Désormais la saisie se fait DANS la page, dans un formulaire clair (Pays · Organisme dépositaire · Nombre d'exemplaires), pré-rempli (Cameroun · Bibliothèque Nationale · 2) et modifiable. 2) Les MENTIONS ROUGES (« La liste de contrôle n'est pas complète », « Complétude non atteinte : depot_legal_prepare ») signifiaient simplement qu'AUCUNE fiche de dépôt légal n'était encore enregistrée — ce que le bouton bloqué empêchait de faire. Une fois la fiche enregistrée, le rouge disparaît et l'étape peut être validée. 3) Dans le simulateur de poids, le menu « Format » propose maintenant « Personnalisé » : on saisit la largeur et la hauteur en millimètres pour un format hors liste.",
+      permissionModules: ["isbn", "manuscripts"],
+      departmentCodes: ["SECR", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-retenue-memorisee-par-client",
       version: "2026.12",
       title: "Nouveauté — Retenue à la source : le taux est mémorisé par client",

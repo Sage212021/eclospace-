@@ -1059,6 +1059,68 @@ export function printReceptionReport(po: PurchaseOrder, opts?: PrintOpts): void 
   openPrintWindow(`${tr("PV de réception", "Reception report")} ${po.poNumber}`, body, opts);
 }
 
+// Liste de travail du catalogue (couvertures manquantes / légendes manquantes),
+// en document maison imprimable (en-tête Éclosion). Groupée par catégorie, avec un
+// total et la date d'édition. Lecture seule — simple état à un instant T.
+export type CatalogueWorklistItem = { title: string; authors: string; reference: string; isbn?: string | null; year?: number | null };
+export function printCatalogueWorklist(
+  heading: string,
+  intro: string,
+  groups: { category: string; items: CatalogueWorklistItem[] }[],
+  opts?: PrintOpts & { withIsbn?: boolean },
+): void {
+  const withIsbn = opts?.withIsbn ?? false;
+  const total = groups.reduce((s, g) => s + g.items.length, 0);
+  const colCount = withIsbn ? 6 : 5;
+
+  const sections = groups
+    .map((g) => {
+      const rows = g.items
+        .map(
+          (it, i) => `<tr>
+        <td class="num">${i + 1}</td>
+        <td>${escapeHtml(it.title)}</td>
+        <td>${escapeHtml(it.authors || "—")}</td>
+        ${withIsbn ? `<td class="num">${escapeHtml(it.isbn ?? "—")}</td>` : ""}
+        <td class="num">${escapeHtml(it.reference)}</td>
+        <td class="r num">${it.year ?? "—"}</td>
+      </tr>`,
+        )
+        .join("");
+      return `<div style="margin-top:14px; break-inside:avoid">
+        <div style="font-size:12.5px; font-weight:700; margin-bottom:4px">${escapeHtml(g.category)} <span style="color:#6b7280; font-weight:600">(${g.items.length})</span></div>
+        <table class="lines">
+          <thead><tr>
+            <th>N°</th>
+            <th>${tr("Titre", "Title")}</th>
+            <th>${tr("Auteur(s)", "Author(s)")}</th>
+            ${withIsbn ? "<th>ISBN</th>" : ""}
+            <th>${tr("Référence", "Reference")}</th>
+            <th class="r">${tr("Année", "Year")}</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    })
+    .join("");
+
+  const body = `
+    <div class="doc__title">${escapeHtml(heading)}</div>
+    <div class="meta">
+      <span>${tr("Édité le", "Issued on")} <b class="num">${fdate(new Date())}</b></span>
+      <span>${tr("Total", "Total")} : <b class="num">${total}</b> ${tr("ouvrage(s)", "title(s)")}</span>
+    </div>
+    <div class="meta" style="margin-top:8px; font-size:11px; color:#6b7280">${escapeHtml(intro)}</div>
+    ${total === 0
+      ? `<div class="meta" style="margin-top:16px">${tr("Rien à compléter — toutes les fiches sont à jour.", "Nothing to complete — all records are up to date.")}</div>`
+      : sections}
+    <div class="meta" style="margin-top:18px; font-size:10.5px; color:#6b7280">
+      ${tr("État du catalogue à la date d'édition. Document établi au nom des Éditions Éclosion.", "Catalogue status as of the issue date. Document drawn up on behalf of Éclosion Éditions.")}
+    </div>`;
+
+  openPrintWindow(heading, body, opts);
+}
+
 const CONTRACT_TYPE_LABELS: Record<string, [string, string]> = {
   edition: ["Contrat d'édition", "Publishing contract"],
   cession: ["Contrat de cession", "Rights assignment contract"],

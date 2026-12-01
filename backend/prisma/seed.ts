@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-listes-imprimables",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : imprimer les listes « à compléter » en document maison",
+      body: "Les deux listes de contrôle du catalogue (« Couvertures manquantes » et « Couverture OK, légende manquante ») ont maintenant un bouton « 🖨 Imprimer » à côté de l'export CSV. Il produit un vrai document maison aux couleurs Éclosion (en-tête, logo, date d'édition, total), avec les ouvrages groupés par catégorie — prêt à imprimer ou à enregistrer en PDF pour le partager ou le cocher à la main. Rien d'autre à faire : la liste imprimée reflète l'état du catalogue au moment où vous cliquez.",
+      permissionModules: ["commercial", "manuscripts"],
+      departmentCodes: ["MKT", "COM", "INFOG", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-legendes-manquantes",
       version: "2026.12",
       title: "Nouveauté — Catalogue : la liste des ouvrages « à compléter » (couverture / légende)",

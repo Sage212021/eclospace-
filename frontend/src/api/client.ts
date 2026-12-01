@@ -7731,6 +7731,8 @@ export interface BillingOrder {
   tax_rate: number;
   amount_ttc: number;
   discount_pct: number;
+  // Taux de retenue à la source I.R. mémorisé pour le client (pré-remplissage).
+  customer_withholding_rate_pct?: number;
   status: "pending" | "invoiced" | "cancelled";
   created_at: string;
   customer_id?: string | null;

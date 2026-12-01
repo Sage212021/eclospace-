@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Retenue à la source : taux mémorisé par client (D-084)
+- **Demande opérateur** : « mémorise le taux par client ».
+- **Schéma** `Customer.withholdingRatePct` (défaut 0) + migration `20261201130000_customer_withholding`.
+- **Backend** : la liste des commandes expose `customer_withholding_rate_pct` ; à l'établissement d'une facture, le taux fourni est enregistré sur le client (prochain pré-remplissage). Le taux appliqué reste celui choisi (le taux client ne sert qu'au pré-remplissage).
+- **Frontend** : le sélecteur « Retenue I.R. » se pré-remplit avec le taux mémorisé du client ; repère « ✓ mémorisé pour ce client » ; modifiable (le nouveau choix est mémorisé).
+- Vérifs : `billing-orders` 42/42 (+1) ; tsc back+front + build front au vert. Note « Nouveauté » (FIN/DG).
+
 ### 01/12/2026 (suite) — Factures : retenue à la source I.R., N.A.P, montant en lettres (D-083)
 - **Demande DAF** : factures avec « Total → Retenue à la source I.R. 2,2 % → N.A.P » + net en toutes lettres. Arbitrages : au cas par cas, taux réglable (2,2 / 5,5 / 11, défaut aucune) ; base Total TTC après remise ; en lettres = N.A.P.
 - **Schéma** `Invoice.withholdingRatePct` (défaut 0) + migration `20261201120000_invoice_withholding`. Figé à l'émission.

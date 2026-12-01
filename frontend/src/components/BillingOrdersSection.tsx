@@ -104,6 +104,8 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
       setOrders(os);
       // Pré-remplit le déroulé de remise de chaque ligne avec la remise prévue sur la commande.
       setRemises((prev) => { const next = { ...prev }; for (const o of os) if (next[o.id] == null) next[o.id] = o.discount_pct ?? 0; return next; });
+      // Pré-remplit la retenue I.R. avec le taux MÉMORISÉ pour le client.
+      setWithholdings((prev) => { const next = { ...prev }; for (const o of os) if (next[o.id] == null) next[o.id] = o.customer_withholding_rate_pct ?? 0; return next; });
     }).catch(() => {});
     getPendingValidationInvoices().then(setPending).catch(() => {});
     getValidationThreshold().then((t) => setThreshold(t.threshold)).catch(() => {});
@@ -682,6 +684,9 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                           <span style={{ color: "var(--muted)" }}>
                             −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(retenue)}</span> · N.A.P <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(napFinal)}</span>
                           </span>
+                        )}
+                        {wr === (o.customer_withholding_rate_pct ?? 0) && (o.customer_withholding_rate_pct ?? 0) > 0 && (
+                          <span style={{ fontSize: 11, color: "var(--positive, #2F7D4A)" }} title="Taux mémorisé pour ce client ; modifiable ici.">✓ mémorisé pour ce client</span>
                         )}
                       </div>
                       <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap" }}>

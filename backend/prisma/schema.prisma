@@ -3994,6 +3994,9 @@ model Customer {
   creditLimit  Decimal?         @map("credit_limit") @db.Decimal(12, 2)
   taxId        String?          @map("tax_id")
   shippingZone ShippingZone?    @map("shipping_zone")
+  // Taux de retenue à la source I.R. (précompte) mémorisé pour ce client (0 = aucune) :
+  // pré-remplit le sélecteur à l'établissement d'une facture ; mis à jour au dernier choix.
+  withholdingRatePct Decimal     @default(0) @map("withholding_rate_pct") @db.Decimal(5, 2)
 
   // Lien optionnel vers l'auteur (Partenaire) quand ce client est le « miroir de
   // facturation » d'un auteur en compte d'auteur (prestation éditoriale). Permet

@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-retenue-source-base-ht-taux-libre",
+      version: "2026.12",
+      title: "Nouveauté — Retenue à la source : calcul sur le HT, N.A.P = HT − IR, taux libre",
+      body: "Ajustements demandés par le DAF sur la retenue à la source I.R. des factures : 1) l'IR se calcule désormais sur le montant HORS TAXE (HT), et non sur le TTC ; 2) le Net à payer = HT − IR ; 3) vous pouvez saisir LIBREMENT le taux (champ « Retenue I.R. % » où vous tapez la valeur voulue), avec des raccourcis 2,2 / 5,5 / 11 % pour aller vite. Le taux reste mémorisé par client. Pour vos factures de livres (sans TVA, HT = TTC) les montants sont identiques ; la différence compte dès qu'une facture porte de la TVA. La facture imprimée et l'export comptable suivent la même règle (IR sur HT, N.A.P = HT − IR).",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-retenue-source-export-comptable",
       version: "2026.12",
       title: "Nouveauté — Retenue à la source dans l'export comptable",

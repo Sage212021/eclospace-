@@ -866,8 +866,10 @@ describe("Finance et droits d'auteur (Lot 5)", () => {
     expect(list.json().length).toBeGreaterThan(0);
   });
 
-  it("export comptable : facture avec retenue à la source I.R. → écriture scindée (N.A.P + précompte subi)", async () => {
+  it("export comptable : retenue I.R. calculée sur le HT (règle DAF) → écriture scindée N.A.P = HT − IR", async () => {
     const customer = await createCustomer("Client Retenue IR");
+    // Facture AVEC TVA pour prouver que l'IR porte sur le HT (1 000 000), pas sur le
+    // TTC (1 192 500) : retenue 2,2 % = 22 000 (et non 26 235). N.A.P = HT − IR = 978 000.
     const invoice = await prisma.invoice.create({
       data: {
         invoiceNumber: `FA-RET-${Date.now()}`,
@@ -876,8 +878,8 @@ describe("Finance et droits d'auteur (Lot 5)", () => {
         sourceType: "test",
         sourceId: "ret-ir",
         totalHt: 1_000_000,
-        totalTax: 0,
-        totalTtc: 1_000_000,
+        totalTax: 192_500,
+        totalTtc: 1_192_500,
         withholdingRatePct: 2.2,
         status: "issued",
       },
@@ -886,10 +888,12 @@ describe("Finance et droits d'auteur (Lot 5)", () => {
     const exp = await app.inject({ method: "POST", url: "/api/v1/accounting/exports", headers: { cookie: adminCookie }, payload: { period_key: periodKey } });
     expect(exp.statusCode).toBe(201);
     const csv = exp.json().csv as string;
-    // Le client ne doit que le N.A.P (978 000) ; la retenue (22 000) est une
-    // créance sur l'État (précompte subi 449100), en contrepartie des ventes.
+    // N.A.P = HT − IR = 978 000 (débit clients) ; retenue = 2,2 % du HT = 22 000
+    // (débit précompte subi 449100). La base est le HT, pas le TTC.
     expect(csv).toMatch(new RegExp(`^invoice,${invoice.invoiceNumber},.*,978000,411000,707000,VE,`, "m"));
     expect(csv).toMatch(new RegExp(`^invoice_retenue_ir,${invoice.invoiceNumber},.*,22000,449100,707000,VE,`, "m"));
+    // La base n'est PAS le TTC : on ne doit pas voir une retenue de 26 235 (2,2 % du TTC).
+    expect(csv).not.toContain("26235");
   });
 
   it("journalise les factures générées automatiquement dans le journal d'audit (Ch. 0 §0.3)", async () => {

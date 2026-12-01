@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Retenue à la source : base HT, N.A.P = HT − IR, taux libre (D-087)
+- **Recommandations DAF** (relayées) : « L'IR se calcule sur le HT » ; « je veux choisir mes taux » ; « net à payer = HT − IR ». Corrige l'arbitrage D-083 (base TTC).
+- **Base = HT** : `retenue = totalHt × taux` ; **N.A.P = totalHt − retenue** (montant en lettres = N.A.P). **Taux libre** : champ numérique (0–100) + raccourcis 2,2 / 5,5 / 11 % ; mémorisation par client (D-084) accepte toute valeur.
+- `printInvoice` (retenue « sur HT », N.A.P = HT − IR), `BillingOrdersSection` (calcul sur HT, champ libre), export comptable `finance.ts` (scindé sur HT).
+- Note : factures sans TVA (livres, HT = TTC) → montants inchangés ; la différence n'apparaît qu'avec TVA.
+- Vérifs : `lot5-finance` 23/23 (test renforcé AVEC TVA : retenue 22 000 sur HT, pas 26 235 sur TTC) ; `billing-orders` 42/42 ; tsc back+front + build front au vert. Note « Nouveauté » (FIN/DG).
+
 ### 01/12/2026 (suite) — Retenue à la source dans l'export comptable (D-086)
 - **Suite D-083/D-084** : la retenue figure maintenant dans l'export comptable, pas seulement sur la facture imprimée.
 - `accountingMapping.ts` : compte indicatif `precompteSubi` (449100). `finance.ts` export : pour une facture avec retenue, écriture **scindée** — N.A.P au débit clients (411), retenue au débit précompte subi (449), crédit ventes (707) pour le TTC.

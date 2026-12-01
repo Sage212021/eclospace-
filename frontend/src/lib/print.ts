@@ -480,17 +480,17 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
     </table>
     ${(() => {
       const d = Number(invoice.discountPct ?? 0);
-      // Retenue à la source I.R. (précompte, Cameroun) : % du Total TTC (après remise),
-      // N.A.P = Total TTC − retenue. Affichée uniquement si un taux est défini.
+      // Retenue à la source I.R. (précompte, Cameroun) : calculée sur le montant HORS
+      // TAXE (règle DAF, D-087). N.A.P = HT − I.R. Affichée uniquement si un taux est défini.
       const wr = Number(invoice.withholdingRatePct ?? 0);
-      const ttcNet = Number(invoice.totalTtc);
-      const retenue = wr > 0 ? Math.round(ttcNet * wr) / 100 : 0;
-      const nap = Math.round((ttcNet - retenue) * 100) / 100;
+      const htNet = Number(invoice.totalHt);
+      const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
+      const nap = Math.round((htNet - retenue) * 100) / 100;
       const wrLabel = wr.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-      // Lignes « retenue à la source → N.A.P », avec la N.A.P comme ligne finale mise
-      // en valeur (sinon c'est le Total TTC / Net à payer qui l'est).
+      // Lignes « retenue à la source (sur HT) → N.A.P », avec la N.A.P comme ligne finale
+      // mise en valeur (sinon c'est le Total TTC qui l'est).
       const napRows = wr > 0
-        ? `<div><span>${tr("Retenue à la source I.R.", "Withholding tax")} ${wrLabel} %</span><span class="num">− ${money(retenue, cur)}</span></div>
+        ? `<div><span>${tr("Retenue à la source I.R.", "Withholding tax")} ${wrLabel} % ${tr("(sur HT)", "(on net)")}</span><span class="num">− ${money(retenue, cur)}</span></div>
       <div class="ttc"><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>`
         : "";
       const ttcClass = wr > 0 ? "" : " ttc";
@@ -525,8 +525,8 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
       // en FCFA uniquement (monnaie de la maison). Mention « arrêtée la facture à… ».
       if (isCredit || String(invoice.currency ?? "XAF") !== "XAF") return "";
       const wr = Number(invoice.withholdingRatePct ?? 0);
-      const ttcNet = Number(invoice.totalTtc);
-      const netPayable = wr > 0 ? Math.round((ttcNet - Math.round(ttcNet * wr) / 100) * 100) / 100 : ttcNet;
+      const htNet = Number(invoice.totalHt);
+      const netPayable = wr > 0 ? Math.round((htNet - Math.round(htNet * wr) / 100) * 100) / 100 : Number(invoice.totalTtc);
       return `<div style="margin-top:8px; font-size:11.5px; color:#333">
         ${tr("Arrêtée la présente facture à la somme de", "This invoice is set at the sum of")} :
         <b><i>${escapeHtml(frToWords(netPayable))} ${tr("francs CFA", "CFA francs")}</i></b>.
@@ -538,8 +538,8 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
       const adv = Number(invoice.advanceAmount ?? 0);
       if (!(adv > 0) || isCredit) return "";
       const wr = Number(invoice.withholdingRatePct ?? 0);
-      const ttcNet = Number(invoice.totalTtc);
-      const netPayable = wr > 0 ? Math.round((ttcNet - Math.round(ttcNet * wr) / 100) * 100) / 100 : ttcNet;
+      const htNet = Number(invoice.totalHt);
+      const netPayable = wr > 0 ? Math.round((htNet - Math.round(htNet * wr) / 100) * 100) / 100 : Number(invoice.totalTtc);
       const solde = Math.round((netPayable - adv) * 100) / 100;
       const advLabel = invoice.advanceLabel?.trim() || tr("Avance", "Advance");
       return `<div style="margin-top:12px; display:flex; justify-content:flex-end">

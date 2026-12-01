@@ -360,10 +360,12 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
     const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(o.amount_ttc - nap)} → Total TTC ${fmt.format(nap)}.` : "";
 
     // Retenue à la source I.R. (précompte) éventuelle : % du Total TTC → N.A.P.
+    // Retenue I.R. calculée sur le HT (règle DAF) ; N.A.P = HT − I.R.
     const wr = getWithholding(o.id);
-    const retenue = wr > 0 ? Math.round(nap * wr) / 100 : 0;
-    const napFinal = Math.round((nap - retenue) * 100) / 100;
-    const withholdingLine = wr > 0 ? ` Retenue à la source I.R. ${wr} % : −${fmt.format(retenue)} → N.A.P ${fmt.format(napFinal)}.` : "";
+    const htNet = Math.round(o.amount_ht * (1 - d / 100) * 100) / 100;
+    const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
+    const napFinal = Math.round((htNet - retenue) * 100) / 100;
+    const withholdingLine = wr > 0 ? ` Retenue à la source I.R. ${wr} % sur HT ${fmt.format(htNet)} : −${fmt.format(retenue)} → N.A.P ${fmt.format(napFinal)}.` : "";
 
     // Avance (acompte) éventuelle : montant versé, bornée au NET À PAYER (N.A.P).
     const adv = getAdvance(o.id);
@@ -644,9 +646,10 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
             {orders.map((o) => {
               const d = getRemise(o.id);
               const nap = Math.round(o.amount_ttc * (1 - d / 100) * 100) / 100;
+              const htNet = Math.round(o.amount_ht * (1 - d / 100) * 100) / 100;
               const wr = getWithholding(o.id);
-              const retenue = wr > 0 ? Math.round(nap * wr) / 100 : 0;
-              const napFinal = Math.round((nap - retenue) * 100) / 100;
+              const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
+              const napFinal = Math.round((htNet - retenue) * 100) / 100;
               return (
                 <div key={o.id} style={{ ...row, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
                   <div style={{ minWidth: 0 }}>
@@ -677,9 +680,17 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                       {/* Retenue à la source I.R. (précompte) : client collecteur. */}
                       <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
                         <label style={{ color: "var(--muted)" }}>Retenue I.R.</label>
-                        <select value={wr} onChange={(e) => setWithholdings((m) => ({ ...m, [o.id]: Number(e.target.value) }))} style={{ ...inp, width: 92, padding: "6px 8px" }}>
-                          {WITHHOLDING_RATES.map((p) => <option key={p} value={p}>{p === 0 ? "Aucune" : `${p} %`.replace(".", ",")}</option>)}
-                        </select>
+                        {/* Taux LIBRE (demande DAF) : saisie directe + raccourcis usuels. */}
+                        <input type="number" min={0} max={100} step={0.01} inputMode="decimal" value={wr || ""} placeholder="0"
+                          onChange={(e) => setWithholdings((m) => ({ ...m, [o.id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))}
+                          style={{ ...inp, width: 64, padding: "6px 8px", fontFamily: "var(--font-mono)" }} />
+                        <span style={{ color: "var(--muted)" }}>%</span>
+                        {WITHHOLDING_RATES.filter((p) => p > 0).map((p) => (
+                          <button key={p} type="button" onClick={() => setWithholdings((m) => ({ ...m, [o.id]: p }))}
+                            style={{ border: "1px solid var(--line)", background: wr === p ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "2px 7px", fontSize: 11, cursor: "pointer" }}>
+                            {`${p} %`.replace(".", ",")}
+                          </button>
+                        ))}
                         {wr > 0 && (
                           <span style={{ color: "var(--muted)" }}>
                             −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(retenue)}</span> · N.A.P <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(napFinal)}</span>

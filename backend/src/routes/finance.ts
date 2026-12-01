@@ -1285,10 +1285,11 @@ export default async function financeRoutes(fastify: FastifyInstance) {
           // alors l'écriture de vente : clients = N.A.P, précompte subi = retenue,
           // ventes = TTC (411 débit N.A.P + 449 débit retenue = 707 crédit TTC).
           const wr = Number(i.withholdingRatePct ?? 0);
-          const ttc = Number(i.totalTtc);
+          const ht = Number(i.totalHt);
           if (i.type !== "credit_note" && wr > 0) {
-            const retenue = Math.round(ttc * wr) / 100;
-            const nap = Math.round((ttc - retenue) * 100) / 100;
+            // Retenue I.R. calculée sur le HT (règle DAF, D-087) ; N.A.P = HT − I.R.
+            const retenue = Math.round(ht * wr) / 100;
+            const nap = Math.round((ht - retenue) * 100) / 100;
             return [
               ["invoice", i.invoiceNumber, i.createdAt.toISOString(), nap, SYSCOHADA_ACCOUNTS.clients, SYSCOHADA_ACCOUNTS.ventesMarchandises, JOURNAL_CODES.ventes, "", i.invoiceNumber].join(","),
               ["invoice_retenue_ir", i.invoiceNumber, i.createdAt.toISOString(), retenue, SYSCOHADA_ACCOUNTS.precompteSubi, SYSCOHADA_ACCOUNTS.ventesMarchandises, JOURNAL_CODES.ventes, "", i.invoiceNumber].join(","),

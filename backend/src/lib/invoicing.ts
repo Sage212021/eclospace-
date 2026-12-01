@@ -7,6 +7,20 @@ import { lookupTaxRatePct } from "./taxRate.js";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 
+// Montant NET réellement dû par le client sur une facture (D-088). Quand une
+// retenue à la source I.R. s'applique, le client ne verse que le N.A.P = HT − IR
+// (il reverse l'IR directement à l'État) ; le « reste à payer » / « soldé » doit
+// donc se calculer sur le N.A.P, pas sur le Total TTC. Sans retenue : Total TTC.
+export function invoiceNetPayable(inv: { totalTtc: unknown; totalHt?: unknown; withholdingRatePct?: unknown }): number {
+  const wr = Number(inv.withholdingRatePct ?? 0);
+  if (wr > 0) {
+    const ht = Number(inv.totalHt ?? 0);
+    const retenue = Math.round(ht * wr) / 100;
+    return Math.round((ht - retenue) * 100) / 100;
+  }
+  return Number(inv.totalTtc);
+}
+
 interface InvoiceLineInput {
   isbnId: string | null;
   manuscriptId: string | null;
@@ -134,7 +148,7 @@ export async function recordAdvancePayment(tx: Tx, invoiceId: string, amount: nu
   if (inv && inv.type === "invoice" && inv.status === "issued") {
     const allocated = inv.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
     const credited = inv.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-    if (Number(inv.totalTtc) - allocated - credited <= 0.01) {
+    if (invoiceNetPayable(inv) - allocated - credited <= 0.01) {
       await tx.invoice.update({ where: { id: invoiceId }, data: { status: "paid" } });
     }
   }

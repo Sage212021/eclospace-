@@ -896,6 +896,36 @@ describe("Finance et droits d'auteur (Lot 5)", () => {
     expect(csv).not.toContain("26235");
   });
 
+  it("reste à payer = N.A.P : une facture avec retenue est soldée dès que le client paie le N.A.P (D-088)", async () => {
+    const customer = await createCustomer("Client Solde Retenue");
+    // Facture sans TVA : HT = TTC = 1 000 000 ; retenue 2,2 % = 22 000 ; N.A.P = 978 000.
+    const invoice = await prisma.invoice.create({
+      data: {
+        invoiceNumber: `FA-NAP-${Date.now()}`,
+        type: "invoice",
+        customerId: customer.id,
+        sourceType: "test",
+        sourceId: "nap",
+        totalHt: 1_000_000,
+        totalTax: 0,
+        totalTtc: 1_000_000,
+        withholdingRatePct: 2.2,
+        status: "issued",
+      },
+    });
+    // Le client ne verse que le N.A.P (978 000) — la facture doit alors être SOLDÉE,
+    // sans 22 000 « fantômes » (l'IR est reversé à l'État, pas à la maison).
+    const pay = await app.inject({
+      method: "POST",
+      url: "/api/v1/payments",
+      headers: { cookie: adminCookie },
+      payload: { method: "cash", amount: 978_000, allocations: [{ invoice_id: invoice.id, amount: 978_000 }] },
+    });
+    expect(pay.statusCode).toBeLessThan(300);
+    const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    expect(after.status).toBe("paid");
+  });
+
   it("journalise les factures générées automatiquement dans le journal d'audit (Ch. 0 §0.3)", async () => {
     const { isbnId } = await createIsbnWithContractAndStock("Manuscrit Finance Audit", 10);
     const customer = await createCustomer("Client Audit");

@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — « Reste à payer » = N.A.P pour les factures avec retenue (D-088)
+- **Demande opérateur** : « applique le reste à payer = N.A.P » (clôt la réserve D-086). Le client ne verse que le N.A.P (il reverse l'IR à l'État).
+- **Backend** : helper `invoiceNetPayable(invoice)` (= HT − IR si retenue, sinon TTC), substitué partout où le solde dû / « soldé » / encours vient du TTC : `recordAdvancePayment`, `POST /payments` (statut réglé), échéancier, aging créances (×2), encours client (`computeCustomerOutstandingBalance`, plafond crédit), alertes direction, KPI financiers. Avoirs inchangés.
+- Vérifs : `lot5-finance` 24/24 (+1 : paiement du N.A.P 978 000 ⇒ facture « réglée ») ; dashboard/billing/governance/pilotage 79/79 ; tsc back au vert (frontend : « reste à payer » vient du serveur). Note « Nouveauté » (FIN/DG).
+
 ### 01/12/2026 (suite) — Retenue à la source : base HT, N.A.P = HT − IR, taux libre (D-087)
 - **Recommandations DAF** (relayées) : « L'IR se calcule sur le HT » ; « je veux choisir mes taux » ; « net à payer = HT − IR ». Corrige l'arbitrage D-083 (base TTC).
 - **Base = HT** : `retenue = totalHt × taux` ; **N.A.P = totalHt − retenue** (montant en lettres = N.A.P). **Taux libre** : champ numérique (0–100) + raccourcis 2,2 / 5,5 / 11 % ; mémorisation par client (D-084) accepte toute valeur.

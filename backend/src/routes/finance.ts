@@ -7,6 +7,7 @@ import { requirePermission, requireAnyPermission } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { assertPeriodOpen, PeriodClosedError, periodKeyFor } from "../lib/accountingPeriod.js";
 import { computeCustomerOutstandingBalance } from "../lib/finance.js";
+import { invoiceNetPayable } from "../lib/invoicing.js";
 import { SYSCOHADA_ACCOUNTS, JOURNAL_CODES, expenseCategoryToAccount } from "../lib/accountingMapping.js";
 import { sendMail, senderIdentity } from "../lib/mailer.js";
 import { buildInvoiceEmail } from "../lib/documentEmail.js";
@@ -277,7 +278,7 @@ export default async function financeRoutes(fastify: FastifyInstance) {
           if (!inv || inv.type !== "invoice" || inv.status !== "issued") continue;
           const allocated = inv.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
           const credited = inv.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-          const due = Number(inv.totalTtc) - allocated - credited;
+          const due = invoiceNetPayable(inv) - allocated - credited;
           if (due <= 0.01) {
             await tx.invoice.update({ where: { id: invId }, data: { status: "paid" } });
             settledInvoiceIds.push(invId);
@@ -378,8 +379,9 @@ export default async function financeRoutes(fastify: FastifyInstance) {
     const invoice = await prisma.invoice.findUnique({ where: { id } });
     if (!invoice) return reply.code(404).send({ code: "not_found", message: "Facture introuvable." });
     const sum = parsed.data.installments.reduce((s, i) => s + i.amount, 0);
-    if (sum - Number(invoice.totalTtc) > 0.01) {
-      return reply.code(400).send({ code: "schedule_exceeds_total", message: `Le total des échéances (${sum}) dépasse le montant de la facture (${invoice.totalTtc}).` });
+    const netPayable = invoiceNetPayable(invoice);
+    if (sum - netPayable > 0.01) {
+      return reply.code(400).send({ code: "schedule_exceeds_total", message: `Le total des échéances (${sum}) dépasse le montant à régler de la facture (${netPayable}).` });
     }
     await prisma.$transaction(async (tx) => {
       await tx.installment.deleteMany({ where: { invoiceId: id } });
@@ -452,7 +454,7 @@ export default async function financeRoutes(fastify: FastifyInstance) {
     for (const invoice of invoices) {
       const allocated = invoice.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
       const credited = invoice.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-      const due = Number(invoice.totalTtc) - allocated - credited;
+      const due = invoiceNetPayable(invoice) - allocated - credited;
       if (due <= 0) continue;
       const dueDate = invoice.dueDate ?? invoice.createdAt;
       const daysOverdue = (now - dueDate.getTime()) / (1000 * 60 * 60 * 24);
@@ -961,7 +963,7 @@ export default async function financeRoutes(fastify: FastifyInstance) {
     for (const invoice of invoices) {
       const allocated = invoice.paymentAllocations.reduce((s, a) => s + Number(a.amount), 0);
       const credited = invoice.creditNotes.reduce((s, c) => s + Number(c.totalTtc), 0);
-      const due = Number(invoice.totalTtc) - allocated - credited;
+      const due = invoiceNetPayable(invoice) - allocated - credited;
       if (due <= 0) continue;
       const idx = bucketIndexFor(invoice.dueDate ?? invoice.createdAt);
       if (idx !== null) windows[idx].expected_inflow += due;

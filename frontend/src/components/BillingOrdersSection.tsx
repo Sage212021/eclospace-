@@ -86,6 +86,11 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
   // Remise (%) choisie par commande, appliquée à l'établissement de la facture.
   const [remises, setRemises] = useState<Record<string, number>>({});
   const getRemise = (id: string) => remises[id] ?? 0;
+  // Retenue à la source I.R. (précompte) par commande : % appliqué au Total TTC quand
+  // le client est collecteur (0 = aucune ; usuels 2,2 / 5,5 / 11). N.A.P = TTC − retenue.
+  const [withholdings, setWithholdings] = useState<Record<string, number>>({});
+  const getWithholding = (id: string) => withholdings[id] ?? 0;
+  const WITHHOLDING_RATES = [0, 2.2, 5.5, 11];
   // Avance (acompte) par commande : montant versé + libellé imprimé + mode de
   // paiement. Saisie à l'établissement ; enregistrée comme encaissement réel.
   const [methods, setMethods] = useState<PaymentMethodDef[]>([]);
@@ -337,6 +342,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
       totalTax: String(Math.round(tax * factor * 100) / 100),
       discountPct: String(d),
       totalTtc: String(Math.round(o.amount_ttc * factor * 100) / 100),
+      withholdingRatePct: String(getWithholding(o.id)),
       dueDate: null,
       createdAt: new Date().toISOString(),
       currency: "XAF",
@@ -349,11 +355,17 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
   async function establish(o: BillingOrder) {
     const d = getRemise(o.id);
     const nap = Math.round(o.amount_ttc * (1 - d / 100) * 100) / 100;
-    const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(o.amount_ttc - nap)} → Net à payer ${fmt.format(nap)}.` : "";
+    const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(o.amount_ttc - nap)} → Total TTC ${fmt.format(nap)}.` : "";
 
-    // Avance (acompte) éventuelle : montant versé, bornée au net à payer.
+    // Retenue à la source I.R. (précompte) éventuelle : % du Total TTC → N.A.P.
+    const wr = getWithholding(o.id);
+    const retenue = wr > 0 ? Math.round(nap * wr) / 100 : 0;
+    const napFinal = Math.round((nap - retenue) * 100) / 100;
+    const withholdingLine = wr > 0 ? ` Retenue à la source I.R. ${wr} % : −${fmt.format(retenue)} → N.A.P ${fmt.format(napFinal)}.` : "";
+
+    // Avance (acompte) éventuelle : montant versé, bornée au NET À PAYER (N.A.P).
     const adv = getAdvance(o.id);
-    const advAmount = Math.min(nap, Math.max(0, Number(adv.amount) || 0));
+    const advAmount = Math.min(napFinal, Math.max(0, Number(adv.amount) || 0));
     let advanceLine = "";
     let advancePayload: { amount: number; label?: string; method?: string } | undefined;
     if (advAmount > 0) {
@@ -362,7 +374,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
         setError("Aucun mode de paiement disponible pour enregistrer l'avance.");
         return;
       }
-      const solde = Math.round((nap - advAmount) * 100) / 100;
+      const solde = Math.round((napFinal - advAmount) * 100) / 100;
       advanceLine = ` ${adv.label || "Avance"} : ${fmt.format(advAmount)} → Solde à régler ${fmt.format(solde)}.`;
       advancePayload = { amount: advAmount, label: adv.label || "Avance", method };
     }
@@ -370,14 +382,14 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
     const ok = await confirm({
       title: "Établir la facture",
       message: `Établir la facture officielle pour « ${o.label} » ?`,
-      detail: `Client : ${o.customer_name} · Montant : ${fmt.format(o.amount_ttc)}.${remiseLine}${advanceLine} Une facture émise ne peut plus être supprimée (numérotation légale).`,
+      detail: `Client : ${o.customer_name} · Montant : ${fmt.format(o.amount_ttc)}.${remiseLine}${withholdingLine}${advanceLine} Une facture émise ne peut plus être supprimée (numérotation légale).`,
       confirmLabel: "Établir la facture",
     });
     if (!ok) return;
     setError(null);
     setMsg(null);
     try {
-      const r = await invoiceBillingOrder(o.id, d, advancePayload);
+      const r = await invoiceBillingOrder(o.id, d, advancePayload, wr);
       if (r.needs_validation) {
         setMsg(`Facture ${r.invoice_number} créée — en attente de validation du DG (montant ≥ seuil). Impression possible une fois validée.`);
       } else {
@@ -630,6 +642,9 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
             {orders.map((o) => {
               const d = getRemise(o.id);
               const nap = Math.round(o.amount_ttc * (1 - d / 100) * 100) / 100;
+              const wr = getWithholding(o.id);
+              const retenue = wr > 0 ? Math.round(nap * wr) / 100 : 0;
+              const napFinal = Math.round((nap - retenue) * 100) / 100;
               return (
                 <div key={o.id} style={{ ...row, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
                   <div style={{ minWidth: 0 }}>
@@ -653,7 +668,19 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                         </select>
                         {d > 0 && (
                           <span style={{ color: "var(--muted)" }}>
-                            −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(o.amount_ttc - nap)}</span> · Net à payer <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(nap)}</span>
+                            −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(o.amount_ttc - nap)}</span> · Total TTC <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(nap)}</span>
+                          </span>
+                        )}
+                      </div>
+                      {/* Retenue à la source I.R. (précompte) : client collecteur. */}
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
+                        <label style={{ color: "var(--muted)" }}>Retenue I.R.</label>
+                        <select value={wr} onChange={(e) => setWithholdings((m) => ({ ...m, [o.id]: Number(e.target.value) }))} style={{ ...inp, width: 92, padding: "6px 8px" }}>
+                          {WITHHOLDING_RATES.map((p) => <option key={p} value={p}>{p === 0 ? "Aucune" : `${p} %`.replace(".", ",")}</option>)}
+                        </select>
+                        {wr > 0 && (
+                          <span style={{ color: "var(--muted)" }}>
+                            −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(retenue)}</span> · N.A.P <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(napFinal)}</span>
                           </span>
                         )}
                       </div>

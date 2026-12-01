@@ -4549,6 +4549,10 @@ model Invoice {
   // lignes), la remise se lisant à l'impression (Total → Remise → Net à payer).
   discountPct     Decimal       @default(0) @map("discount_pct") @db.Decimal(5, 2)
   totalTtc        Decimal       @map("total_ttc") @db.Decimal(12, 2)
+  // Retenue à la source I.R. (précompte, Cameroun) — taux en % appliqué au Total TTC
+  // quand le client est collecteur (0 = aucune). Net à payer (N.A.P) = totalTtc −
+  // retenue, affiché à l'impression. Figé à l'émission (facture immuable).
+  withholdingRatePct Decimal    @default(0) @map("withholding_rate_pct") @db.Decimal(5, 2)
   currency        String        @default("XAF")
   dueDate         DateTime?     @map("due_date")
   status          InvoiceStatus @default(issued)

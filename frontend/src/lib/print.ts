@@ -480,33 +480,67 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
     </table>
     ${(() => {
       const d = Number(invoice.discountPct ?? 0);
+      // Retenue à la source I.R. (précompte, Cameroun) : % du Total TTC (après remise),
+      // N.A.P = Total TTC − retenue. Affichée uniquement si un taux est défini.
+      const wr = Number(invoice.withholdingRatePct ?? 0);
+      const ttcNet = Number(invoice.totalTtc);
+      const retenue = wr > 0 ? Math.round(ttcNet * wr) / 100 : 0;
+      const nap = Math.round((ttcNet - retenue) * 100) / 100;
+      const wrLabel = wr.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+      // Lignes « retenue à la source → N.A.P », avec la N.A.P comme ligne finale mise
+      // en valeur (sinon c'est le Total TTC / Net à payer qui l'est).
+      const napRows = wr > 0
+        ? `<div><span>${tr("Retenue à la source I.R.", "Withholding tax")} ${wrLabel} %</span><span class="num">− ${money(retenue, cur)}</span></div>
+      <div class="ttc"><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>`
+        : "";
+      const ttcClass = wr > 0 ? "" : " ttc";
+      let totals: string;
       if (!(d > 0)) {
         // Sans remise : présentation classique HT / TVA / TTC.
-        return `<div class="totals">
+        totals = `<div class="totals">
       <div><span>${tr("Total HT", "Total (excl. tax)")}</span><span class="num">${money(invoice.totalHt, cur)}</span></div>
       <div><span>${tr("TVA", "VAT")}</span><span class="num">${money(invoice.totalTax, cur)}</span></div>
-      <div class="ttc"><span>${tr("Total TTC", "Total (incl. tax)")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
+      <div class="${ttcClass.trim()}"><span>${tr("Total TTC", "Total (incl. tax)")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
+      ${napRows}
     </div>`;
-      }
-      // Avec remise : Total (brut, somme des lignes) → Remise d % → Net à payer.
-      const grossHt = invoice.lines.reduce((s, l) => s + Number(l.lineTotal), 0);
-      const grossTax = invoice.lines.reduce((s, l) => s + Number(l.lineTotal) * (Number(l.taxRate) / 100), 0);
-      const grossTtc = grossHt + grossTax;
-      const remise = Math.round((grossTtc - Number(invoice.totalTtc)) * 100) / 100;
-      const dLabel = d.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-      return `<div class="totals">
+      } else {
+        // Avec remise : Total (brut, somme des lignes) → Remise d % → Net (TTC).
+        const grossHt = invoice.lines.reduce((s, l) => s + Number(l.lineTotal), 0);
+        const grossTax = invoice.lines.reduce((s, l) => s + Number(l.lineTotal) * (Number(l.taxRate) / 100), 0);
+        const grossTtc = grossHt + grossTax;
+        const remise = Math.round((grossTtc - Number(invoice.totalTtc)) * 100) / 100;
+        const dLabel = d.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+        totals = `<div class="totals">
       <div><span>${tr("Total", "Total")}</span><span class="num">${money(grossTtc, cur)}</span></div>
       <div><span>${tr("Remise", "Discount")} ${dLabel} %</span><span class="num">− ${money(remise, cur)}</span></div>
-      <div class="ttc"><span>${tr("Net à payer", "Net payable")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
+      <div class="${ttcClass.trim()}"><span>${tr("Total TTC", "Total (incl. tax)")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
+      ${napRows}
     </div>`;
+      }
+      return totals;
     })()}
     <div style="clear:both"></div>
     ${(() => {
-      // Avance (acompte) + solde à régler (Total − avance), à la manière du modèle
-      // maison. Affiché pour une facture/proforma qui porte une avance.
+      // Montant NET À PAYER en toutes lettres (N.A.P si retenue, sinon Total TTC),
+      // en FCFA uniquement (monnaie de la maison). Mention « arrêtée la facture à… ».
+      if (isCredit || String(invoice.currency ?? "XAF") !== "XAF") return "";
+      const wr = Number(invoice.withholdingRatePct ?? 0);
+      const ttcNet = Number(invoice.totalTtc);
+      const netPayable = wr > 0 ? Math.round((ttcNet - Math.round(ttcNet * wr) / 100) * 100) / 100 : ttcNet;
+      return `<div style="margin-top:8px; font-size:11.5px; color:#333">
+        ${tr("Arrêtée la présente facture à la somme de", "This invoice is set at the sum of")} :
+        <b><i>${escapeHtml(frToWords(netPayable))} ${tr("francs CFA", "CFA francs")}</i></b>.
+      </div>`;
+    })()}
+    ${(() => {
+      // Avance (acompte) + solde à régler (N.A.P − avance). Affiché pour une
+      // facture/proforma qui porte une avance.
       const adv = Number(invoice.advanceAmount ?? 0);
       if (!(adv > 0) || isCredit) return "";
-      const solde = Math.round((Number(invoice.totalTtc) - adv) * 100) / 100;
+      const wr = Number(invoice.withholdingRatePct ?? 0);
+      const ttcNet = Number(invoice.totalTtc);
+      const netPayable = wr > 0 ? Math.round((ttcNet - Math.round(ttcNet * wr) / 100) * 100) / 100 : ttcNet;
+      const solde = Math.round((netPayable - adv) * 100) / 100;
       const advLabel = invoice.advanceLabel?.trim() || tr("Avance", "Advance");
       return `<div style="margin-top:12px; display:flex; justify-content:flex-end">
         <div style="min-width:260px">

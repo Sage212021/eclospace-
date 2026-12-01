@@ -103,6 +103,35 @@ describe("commandes à facturer + validation par seuil", () => {
     expect(invoice.issuedAt).not.toBeNull();
   });
 
+  it("retenue à la source I.R. : le taux est stocké sur la facture (N.A.P calculé à l'impression)", async () => {
+    const order = await createOrder(500_000);
+    const inv = await app.inject({
+      method: "POST",
+      url: `/api/v1/billing-orders/${order.json().id}/invoice`,
+      headers: { cookie: admin },
+      payload: { withholding_rate_pct: 2.2 },
+    });
+    expect(inv.statusCode).toBe(201);
+    invoiceIds.push(inv.json().id);
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.json().id } });
+    // Le taux est figé sur la facture (2,2 %).
+    expect(Number(invoice.withholdingRatePct)).toBe(2.2);
+    // N.A.P = Total TTC − 2,2 % (calculé à l'affichage/impression).
+    const ttc = Number(invoice.totalTtc);
+    const retenue = Math.round(ttc * 2.2) / 100;
+    expect(retenue).toBeCloseTo(ttc * 0.022, 2);
+    expect(ttc - retenue).toBeCloseTo(ttc * 0.978, 2);
+  });
+
+  it("sans taux : aucune retenue (0) par défaut", async () => {
+    const order = await createOrder(500_000);
+    const inv = await app.inject({ method: "POST", url: `/api/v1/billing-orders/${order.json().id}/invoice`, headers: { cookie: admin } });
+    expect(inv.statusCode).toBe(201);
+    invoiceIds.push(inv.json().id);
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.json().id } });
+    expect(Number(invoice.withholdingRatePct)).toBe(0);
+  });
+
   it("au-dessus du seuil : la facture attend la validation du DG, puis est validée", async () => {
     const order = await createOrder(2_000_000);
     const inv = await app.inject({ method: "POST", url: `/api/v1/billing-orders/${order.json().id}/invoice`, headers: { cookie: admin } });

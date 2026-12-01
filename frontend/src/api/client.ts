@@ -4592,6 +4592,8 @@ export interface Invoice {
   // Remise commerciale globale (0–100 %) : totalTtc est le NET à payer après remise.
   discountPct?: string;
   totalTtc: string;
+  // Retenue à la source I.R. (précompte) en % (0 = aucune) : N.A.P = totalTtc − retenue.
+  withholdingRatePct?: string;
   dueDate: string | null;
   createdAt: string;
   // Date d'émission officielle (validation définitive) imprimée sur le document ;
@@ -7775,8 +7777,9 @@ export function updateBillingOrder(id: string, input: {
 }) {
   return request<BillingOrder>(`/api/v1/billing-orders/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
-export function invoiceBillingOrder(id: string, discountPct = 0, advance?: { amount: number; label?: string; method?: string }) {
+export function invoiceBillingOrder(id: string, discountPct = 0, advance?: { amount: number; label?: string; method?: string }, withholdingRatePct = 0) {
   const body: Record<string, unknown> = { discount_pct: discountPct };
+  if (withholdingRatePct > 0) body.withholding_rate_pct = withholdingRatePct;
   if (advance && advance.amount > 0) {
     body.advance_amount = advance.amount;
     if (advance.label) body.advance_label = advance.label;

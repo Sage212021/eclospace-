@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-facture-retenue-source-nap",
+      version: "2026.12",
+      title: "Nouveauté — Factures : retenue à la source I.R., N.A.P et montant en toutes lettres",
+      body: "Sur demande du DAF, les factures peuvent désormais porter la RETENUE À LA SOURCE de l'impôt sur le revenu (précompte). À l'établissement de la facture (depuis une commande à facturer), un sélecteur « Retenue I.R. » permet de choisir le taux selon le client collecteur : Aucune, 2,2 %, 5,5 % ou 11 %. La facture imprimée affiche alors : Total TTC → Retenue à la source I.R. (taux) → N.A.P (Net À Payer = Total − retenue), suivi du montant NET en TOUTES LETTRES (« Arrêtée la présente facture à la somme de … francs CFA »). Pour un client non collecteur (particulier), on laisse « Aucune » et rien ne change. Le taux est figé sur la facture à l'émission (facture immuable).",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-fiches-a-completer",
       version: "2026.12",
       title: "Nouveauté — Catalogue : envoyer une « fiche à compléter » à remplir par un tiers",

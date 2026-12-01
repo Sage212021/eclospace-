@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Dépôt légal réparé (saisie en page) + format personnalisé (D-085)
+- **Retour opérateur** : bouton « + Nouvelle fiche » (dépôt légal) ne réagit pas ; Format non personnalisable ; mentions rouges incomprises.
+- **Cause bouton** : `handleAddDeposit` utilisait `window.prompt` (×3), bloqué sur mobile/PWA (comme D-071). **Correctif** `IsbnSection` : saisie EN PAGE (`newDep`/`createDeposit`, formulaire Pays/Organisme/Exemplaires pré-rempli Cameroun/Bibliothèque Nationale/2).
+- **Mentions rouges** : `computeIsbnCompleteness` exige `depot_legal_prepare` = ≥1 fiche de dépôt légal ; bouton bloqué → aucune fiche → rouge. Résolu par le correctif (fiche créée ⇒ complétude atteinte).
+- **Format** : simulateur de poids — option « Personnalisé (mm) » (largeur × hauteur → surface m²).
+- Vérifs : tsc front + build front au vert. Note « Nouveauté » (SECR/DIRED/DG). Purement frontend.
+
 ### 01/12/2026 (suite) — Retenue à la source : taux mémorisé par client (D-084)
 - **Demande opérateur** : « mémorise le taux par client ».
 - **Schéma** `Customer.withholdingRatePct` (défaut 0) + migration `20261201130000_customer_withholding`.

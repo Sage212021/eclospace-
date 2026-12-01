@@ -108,6 +108,9 @@ export function IsbnSection({ manuscriptId, canManage, startOpen = false, onOpen
   const [simOpen, setSimOpen] = useState(false);
   const [simPages, setSimPages] = useState("");
   const [simFormat, setSimFormat] = useState("roman_135_215");
+  // Format PERSONNALISÉ (largeur × hauteur en mm) quand simFormat === "custom".
+  const [simW, setSimW] = useState("");
+  const [simH, setSimH] = useState("");
   const [simGsm, setSimGsm] = useState("80");
   const [simCover, setSimCover] = useState("souple_250");
   const [isSchool, setIsSchool] = useState(false);
@@ -160,6 +163,24 @@ export function IsbnSection({ manuscriptId, canManage, startOpen = false, onOpen
 
   // Édition inline d'une fiche de dépôt légal déjà enregistrée (correction).
   const [editDep, setEditDep] = useState<{ id: string; country: string; depository: string; copies: string; status: string } | null>(null);
+  // Saisie EN PAGE d'une NOUVELLE fiche de dépôt légal (remplace window.prompt, peu
+  // fiable / bloqué sur mobile et en PWA — même correctif que la réception, D-071).
+  const [newDep, setNewDep] = useState<{ country: string; depository: string; copies: string } | null>(null);
+  async function createDeposit() {
+    if (!newDep) return;
+    const copies = Number(newDep.copies);
+    if (!newDep.country.trim() || !newDep.depository.trim() || !Number.isFinite(copies) || copies < 1) {
+      setError("Dépôt légal : pays et organisme obligatoires, et au moins 1 exemplaire.");
+      return;
+    }
+    try {
+      await createLegalDeposit(manuscriptId, { country: newDep.country.trim(), depository: newDep.depository.trim(), copies_required: copies });
+      setNewDep(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'ajout.");
+    }
+  }
   async function saveDeposit() {
     if (!editDep) return;
     const copies = Number(editDep.copies);
@@ -263,19 +284,6 @@ export function IsbnSection({ manuscriptId, canManage, startOpen = false, onOpen
     }
   }
 
-  async function handleAddDeposit() {
-    const country = window.prompt("Pays", "France");
-    const depository = window.prompt("Organisme dépositaire", "BnF");
-    const copies = Number(window.prompt("Nombre d'exemplaires", "2") ?? "0");
-    if (!country || !depository) return;
-    try {
-      await createLegalDeposit(manuscriptId, { country, depository, copies_required: copies });
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Échec de l'ajout.");
-    }
-  }
-
   // Prix professionnel = prix public (PPT) − remise pro (paramétrable, défaut
   // 25 %). Calculé automatiquement ; c'est ce prix qui est enregistré.
   const proDiscountNum = Math.max(0, Math.min(100, Number(proDiscountPct) || 0));
@@ -289,7 +297,10 @@ export function IsbnSection({ manuscriptId, canManage, startOpen = false, onOpen
   // Estimation du poids : (pages/2) feuilles × surface × grammage + couverture.
   const simEstimate = (() => {
     const pages = Number(simPages) || 0;
-    const area = WEIGHT_FORMATS.find((f) => f.key === simFormat)?.area ?? 0;
+    // Format personnalisé : surface = largeur(mm) × hauteur(mm) convertie en m².
+    const area = simFormat === "custom"
+      ? ((Number(simW) || 0) / 1000) * ((Number(simH) || 0) / 1000)
+      : WEIGHT_FORMATS.find((f) => f.key === simFormat)?.area ?? 0;
     const gsm = Number(simGsm) || 0;
     const cover = WEIGHT_COVERS.find((c) => c.key === simCover);
     if (pages <= 0 || area <= 0) return null;
@@ -478,12 +489,32 @@ ${summaryBlock}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
         <div style={{ fontSize: 12, fontWeight: 600 }}>Dépôt légal</div>
-        {canManage && (
-          <button onClick={handleAddDeposit} style={secondaryButtonStyle}>
+        {canManage && !newDep && (
+          <button onClick={() => setNewDep({ country: "Cameroun", depository: "Bibliothèque Nationale", copies: "2" })} style={secondaryButtonStyle}>
             + Nouvelle fiche
           </button>
         )}
       </div>
+      {newDep && (
+        <div style={{ border: "1px solid var(--eclosion, #D9B21A)", borderRadius: 8, padding: 10, marginTop: 8, background: "var(--ivory, #FAF8F2)", display: "grid", gap: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 700 }}>Nouvelle fiche de dépôt légal</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 6 }}>
+            <label style={{ fontSize: 11, color: "var(--muted)" }}>Pays
+              <input value={newDep.country} onChange={(e) => setNewDep({ ...newDep, country: e.target.value })} style={inputStyle} />
+            </label>
+            <label style={{ fontSize: 11, color: "var(--muted)" }}>Organisme dépositaire
+              <input value={newDep.depository} onChange={(e) => setNewDep({ ...newDep, depository: e.target.value })} style={inputStyle} />
+            </label>
+            <label style={{ fontSize: 11, color: "var(--muted)" }}>Exemplaires
+              <input type="number" min={1} value={newDep.copies} onChange={(e) => setNewDep({ ...newDep, copies: e.target.value })} style={{ ...inputStyle, fontFamily: "var(--font-mono)" }} />
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={createDeposit} style={{ ...secondaryButtonStyle, background: "var(--eclosion)", color: "#0B0B0C", border: "none", fontWeight: 700 }}>Enregistrer la fiche</button>
+            <button onClick={() => setNewDep(null)} style={secondaryButtonStyle}>Annuler</button>
+          </div>
+        </div>
+      )}
       {deposits.length === 0 && <p style={{ color: "var(--muted)", fontSize: 13 }}>Aucune fiche de dépôt légal.</p>}
       {deposits.map((deposit) => (
         <div key={deposit.id} style={{ borderTop: "1px solid var(--line)", padding: "8px 0", fontSize: 13 }}>
@@ -560,8 +591,18 @@ ${summaryBlock}
                   <label style={{ fontSize: 12 }}>Format
                     <select value={simFormat} onChange={(e) => setSimFormat(e.target.value)} style={inputStyle}>
                       {WEIGHT_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                      <option value="custom">Personnalisé (préciser mm)…</option>
                     </select>
                   </label>
+                  {simFormat === "custom" && (
+                    <label style={{ fontSize: 12 }}>Format personnalisé (mm)
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <input type="number" min={1} value={simW} onChange={(e) => setSimW(e.target.value)} placeholder="largeur" style={{ ...inputStyle, fontFamily: "var(--font-mono)" }} />
+                        <span style={{ color: "var(--muted)" }}>×</span>
+                        <input type="number" min={1} value={simH} onChange={(e) => setSimH(e.target.value)} placeholder="hauteur" style={{ ...inputStyle, fontFamily: "var(--font-mono)" }} />
+                      </div>
+                    </label>
+                  )}
                   <label style={{ fontSize: 12 }}>Papier intérieur (g/m²)
                     <select value={simGsm} onChange={(e) => setSimGsm(e.target.value)} style={inputStyle}>
                       {WEIGHT_PAPERS.map((g) => <option key={g} value={g}>{g} g/m²</option>)}

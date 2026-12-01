@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Listes de contrôle du catalogue imprimables (document maison) (D-081)
+- **Demande opérateur** : « rends ces listes imprimables en document maison ».
+- `print.ts` : `printCatalogueWorklist(heading, intro, groups, {withIsbn})` (gabarit maison `openPrintWindow` : en-tête/logo Éclosion, date, total ; tableau groupé par catégorie). Bouton « 🖨 Imprimer » ajouté aux deux worklists (couvertures sans ISBN ; légendes avec ISBN), à côté de l'export CSV. Imprimable / « Enregistrer en PDF ».
+- Vérifs : tsc front + build front au vert. Note « Nouveauté » (MKT/COM/INFOG/DIRED/DG). Purement frontend.
+
 ### 01/12/2026 — Catalogue : listes « à compléter » (sans couverture + couverture sans légende) (D-080)
 - **Demande opérateur** : les deux listes — ouvrages sans couverture, et ouvrages avec couverture mais sans légende / informations conformes.
 - La liste « sans couverture » existait déjà (`MissingCoversWorklist`). **Ajout** de la 2ᵉ : backend `catalogue.ts` expose `hasLegend` (vrai dès qu'un champ de légende bilingue est renseigné) ; frontend `MissingLegendsWorklist` (`hasCover && !hasLegend`, groupé par catégorie, export CSV avec ISBN), sous la liste des couvertures manquantes (page Catalogue, gardé par `canUploadCovers`).

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCatalogue, type CatalogueItem } from "../api/client";
+import { printCatalogueWorklist } from "../lib/print";
 
 // Liste de travail « légendes / informations manquantes » (demande opérateur) :
 // recense les ouvrages du catalogue qui ONT une couverture mais n'ont PAS encore
@@ -61,6 +62,18 @@ export function MissingLegendsWorklist({ reloadToken }: { reloadToken?: number }
     download(`legendes-manquantes-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
   }
 
+  function printList() {
+    printCatalogueWorklist(
+      "Catalogue — couverture OK, légende manquante",
+      "Ouvrages qui ont déjà une couverture mais dont la légende / les informations conformes (résumé bilingue, collection, genre, pages, ISBN, auteur d'affichage) ne sont pas encore renseignées.",
+      byCategory.map(([category, list]) => ({
+        category,
+        items: list.map((it) => ({ title: it.title, authors: it.authors.join(", "), reference: it.reference, isbn: it.isbn, year: it.year })),
+      })),
+      { withIsbn: true },
+    );
+  }
+
   if (loading) return null;
 
   return (
@@ -70,6 +83,7 @@ export function MissingLegendsWorklist({ reloadToken }: { reloadToken?: number }
           📝 Couverture OK, légende manquante <span style={{ color: missing.length ? "var(--eclosion-retard, #C4661F)" : "var(--positive, #2F7D4A)", fontWeight: 700 }}>({missing.length})</span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          {missing.length > 0 && <button onClick={printList} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>🖨 Imprimer</button>}
           {missing.length > 0 && <button onClick={exportCsv} style={{ background: "var(--eclosion, #D9B21A)", color: "#0B0B0C", border: "none", borderRadius: 8, padding: "6px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>⬇ Exporter la liste (CSV)</button>}
           <button onClick={() => setOpen((v) => !v)} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" }}>{open ? "Masquer ▴" : "Voir la liste ▾"}</button>
         </div>

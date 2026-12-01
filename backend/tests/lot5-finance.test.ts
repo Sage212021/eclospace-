@@ -866,6 +866,32 @@ describe("Finance et droits d'auteur (Lot 5)", () => {
     expect(list.json().length).toBeGreaterThan(0);
   });
 
+  it("export comptable : facture avec retenue à la source I.R. → écriture scindée (N.A.P + précompte subi)", async () => {
+    const customer = await createCustomer("Client Retenue IR");
+    const invoice = await prisma.invoice.create({
+      data: {
+        invoiceNumber: `FA-RET-${Date.now()}`,
+        type: "invoice",
+        customerId: customer.id,
+        sourceType: "test",
+        sourceId: "ret-ir",
+        totalHt: 1_000_000,
+        totalTax: 0,
+        totalTtc: 1_000_000,
+        withholdingRatePct: 2.2,
+        status: "issued",
+      },
+    });
+    const periodKey = periodKeyFor(new Date());
+    const exp = await app.inject({ method: "POST", url: "/api/v1/accounting/exports", headers: { cookie: adminCookie }, payload: { period_key: periodKey } });
+    expect(exp.statusCode).toBe(201);
+    const csv = exp.json().csv as string;
+    // Le client ne doit que le N.A.P (978 000) ; la retenue (22 000) est une
+    // créance sur l'État (précompte subi 449100), en contrepartie des ventes.
+    expect(csv).toMatch(new RegExp(`^invoice,${invoice.invoiceNumber},.*,978000,411000,707000,VE,`, "m"));
+    expect(csv).toMatch(new RegExp(`^invoice_retenue_ir,${invoice.invoiceNumber},.*,22000,449100,707000,VE,`, "m"));
+  });
+
   it("journalise les factures générées automatiquement dans le journal d'audit (Ch. 0 §0.3)", async () => {
     const { isbnId } = await createIsbnWithContractAndStock("Manuscrit Finance Audit", 10);
     const customer = await createCustomer("Client Audit");

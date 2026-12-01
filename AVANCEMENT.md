@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 01/12/2026 (suite) — Retenue à la source dans l'export comptable (D-086)
+- **Suite D-083/D-084** : la retenue figure maintenant dans l'export comptable, pas seulement sur la facture imprimée.
+- `accountingMapping.ts` : compte indicatif `precompteSubi` (449100). `finance.ts` export : pour une facture avec retenue, écriture **scindée** — N.A.P au débit clients (411), retenue au débit précompte subi (449), crédit ventes (707) pour le TTC.
+- Vérifs : `lot5-finance` 23/23 (+1 : 1 000 000 à 2,2 % → 978 000 sur 411000 + 22 000 sur 449100) ; tsc back au vert. Note « Nouveauté » (FIN/DG).
+- **Réserve** : impact sur la créance client / encours (le client ne doit que le N.A.P) à arbitrer avec le DAF — non modifié ici.
+
 ### 01/12/2026 (suite) — Dépôt légal réparé (saisie en page) + format personnalisé (D-085)
 - **Retour opérateur** : bouton « + Nouvelle fiche » (dépôt légal) ne réagit pas ; Format non personnalisable ; mentions rouges incomprises.
 - **Cause bouton** : `handleAddDeposit` utilisait `window.prompt` (×3), bloqué sur mobile/PWA (comme D-071). **Correctif** `IsbnSection` : saisie EN PAGE (`newDep`/`createDeposit`, formulaire Pays/Organisme/Exemplaires pré-rempli Cameroun/Bibliothèque Nationale/2).

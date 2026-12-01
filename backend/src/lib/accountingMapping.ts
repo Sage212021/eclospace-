@@ -18,6 +18,10 @@ export const SYSCOHADA_ACCOUNTS = {
   transport: "624000",
   communication: "623000",
   autre: "628000",
+  // Retenue à la source I.R. subie par la maison (précompte / acompte d'impôt sur
+  // le résultat prélevé par le client collecteur) : créance sur l'État. Numéro
+  // INDICATIF (classe 44), à valider par le comptable comme les autres.
+  precompteSubi: "449100",
 } as const;
 
 export const JOURNAL_CODES = {

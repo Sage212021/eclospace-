@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-legendes-manquantes",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : la liste des ouvrages « à compléter » (couverture / légende)",
+      body: "Sur la page Catalogue, deux listes de travail vous disent exactement ce qu'il reste à compléter. 1) « COUVERTURES MANQUANTES » (déjà présente) : tous les ouvrages du catalogue SANS couverture, groupés par catégorie, exportables en CSV. 2) NOUVEAU — « COUVERTURE OK, LÉGENDE MANQUANTE » : les ouvrages qui ont déjà une couverture mais pour lesquels la légende / les informations conformes (résumé bilingue, collection, genre, pages, ISBN, auteur d'affichage) ne sont pas encore renseignées — comme la mise à jour des 5 premières légendes. Chaque liste affiche le nombre, se déplie par catégorie et s'exporte en CSV (Titre · Auteur · Catégorie · Référence · ISBN · Année). But : savoir d'un coup d'œil quelles fiches aller compléter.",
+      permissionModules: ["commercial", "manuscripts"],
+      departmentCodes: ["MKT", "COM", "INFOG", "DIRED", "DG"],
+    },
+    {
       slug: "2026-11-cloturer-etape-depuis-reception",
       version: "2026.11",
       title: "Nouveauté — Clôturer l'étape réception directement depuis la carte",

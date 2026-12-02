@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-facture-totaux-maquette-daf",
+      version: "2026.12",
+      title: "Nouveauté — Factures : présentation des totaux revue (maquette du DAF)",
+      body: "Sur demande du DAF (M. Moustapha), le bloc des totaux de la facture imprimée reprend maintenant exactement sa maquette, dans cet ordre : Montant H.T → TVA (avec le taux, ex. 19,25 %) → I.S (la retenue à la source, taux affiché en décimal, ex. 0,055 pour 5,5 %) → N.A.P (Net À Payer = HT − I.S) → Montant T.T.C en ligne finale mise en valeur. Le montant en toutes lettres en bas de facture correspond désormais au Montant T.T.C (et non plus à la N.A.P). Aucun calcul n'a changé : la retenue reste calculée sur le HT et la N.A.P = HT − retenue, comme le DAF l'avait demandé ; c'est uniquement la mise en page qui a été alignée sur sa maquette. Pour une facture sans retenue, on voit simplement Montant H.T → TVA → Montant T.T.C.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-reste-a-payer-egal-nap",
       version: "2026.12",
       title: "Nouveauté — Factures avec retenue : le « reste à payer » = N.A.P",

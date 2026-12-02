@@ -480,56 +480,54 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
     </table>
     ${(() => {
       const d = Number(invoice.discountPct ?? 0);
-      // Retenue à la source I.R. (précompte, Cameroun) : calculée sur le montant HORS
-      // TAXE (règle DAF, D-087). N.A.P = HT − I.R. Affichée uniquement si un taux est défini.
+      // Présentation des totaux voulue par le DAF (maquette M. Moustapha, D-089) :
+      //   Montant H.T → TVA {taux}% → I.S {taux décimal} → N.A.P → Montant T.T.C (ligne finale).
+      // « I.S » = la retenue à la source (acompte I.S., société Éclosion), calculée sur le
+      // montant HORS TAXE (règle DAF D-087), taux affiché en décimal (ex. 0,055 pour 5,5 %).
+      // N.A.P = HT − I.S. Montant T.T.C = HT + TVA. Aucun calcul changé, pure mise en forme.
       const wr = Number(invoice.withholdingRatePct ?? 0);
       const htNet = Number(invoice.totalHt);
+      const tax = Number(invoice.totalTax);
+      const ttc = Number(invoice.totalTtc);
       const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
       const nap = Math.round((htNet - retenue) * 100) / 100;
-      const wrLabel = wr.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-      // Lignes « retenue à la source (sur HT) → N.A.P », avec la N.A.P comme ligne finale
-      // mise en valeur (sinon c'est le Total TTC qui l'est).
-      const napRows = wr > 0
-        ? `<div><span>${tr("Retenue à la source I.R.", "Withholding tax")} ${wrLabel} % ${tr("(sur HT)", "(on net)")}</span><span class="num">− ${money(retenue, cur)}</span></div>
-      <div class="ttc"><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>`
+      // Taux de TVA effectif reconstitué depuis les totaux (ex. 645 717 / 3 354 375 = 19,25 %).
+      const tvaRate = htNet > 0 ? Math.round((tax / htNet) * 10000) / 100 : 0;
+      const tvaLabel = tvaRate.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+      // Taux I.S. en décimal, sans zéros inutiles : 5,5 → 0,055 ; 2,2 → 0,022 ; 11 → 0,11.
+      const isDec = (wr / 100).toLocaleString("fr-FR", { maximumFractionDigits: 4 });
+      const isRows = wr > 0
+        ? `<div><span>${tr("I.S", "I.S")} ${isDec}</span><span class="num">${money(retenue, cur)}</span></div>
+      <div><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>`
         : "";
-      const ttcClass = wr > 0 ? "" : " ttc";
-      let totals: string;
-      if (!(d > 0)) {
-        // Sans remise : présentation classique HT / TVA / TTC.
-        totals = `<div class="totals">
-      <div><span>${tr("Total HT", "Total (excl. tax)")}</span><span class="num">${money(invoice.totalHt, cur)}</span></div>
-      <div><span>${tr("TVA", "VAT")}</span><span class="num">${money(invoice.totalTax, cur)}</span></div>
-      <div class="${ttcClass.trim()}"><span>${tr("Total TTC", "Total (incl. tax)")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
-      ${napRows}
+      // Ligne « Remise » optionnelle, en tête, quand une remise globale est appliquée.
+      const discountRows = d > 0
+        ? (() => {
+            const grossHt = invoice.lines.reduce((s, l) => s + Number(l.lineTotal), 0);
+            const grossTax = invoice.lines.reduce((s, l) => s + Number(l.lineTotal) * (Number(l.taxRate) / 100), 0);
+            const grossTtc = grossHt + grossTax;
+            const remise = Math.round((grossTtc - ttc) * 100) / 100;
+            const dLabel = d.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+            return `<div><span>${tr("Total brut", "Gross total")}</span><span class="num">${money(grossTtc, cur)}</span></div>
+      <div><span>${tr("Remise", "Discount")} ${dLabel} %</span><span class="num">− ${money(remise, cur)}</span></div>`;
+          })()
+        : "";
+      return `<div class="totals">
+      ${discountRows}
+      <div><span>${tr("Montant H.T", "Net amount (excl. tax)")}</span><span class="num">${money(htNet, cur)}</span></div>
+      <div><span>${tr("TVA", "VAT")} ${tvaLabel} %</span><span class="num">${money(tax, cur)}</span></div>
+      ${isRows}
+      <div class="ttc"><span>${tr("Montant T.T.C", "Total amount (incl. tax)")}</span><span class="num">${money(ttc, cur)}</span></div>
     </div>`;
-      } else {
-        // Avec remise : Total (brut, somme des lignes) → Remise d % → Net (TTC).
-        const grossHt = invoice.lines.reduce((s, l) => s + Number(l.lineTotal), 0);
-        const grossTax = invoice.lines.reduce((s, l) => s + Number(l.lineTotal) * (Number(l.taxRate) / 100), 0);
-        const grossTtc = grossHt + grossTax;
-        const remise = Math.round((grossTtc - Number(invoice.totalTtc)) * 100) / 100;
-        const dLabel = d.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-        totals = `<div class="totals">
-      <div><span>${tr("Total", "Total")}</span><span class="num">${money(grossTtc, cur)}</span></div>
-      <div><span>${tr("Remise", "Discount")} ${dLabel} %</span><span class="num">− ${money(remise, cur)}</span></div>
-      <div class="${ttcClass.trim()}"><span>${tr("Total TTC", "Total (incl. tax)")}</span><span class="num">${money(invoice.totalTtc, cur)}</span></div>
-      ${napRows}
-    </div>`;
-      }
-      return totals;
     })()}
     <div style="clear:both"></div>
     ${(() => {
-      // Montant NET À PAYER en toutes lettres (N.A.P si retenue, sinon Total TTC),
-      // en FCFA uniquement (monnaie de la maison). Mention « arrêtée la facture à… ».
+      // Montant en toutes lettres = Montant T.T.C (maquette DAF D-089, remplace la N.A.P de
+      // D-087), en FCFA uniquement (monnaie de la maison). Mention « arrêtée la facture à… ».
       if (isCredit || String(invoice.currency ?? "XAF") !== "XAF") return "";
-      const wr = Number(invoice.withholdingRatePct ?? 0);
-      const htNet = Number(invoice.totalHt);
-      const netPayable = wr > 0 ? Math.round((htNet - Math.round(htNet * wr) / 100) * 100) / 100 : Number(invoice.totalTtc);
       return `<div style="margin-top:8px; font-size:11.5px; color:#333">
         ${tr("Arrêtée la présente facture à la somme de", "This invoice is set at the sum of")} :
-        <b><i>${escapeHtml(frToWords(netPayable))} ${tr("francs CFA", "CFA francs")}</i></b>.
+        <b><i>${escapeHtml(frToWords(Number(invoice.totalTtc)))} ${tr("francs CFA", "CFA francs")}</i></b>.
       </div>`;
     })()}
     ${(() => {

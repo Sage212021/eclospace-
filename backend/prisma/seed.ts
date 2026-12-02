@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-victimes-resume-original-fr",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : « Victimes » a désormais son résumé français original",
+      body: "Le résumé français de « Victimes » (Irène Maben) était jusqu'ici une traduction de l'anglais, faute d'avoir reçu l'original. Avec le document transmis, nous avons posé le VRAI texte de 4e de couverture en français. Le résumé anglais est inchangé, et si vous aviez déjà retouché ce résumé à la main depuis la fiche, votre version est conservée (le remplacement ne vise que l'ancienne traduction connue).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-legendes-bozayeur-paternite",
       version: "2026.12",
       title: "Nouveauté — Catalogue : légendes de « Bozayeur » et « Paternité charnelle »",

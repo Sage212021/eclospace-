@@ -32,6 +32,11 @@ export type CatalogueLegend = {
   genreFr: string; genreEn: string; genreCode?: string;
   pages?: number;
   summaryFr?: string; summaryEn?: string;
+  // Remplacement CIBLÉ du résumé FR existant : si le résumé actuellement stocké
+  // CONTIENT ce fragment (signature d'un ancien texte connu), il est remplacé par
+  // `summaryFr`. Sinon on garde la règle « fill-if-empty » (on ne touche pas à une
+  // saisie écran différente). Idempotent si `summaryFr` ne contient pas le fragment.
+  replaceSummaryFrFrom?: string;
 };
 
 export const catalogueLegends: CatalogueLegend[] = [
@@ -83,14 +88,16 @@ export const catalogueLegends: CatalogueLegend[] = [
     collectionFr: "Canari", collectionEn: "Canari",
     genreFr: "Recueil de nouvelles", genreEn: "Short Story Collection", genreCode: "NOUVELLE",
     pages: 134,
-    // Résumé FRANÇAIS : traduction fidèle de la version anglaise (demande
-    // opérateur, l'original français n'ayant pas été transmis).
+    // Résumé FRANÇAIS : texte ORIGINAL de 4e de couverture transmis par l'éditeur
+    // (demande opérateur 02/12/2026, remplace la traduction de l'anglais posée en
+    // attendant l'original). Coquilles mécaniques corrigées (espaces, « un tant soit
+    // peu »), prose conservée. `replaceSummaryFrFrom` déclenche le remplacement du
+    // texte connu en production SANS écraser une éventuelle saisie écran différente.
+    replaceSummaryFrFrom: "bourreaux de demain",
     summaryFr:
-      "Et si les victimes d'aujourd'hui devenaient les bourreaux de demain ?\n\n" +
-      "Dans ce recueil de nouvelles bouleversant, Irène Maben explore les multiples visages de la souffrance humaine et les conséquences parfois dévastatrices des injustices de la vie. À travers des personnages confrontés à des situations difficiles, l'autrice met en lumière les blessures psychologiques, émotionnelles et relationnelles que peuvent engendrer les épreuves, la violence et l'abandon.\n\n" +
-      "Fragilisées par leur situation, certaines victimes sombrent dans le désespoir et risquent de reproduire les comportements mêmes qui les ont fait souffrir.\n\n" +
-      "Avec sensibilité et profondeur, l'autrice invite le lecteur à réfléchir à notre responsabilité collective envers ceux qui souffrent. Elle nous encourage à dépasser l'indifférence, à tendre la main à ceux que la vie a blessés et à contribuer à leur reconstruction.\n\n" +
-      "Un recueil poignant et profondément humain qui rappelle que, derrière chaque victime, se cachent une histoire, une blessure et un profond besoin d'humanité.",
+      "Des victimes, la société en récolte par milliers, dans tous les secteurs de la vie. Leur vulnérabilité peut devenir très handicapante. Le mal-être qu'elles intériorisent généralement développe en elles des fragilités de divers ordres : psychologique, émotionnel, relationnel… Elles sont si fragilisées par les coups de la vie qu'elles peuvent se retrouver à la dérive.\n\n" +
+      "La victime est un être dévasté qui a besoin d'aide. L'abandonner à son sort, c'est le préparer à devenir, lui aussi, un bourreau qui fera certainement d'autres victimes.\n\n" +
+      "En suivant les héros de ce recueil, nous nous sentons interpellés. Arrêtons-nous, un tant soit peu, pour tendre la main à toutes ces personnes écrasées par les situations injustes de la vie, pour œuvrer à leur réhabilitation, à la guérison de toutes leurs blessures.",
     summaryEn:
       "What if today's victims became tomorrow's perpetrators?\n\n" +
       "In this moving collection of short stories, Irène Maben explores the many faces of human suffering and the sometimes devastating consequences of life's injustices. Through characters facing difficult circumstances, the author highlights the psychological, emotional and relational wounds that can result from hardship, violence and abandonment.\n\n" +
@@ -233,8 +240,16 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
       };
       if (lg.title) data.title = lg.title;
       if (genreId) data.genreId = genreId;
-      // Synopsis : ne jamais recouvrir une saisie existante (fill-if-empty).
-      if (lg.summaryFr && !(ms.summary && ms.summary.trim())) data.summary = lg.summaryFr;
+      // Synopsis : par défaut, ne jamais recouvrir une saisie existante
+      // (fill-if-empty). Exception ciblée : si `replaceSummaryFrFrom` est fourni et
+      // que le résumé FR actuel CONTIENT ce fragment (ancien texte connu, ex. une
+      // traduction posée en attendant l'original), on le remplace — sans toucher à
+      // une saisie écran différente.
+      if (lg.summaryFr) {
+        const currentFr = ms.summary?.trim();
+        if (!currentFr) data.summary = lg.summaryFr;
+        else if (lg.replaceSummaryFrFrom && currentFr.includes(lg.replaceSummaryFrFrom)) data.summary = lg.summaryFr;
+      }
       if (lg.summaryEn && !(ms.summaryEn && ms.summaryEn.trim())) data.summaryEn = lg.summaryEn;
       await prisma.manuscript.update({ where: { id: ms.id }, data });
 

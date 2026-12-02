@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 (suite) — Catalogue : résumé FR original de « Victimes » (D-093)
+- **Demande opérateur** : « Oui remplace le résumé FR de Victimes par l'original ».
+- **`catalogueLegends.ts`** : `summaryFr` de Victimes = texte original de 4e de couverture (coquilles corrigées). Nouveau champ `replaceSummaryFrFrom` : remplacement ciblé du seul ancien texte connu (signature « bourreaux de demain »), sans écraser une saisie écran différente. Idempotent.
+- Vérifs : `catalogue-legend` 9/9 (+1 : remplacement + préservation saisie manuelle) ; ensemble catalogue 24/24. Note « Nouveauté » (MKT/COM/DG).
+
 ### 02/12/2026 (suite) — Catalogue : légendes de Paternité charnelle et Bozayeur (D-092)
 - **Demande opérateur** : document COUVERTURES__RESUMES.docx (5 ouvrages Canari, couvertures + résumés officiels) — « On évolue avec le catalogue ». 3 avaient déjà leur légende ; 2 manquaient.
 - **`catalogueLegends.ts`** : +2 légendes bilingues (style maison) — Paternité charnelle (num LG-CAT-0111, genre Roman, ISBN 978-9956-0-7861-5, Zang Zang Elie Denis) et Bozayeur (rattachée par ISBN 978-9956-0-7783-0, Arthur Bilounga, 2 500 FCFA). Résumés en fill-if-empty.

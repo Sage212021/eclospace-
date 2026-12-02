@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
 import { extractSessionCookie } from "./helpers.js";
+import { applyCatalogueLegends } from "../prisma/catalogueLegends.js";
 import type { FastifyInstance } from "fastify";
 
 const ADMIN_PASSWORD = process.env.ADMIN_INITIAL_PASSWORD ?? "TestAdmin123!";
@@ -61,13 +62,34 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.legendIsbn).toBe("978-9956-0-7856-1");
   });
 
-  it("installe Victimes en FR (traduction) + EN", async () => {
+  it("installe Victimes avec le résumé FR ORIGINAL (4e de couverture) + EN", async () => {
     const m = await byNum("LG-CAT-0051");
     expect(m).toBeTruthy();
     expect(m!.title).toBe("Victimes");
     expect(m!.summaryEn).toMatch(/today's victims became tomorrow's perpetrators/);
-    expect(m!.summary).toMatch(/victimes d'aujourd'hui devenaient les bourreaux de demain/);
+    // Résumé FR = texte original transmis (remplace l'ancienne traduction).
+    expect(m!.summary).toMatch(/Des victimes, la société en récolte par milliers/);
+    expect(m!.summary).not.toMatch(/devenaient les bourreaux de demain/);
     expect(m!.genre?.code).toBe("NOUVELLE");
+  });
+
+  it("remplace l'ANCIEN résumé FR connu de Victimes, mais préserve une saisie écran différente", async () => {
+    const m = await byNum("LG-CAT-0051");
+    expect(m).toBeTruthy();
+    // 1) Remet l'ancien texte connu (signature « bourreaux de demain ») → doit être remplacé.
+    await prisma.manuscript.update({ where: { id: m!.id }, data: { summary: "Et si les victimes d'aujourd'hui devenaient les bourreaux de demain ? Ancien texte." } });
+    await applyCatalogueLegends(prisma);
+    const afterKnown = await prisma.manuscript.findUniqueOrThrow({ where: { id: m!.id }, select: { summary: true } });
+    expect(afterKnown.summary).toMatch(/Des victimes, la société en récolte par milliers/);
+    // 2) Saisie manuelle différente (sans la signature) → préservée.
+    await prisma.manuscript.update({ where: { id: m!.id }, data: { summary: "Résumé saisi à la main par le Marketing." } });
+    await applyCatalogueLegends(prisma);
+    const afterManual = await prisma.manuscript.findUniqueOrThrow({ where: { id: m!.id }, select: { summary: true } });
+    expect(afterManual.summary).toBe("Résumé saisi à la main par le Marketing.");
+    // Rétablit le texte original pour les autres tests.
+    await applyCatalogueLegends(prisma); // ne retouche pas (saisie manuelle préservée)
+    await prisma.manuscript.update({ where: { id: m!.id }, data: { summary: "Et si les victimes d'aujourd'hui devenaient les bourreaux de demain ? Ancien texte." } });
+    await applyCatalogueLegends(prisma);
   });
 
   it("installe la légende de Paternité charnelle (FR + EN + libellés, collection Canari)", async () => {

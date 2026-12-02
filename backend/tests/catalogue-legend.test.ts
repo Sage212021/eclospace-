@@ -105,6 +105,19 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.genre?.code).toBe("ROMAN");
   });
 
+  it("installe la légende de Bozayeur (FR + EN, ISBN officiel, prix 2 500 FCFA)", async () => {
+    const m = await byNum("LG-CAT-0113");
+    expect(m).toBeTruthy();
+    expect(m!.title).toBe("Bozayeur");
+    expect(m!.summary).toMatch(/Bikoé Junior/);
+    expect(m!.summaryEn).toMatch(/exile were less a deliverance/);
+    expect(m!.legendCollectionFr).toBe("Canari");
+    expect(m!.legendGenreFr).toBe("Roman");
+    expect(m!.legendIsbn).toBe("978-9956-0-7783-0");
+    expect(m!.legendAuthor).toBe("Arthur Bilounga");
+    expect(m!.isbns.some((i) => i.isbn13 === "9789956077830")).toBe(true);
+  });
+
   it("expose la légende bilingue dans la liste du catalogue", async () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/catalogue?q=enfant b", headers: { cookie: adminCookie } });
     expect(res.statusCode).toBe(200);

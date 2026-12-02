@@ -167,10 +167,9 @@ export const catalogueLegends: CatalogueLegend[] = [
       "A haunting novel about the wound of abandonment, the search for love and the rebuilding of the self.",
   },
   {
-    // Bozayeur n'a pas d'entrée dans le seed : la légende se rattache par l'ISBN
-    // officiel à la fiche de production (où l'ouvrage existe). Le num ci-dessous
-    // ne correspond à aucune fiche du seed (rattachement par ISBN uniquement).
-    num: "LG-CAT-BOZAYEUR",
+    // Rattachement par le num (fiche du seed, LG-CAT-0113) ET par l'ISBN officiel
+    // (fiche de production). Année 2022 confirmée par l'opérateur (02/12/2026).
+    num: "LG-CAT-0113",
     title: "Bozayeur",
     author: "Arthur Bilounga",
     isbn: "9789956077830",

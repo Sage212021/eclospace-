@@ -4579,6 +4579,7 @@ async function main() {
       { num: "LG-CAT-0110", title: "Rêver en Afrique", collection: "Collection Source", authors: ["Avom Paul"], isbn: "9789956079452", year: 2026, genre: "ESSAI" },
       { num: "LG-CAT-0111", title: "Paternité charnelle", collection: "Collection Canari & les Héritiers", authors: ["Zang Zang Elie Denis"], isbn: "9789956078615", year: 2026, genre: "ROMAN" },
       { num: "LG-CAT-0112", title: "Le bal des vampires", collection: "Collection Canari & les Héritiers", authors: ["Emile Kweguem"], isbn: "9789956078547", year: 2026, genre: "ROMAN" },
+      { num: "LG-CAT-0113", title: "Bozayeur", collection: "Collection Canari & les Héritiers", authors: ["Arthur Bilounga"], isbn: "9789956077830", year: 2022, genre: "ROMAN" },
     ];
     // Réorganisation idempotente : au re-seed, on repart d'ISBN temporaires pour
     // les manuscrits du catalogue général, afin d'éviter tout conflit d'unicité

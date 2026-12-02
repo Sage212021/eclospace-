@@ -615,6 +615,9 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 (suite) — Catalogue : Bozayeur finalisé au seed (complément D-092)
+- Opérateur : Bozayeur confirmé au catalogue, année 2022. Ajout de la fiche au seed (LG-CAT-0113, Arthur Bilounga, ISBN 9789956077830, 2022, Roman) ; légende rattachée par le num **et** l'ISBN. Test `catalogue-legend` +1 (Bozayeur FR/EN/ISBN/auteur) — 10/10 ; 7 légendes rattachées au seed.
+
 ### 02/12/2026 (suite) — Catalogue : résumé FR original de « Victimes » (D-093)
 - **Demande opérateur** : « Oui remplace le résumé FR de Victimes par l'original ».
 - **`catalogueLegends.ts`** : `summaryFr` de Victimes = texte original de 4e de couverture (coquilles corrigées). Nouveau champ `replaceSummaryFrFrom` : remplacement ciblé du seul ancien texte connu (signature « bourreaux de demain »), sans écraser une saisie écran différente. Idempotent.

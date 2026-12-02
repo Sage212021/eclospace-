@@ -138,6 +138,52 @@ export const catalogueLegends: CatalogueLegend[] = [
       "Caught between power, ambition, material success and the pursuit of personal fulfilment, the protagonist discovers that having everything does not necessarily mean being happy. Deprived of genuine friendships and meaningful relationships, she comes to realise that money cannot buy affection, trust or human companionship.\n\n" +
       "A compelling novel that explores our relationship with wealth, power and happiness, while inviting readers to reconsider the true meaning of success.",
   },
+  {
+    // Fiche au catalogue : LG-CAT-0111 (présente dans le seed). ISBN officiel déjà posé.
+    num: "LG-CAT-0111",
+    title: "Paternité charnelle",
+    author: "Zang Zang Elie Denis",
+    isbnText: "978-9956-0-7861-5",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Et si le manque d'amour d'un père pouvait bouleverser toute une vie ?\n\n" +
+      "Jade a quinze ans lorsque ses parents, avec qui elle s'entendait si bien, périssent dans un accident de la route. Accusée et accablée d'injustices par sa famille paternelle, elle doit quitter son village. Commence alors une longue errance, hantée par un manque d'amour paternel qu'elle endure en silence.\n\n" +
+      "Les années passent, mais le vide demeure. Un désir inédit finit par surgir : celui d'un amour charnel. Refusant de le chercher auprès de plusieurs hommes, Jade se lance dans une quête singulière — trouver un homme qu'elle ne verrait pas comme un mari, mais comme un père capable de lui offrir cet amour.\n\n" +
+      "Seule face à ce destin hors du commun, Jade parviendra-t-elle à retrouver son équilibre ?\n\n" +
+      "Un roman troublant sur la blessure de l'abandon, la quête d'amour et la reconstruction de soi.",
+    summaryEn:
+      "What if a father's absent love could upend an entire life?\n\n" +
+      "Jade is fifteen when her parents — with whom she shared a deep bond — die in a road accident. Accused and overwhelmed by the injustices of her paternal family, she is forced to leave her village. So begins a long wandering, haunted by a lack of fatherly love she silently endures.\n\n" +
+      "The years go by, but the emptiness remains. An unexpected desire finally arises: that of carnal love. Refusing to seek it from one man after another, Jade embarks on a singular quest — to find a man she would see not as a husband, but as a father able to give her that love.\n\n" +
+      "Alone before this extraordinary fate, will Jade manage to regain her balance?\n\n" +
+      "A haunting novel about the wound of abandonment, the search for love and the rebuilding of the self.",
+  },
+  {
+    // Bozayeur n'a pas d'entrée dans le seed : la légende se rattache par l'ISBN
+    // officiel à la fiche de production (où l'ouvrage existe). Le num ci-dessous
+    // ne correspond à aucune fiche du seed (rattachement par ISBN uniquement).
+    num: "LG-CAT-BOZAYEUR",
+    title: "Bozayeur",
+    author: "Arthur Bilounga",
+    isbn: "9789956077830",
+    isbnText: "978-9956-0-7783-0",
+    priceFcfa: 2500,
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Et si l'exil était moins une délivrance qu'une épreuve ?\n\n" +
+      "Bikoé Junior avait tout pour réussir : un père haut cadre de banque et des privilèges qui semblaient le mettre à l'abri des tracas de l'existence. Mais le sort en décide autrement, et le jeune homme découvre brutalement combien la vie devient rude lorsque les ressources et les soutiens viennent à manquer.\n\n" +
+      "Incapable d'accepter ce qui lui arrive et désormais lucide sur le monde qui l'entoure, Bikoé Junior voit dans l'exil bien plus qu'une option — malgré les mises en garde d'Eloundou, son meilleur et unique ami.\n\n" +
+      "À travers une multitude de voix et de destins, « Bozayeur » interroge les choix qui poussent les uns et les autres à quitter leur terre, et dévoile, sans détour, à quel point cette route peut se révéler pénible.\n\n" +
+      "Un roman poignant sur l'exil, l'amitié et la quête d'un avenir meilleur.",
+    summaryEn:
+      "What if exile were less a deliverance than an ordeal?\n\n" +
+      "Bikoé Junior seemed to have everything he needed to succeed: a father who was a senior banking executive, and privileges that appeared to shield him from life's hardships. But fate decides otherwise, and the young man abruptly discovers how harsh life becomes when resources and support suddenly vanish.\n\n" +
+      "Unable to accept what is happening to him and now clear-eyed about the world around him, Bikoé Junior comes to see exile as far more than an option — despite the warnings of Eloundou, his best and only friend.\n\n" +
+      "Through a multitude of voices and destinies, \"Bozayeur\" examines the choices that drive people to leave their homeland, and lays bare, without concession, just how painful that road can be.\n\n" +
+      "A moving novel about exile, friendship and the search for a better future.",
+  },
 ];
 
 // Domaines nécessaires aux légendes (ajoutés au référentiel si absents).

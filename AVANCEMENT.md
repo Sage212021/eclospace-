@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 (suite) — Catalogue : légendes de Paternité charnelle et Bozayeur (D-092)
+- **Demande opérateur** : document COUVERTURES__RESUMES.docx (5 ouvrages Canari, couvertures + résumés officiels) — « On évolue avec le catalogue ». 3 avaient déjà leur légende ; 2 manquaient.
+- **`catalogueLegends.ts`** : +2 légendes bilingues (style maison) — Paternité charnelle (num LG-CAT-0111, genre Roman, ISBN 978-9956-0-7861-5, Zang Zang Elie Denis) et Bozayeur (rattachée par ISBN 978-9956-0-7783-0, Arthur Bilounga, 2 500 FCFA). Résumés en fill-if-empty.
+- **Couvertures** : 1res de couverture extraites (Bozayeur, Paternité charnelle) et transmises — à déposer en app (binaire, non seedé).
+- Vérifs : `catalogue-legend` 8/8 (+1), catalogue/official/general/marketing 15/15. Note « Nouveauté » (MKT/COM/DG).
+- **À confirmer** : Bozayeur présent au catalogue de production (+ son année pour l'ajouter au seed) ; remplacer le résumé FR de Victimes (traduit) par l'original du document ?
+
 ### 02/12/2026 (suite) — Nouveau module « Caisse secondaire » : suivi simple du solde (D-091)
 - **Demande DAF** (relayée) : « créer un traitement de la caisse secondaire ; voir le solde restant quand la DG approvisionne ». Périmètre choisi par l'opérateur : **suivi simple**. Dérogation au cahier signalée (outil de trésorerie, pas de compta générale).
 - **Schéma** : `CashRegister` + `CashMovement` (approvisionnement/dépense, annulation logique, audit) ; migration `20261202120000_cash_registers_secondary` ; seed d'une caisse « Caisse secondaire ».

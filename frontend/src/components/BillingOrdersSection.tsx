@@ -91,6 +91,12 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
   const [withholdings, setWithholdings] = useState<Record<string, number>>({});
   const getWithholding = (id: string) => withholdings[id] ?? 0;
   const WITHHOLDING_RATES = [0, 2.2, 5.5, 11];
+  // TVA réglable à l'établissement (demande DAF) : par défaut le taux du brouillon,
+  // modifiable au moment d'« Établir la facture » sans rouvrir le brouillon. 19,25 %
+  // = taux standard Cameroun. getTax prend le taux saisi, sinon celui du brouillon.
+  const [taxOverrides, setTaxOverrides] = useState<Record<string, number>>({});
+  const getTax = (o: BillingOrder) => taxOverrides[o.id] ?? Number(o.tax_rate ?? 0);
+  const TVA_RATES = [0, 19.25];
   // Avance (acompte) par commande : montant versé + libellé imprimé + mode de
   // paiement. Saisie à l'établissement ; enregistrée comme encaissement réel.
   const [methods, setMethods] = useState<PaymentMethodDef[]>([]);
@@ -356,8 +362,13 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
 
   async function establish(o: BillingOrder) {
     const d = getRemise(o.id);
-    const nap = Math.round(o.amount_ttc * (1 - d / 100) * 100) / 100;
-    const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(o.amount_ttc - nap)} → Total TTC ${fmt.format(nap)}.` : "";
+    // TVA réglée à l'établissement : le Total TTC se recalcule sur le HT (le HT et les
+    // droits d'auteur, calculés sur le HT, ne changent pas).
+    const tv = getTax(o);
+    const grossTtc = Math.round(o.amount_ht * (1 + tv / 100) * 100) / 100;
+    const nap = Math.round(grossTtc * (1 - d / 100) * 100) / 100;
+    const tvaLine = tv > 0 ? ` TVA ${String(tv).replace(".", ",")} % sur HT ${fmt.format(o.amount_ht)} : ${fmt.format(Math.round(o.amount_ht * tv) / 100)}.` : "";
+    const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(grossTtc - nap)} → Total TTC ${fmt.format(nap)}.` : "";
 
     // Retenue à la source I.R. (précompte) éventuelle : % du Total TTC → N.A.P.
     // Retenue I.R. calculée sur le HT (règle DAF) ; N.A.P = HT − I.R.
@@ -386,14 +397,14 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
     const ok = await confirm({
       title: "Établir la facture",
       message: `Établir la facture officielle pour « ${o.label} » ?`,
-      detail: `Client : ${o.customer_name} · Montant : ${fmt.format(o.amount_ttc)}.${remiseLine}${withholdingLine}${advanceLine} Une facture émise ne peut plus être supprimée (numérotation légale).`,
+      detail: `Client : ${o.customer_name} · Montant HT : ${fmt.format(o.amount_ht)}.${tvaLine} Total TTC : ${fmt.format(grossTtc)}.${remiseLine}${withholdingLine}${advanceLine} Une facture émise ne peut plus être supprimée (numérotation légale).`,
       confirmLabel: "Établir la facture",
     });
     if (!ok) return;
     setError(null);
     setMsg(null);
     try {
-      const r = await invoiceBillingOrder(o.id, d, advancePayload, wr);
+      const r = await invoiceBillingOrder(o.id, d, advancePayload, wr, tv);
       if (r.needs_validation) {
         setMsg(`Facture ${r.invoice_number} créée — en attente de validation du DG (montant ≥ seuil). Impression possible une fois validée.`);
       } else {
@@ -579,6 +590,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                     <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Total HT :</span>
                     <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{fmt.format(linesTotalHt)}</span>
                     <input value={form.tax_rate} onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))} placeholder="TVA %" inputMode="numeric" style={{ ...inp, width: 84 }} />
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "19.25" }))} title="Appliquer la TVA standard du Cameroun (19,25 %)" style={{ border: "1px solid var(--line)", background: form.tax_rate === "19.25" ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 19,25 %</button>
                   </div>
                 </div>
               </div>
@@ -611,6 +623,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                     <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Total HT :</span>
                     <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{fmt.format(otherTotalHt)}</span>
                     <input value={form.tax_rate} onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))} placeholder="TVA %" inputMode="numeric" style={{ ...inp, width: 84 }} />
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "19.25" }))} title="Appliquer la TVA standard du Cameroun (19,25 %)" style={{ border: "1px solid var(--line)", background: form.tax_rate === "19.25" ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 19,25 %</button>
                   </div>
                 </div>
               </div>
@@ -645,7 +658,10 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
           <div style={{ display: "grid", gap: 8 }}>
             {orders.map((o) => {
               const d = getRemise(o.id);
-              const nap = Math.round(o.amount_ttc * (1 - d / 100) * 100) / 100;
+              const tv = getTax(o);
+              // Total TTC recalculé sur le HT avec la TVA choisie à l'établissement.
+              const grossTtc = Math.round(o.amount_ht * (1 + tv / 100) * 100) / 100;
+              const nap = Math.round(grossTtc * (1 - d / 100) * 100) / 100;
               const htNet = Math.round(o.amount_ht * (1 - d / 100) * 100) / 100;
               const wr = getWithholding(o.id);
               const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
@@ -673,7 +689,27 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                         </select>
                         {d > 0 && (
                           <span style={{ color: "var(--muted)" }}>
-                            −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(o.amount_ttc - nap)}</span> · Total TTC <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(nap)}</span>
+                            −<span style={{ fontFamily: "var(--font-mono)", color: "var(--alert)" }}>{fmt.format(grossTtc - nap)}</span> · Total TTC <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(nap)}</span>
+                          </span>
+                        )}
+                      </div>
+                      {/* TVA : réglable à l'établissement (le DAF applique 19,25 % sans
+                          rouvrir le brouillon). Par défaut, le taux du brouillon. */}
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
+                        <label style={{ color: "var(--muted)" }}>TVA</label>
+                        <input type="number" min={0} max={100} step={0.01} inputMode="decimal" value={tv || ""} placeholder="0"
+                          onChange={(e) => setTaxOverrides((m) => ({ ...m, [o.id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))}
+                          style={{ ...inp, width: 68, padding: "6px 8px", fontFamily: "var(--font-mono)" }} />
+                        <span style={{ color: "var(--muted)" }}>%</span>
+                        {TVA_RATES.filter((p) => p > 0).map((p) => (
+                          <button key={p} type="button" onClick={() => setTaxOverrides((m) => ({ ...m, [o.id]: p }))}
+                            style={{ border: "1px solid var(--line)", background: tv === p ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "2px 7px", fontSize: 11, cursor: "pointer" }}>
+                            {`${p} %`.replace(".", ",")}
+                          </button>
+                        ))}
+                        {tv > 0 && (
+                          <span style={{ color: "var(--muted)" }}>
+                            TVA <span style={{ fontFamily: "var(--font-mono)", color: "var(--ink)" }}>{fmt.format(Math.round(htNet * tv) / 100)}</span> · TTC <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--ink)" }}>{fmt.format(Math.round(htNet * (1 + tv / 100) * 100) / 100)}</span>
                           </span>
                         )}
                       </div>
@@ -701,7 +737,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                         )}
                       </div>
                       <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap" }}>
-                        {canCreate && <button onClick={() => startEdit(o)} style={btnGhost} title="Reprendre ce brouillon pour le compléter (ajouter des ouvrages, modifier les quantités…)">Reprendre / Modifier</button>}
+                        {(canCreate || canInvoice) && <button onClick={() => startEdit(o)} style={btnGhost} title="Reprendre ce brouillon pour le compléter (ajouter des ouvrages, modifier les quantités, la TVA…)">Reprendre / Modifier</button>}
                         <button onClick={() => proforma(o)} style={btnGhost} title="Imprimer une facture proforma (document préparatoire, non fiscal)">Proforma (PDF)</button>
                         <button onClick={() => cancelOrder(o)} style={btnDanger} title="Annuler le brouillon (client désisté)">Annuler</button>
                         {canInvoice && <button onClick={() => establish(o)} style={btnPrimary} title="Validation définitive : émet la facture officielle (numérotée, non modifiable).">Établir la facture</button>}

@@ -123,6 +123,41 @@ describe("commandes à facturer + validation par seuil", () => {
     expect(ttc - retenue).toBeCloseTo(ttc * 0.978, 2);
   });
 
+  it("TVA réglée à l'établissement (19,25 %) : TVA sur le HT, TTC = HT × 1,1925", async () => {
+    const order = await createOrder(1_000_000); // brouillon à TVA 0
+    const inv = await app.inject({
+      method: "POST",
+      url: `/api/v1/billing-orders/${order.json().id}/invoice`,
+      headers: { cookie: admin },
+      payload: { tax_rate: 19.25 },
+    });
+    expect(inv.statusCode).toBe(201);
+    invoiceIds.push(inv.json().id);
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.json().id } });
+    // Le HT ne bouge pas ; la TVA s'applique sur le HT ; TTC = HT × 1,1925.
+    expect(Number(invoice.totalHt)).toBeCloseTo(1_000_000, 2);
+    expect(Number(invoice.totalTax)).toBeCloseTo(192_500, 2);
+    expect(Number(invoice.totalTtc)).toBeCloseTo(1_192_500, 2);
+  });
+
+  it("TVA à l'établissement + retenue : l'I.S reste calculée sur le HT, le TTC inclut la TVA", async () => {
+    const order = await createOrder(1_000_000);
+    const inv = await app.inject({
+      method: "POST",
+      url: `/api/v1/billing-orders/${order.json().id}/invoice`,
+      headers: { cookie: admin },
+      payload: { tax_rate: 19.25, withholding_rate_pct: 5.5 },
+    });
+    expect(inv.statusCode).toBe(201);
+    invoiceIds.push(inv.json().id);
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.json().id } });
+    expect(Number(invoice.totalHt)).toBeCloseTo(1_000_000, 2);
+    expect(Number(invoice.totalTtc)).toBeCloseTo(1_192_500, 2);
+    // La retenue (I.S) se calcule sur le HT (règle DAF), pas sur le TTC.
+    const retenue = Math.round(Number(invoice.totalHt) * 5.5) / 100;
+    expect(retenue).toBeCloseTo(55_000, 2);
+  });
+
   it("sans taux : aucune retenue (0) par défaut", async () => {
     const order = await createOrder(500_000);
     const inv = await app.inject({ method: "POST", url: `/api/v1/billing-orders/${order.json().id}/invoice`, headers: { cookie: admin } });

@@ -354,6 +354,9 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
         // Retenue à la source I.R. (précompte, Cameroun) — % appliqué au Total TTC
         // quand le client est collecteur (0 = aucune ; usuels 2,2 / 5,5 / 11).
         withholding_rate_pct: z.number().min(0).max(100).optional(),
+        // TVA appliquée à l'établissement (ex. 19,25 %) : remplace le taux du
+        // brouillon pour cette facture, sans avoir à rouvrir le brouillon.
+        tax_rate: z.number().min(0).max(100).optional(),
         // Avance (acompte) versée à l'établissement : montant, libellé imprimé
         // (défaut « Avance ») et mode de paiement (code de la liste configurable).
         advance_amount: z.number().min(0).optional(),
@@ -382,7 +385,8 @@ export default async function billingOrderRoutes(fastify: FastifyInstance) {
     const threshold = await getThreshold();
     try {
       const withholdingRatePct = parsed.data.withholding_rate_pct ?? 0;
-      const invoice = await prisma.$transaction((tx) => createInvoiceFromBillingOrder(tx, id, threshold, discountPct, advance, withholdingRatePct));
+      const taxRateOverride = parsed.data.tax_rate;
+      const invoice = await prisma.$transaction((tx) => createInvoiceFromBillingOrder(tx, id, threshold, discountPct, advance, withholdingRatePct, taxRateOverride));
       await writeAuditLog({ userId: request.user!.id, action: "create", entityType: "invoice", entityId: invoice.id, newValues: { invoiceNumber: invoice.invoiceNumber, fromBillingOrder: order.orderNumber, status: invoice.status }, ipAddress: request.ip });
       // Mémorise le taux de retenue pour le client (uniquement si fourni
       // explicitement) : le prochain établissement de facture le pré-remplira.

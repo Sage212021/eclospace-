@@ -549,12 +549,17 @@ export async function createInvoiceFromBillingOrder(
   discountPct = 0,
   advance?: { amount: number; label?: string | null; method: string },
   withholdingRatePct = 0,
+  taxRateOverride?: number,
 ) {
   const order = await tx.billingOrder.findUniqueOrThrow({ where: { id: orderId }, include: { lines: true } });
   if (order.status !== "pending") throw new Error("order_not_pending");
   if (order.invoiceId) throw new Error("order_already_invoiced");
 
-  const taxRate = Number(order.taxRate);
+  // TVA appliquée à la facture : le taux du brouillon, SAUF si un taux est fourni à
+  // l'établissement (le DAF peut régler la TVA — ex. 19,25 % — au moment d'« Établir
+  // la facture », sans rouvrir le brouillon). La TVA ne porte que sur la part de taxe
+  // (HT et droits d'auteur, calculés sur le HT, restent inchangés).
+  const taxRate = taxRateOverride != null ? Math.max(0, Math.min(100, taxRateOverride)) : Number(order.taxRate);
   const bookLines = order.lines;
 
   // Commande détaillée par ouvrage (livre scolaire) : une ligne de facture par

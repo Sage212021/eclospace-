@@ -7779,9 +7779,11 @@ export function updateBillingOrder(id: string, input: {
 }) {
   return request<BillingOrder>(`/api/v1/billing-orders/${id}`, { method: "PATCH", body: JSON.stringify(input) });
 }
-export function invoiceBillingOrder(id: string, discountPct = 0, advance?: { amount: number; label?: string; method?: string }, withholdingRatePct = 0) {
+export function invoiceBillingOrder(id: string, discountPct = 0, advance?: { amount: number; label?: string; method?: string }, withholdingRatePct = 0, taxRatePct?: number) {
   const body: Record<string, unknown> = { discount_pct: discountPct };
   if (withholdingRatePct > 0) body.withholding_rate_pct = withholdingRatePct;
+  // TVA réglée à l'établissement (remplace le taux du brouillon pour cette facture).
+  if (taxRatePct !== undefined) body.tax_rate = taxRatePct;
   if (advance && advance.amount > 0) {
     body.advance_amount = advance.amount;
     if (advance.label) body.advance_label = advance.label;

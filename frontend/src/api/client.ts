@@ -7794,6 +7794,48 @@ export function invoiceBillingOrder(id: string, discountPct = 0, advance?: { amo
 export function cancelBillingOrder(id: string, reason?: string) {
   return request<BillingOrder>(`/api/v1/billing-orders/${id}/cancel`, { method: "POST", body: JSON.stringify(reason ? { reason } : {}) });
 }
+
+// Caisse secondaire (régie d'avance) — suivi simple du solde (D-091).
+export interface CashRegisterSummary {
+  id: string;
+  code: string;
+  name: string;
+  currency: string;
+  balance: number;
+  movements_count: number;
+}
+export interface CashMovement {
+  id: string;
+  type: "approvisionnement" | "depense";
+  amount: number;
+  label: string;
+  source: string | null;
+  occurred_at: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  created_by_name: string | null;
+  balance_after: number | null;
+}
+export interface CashRegisterDetail {
+  id: string;
+  code: string;
+  name: string;
+  currency: string;
+  balance: number;
+  movements: CashMovement[];
+}
+export function listCashRegisters() {
+  return request<CashRegisterSummary[]>(`/api/v1/cash-registers`);
+}
+export function getCashRegisterMovements(id: string) {
+  return request<CashRegisterDetail>(`/api/v1/cash-registers/${id}/movements`);
+}
+export function recordCashMovement(id: string, payload: { type: "approvisionnement" | "depense"; amount: number; label: string; source?: string; occurred_at?: string }) {
+  return request<{ id: string; balance: number }>(`/api/v1/cash-registers/${id}/movements`, { method: "POST", body: JSON.stringify(payload) });
+}
+export function cancelCashMovement(registerId: string, movementId: string, reason: string) {
+  return request<{ ok: boolean }>(`/api/v1/cash-registers/${registerId}/movements/${movementId}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
+}
 export interface PendingValidationInvoice {
   id: string;
   invoice_number: string;

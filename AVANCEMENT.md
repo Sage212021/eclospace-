@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 (suite) — Nouveau module « Caisse secondaire » : suivi simple du solde (D-091)
+- **Demande DAF** (relayée) : « créer un traitement de la caisse secondaire ; voir le solde restant quand la DG approvisionne ». Périmètre choisi par l'opérateur : **suivi simple**. Dérogation au cahier signalée (outil de trésorerie, pas de compta générale).
+- **Schéma** : `CashRegister` + `CashMovement` (approvisionnement/dépense, annulation logique, audit) ; migration `20261202120000_cash_registers_secondary` ; seed d'une caisse « Caisse secondaire ».
+- **Backend** (`cashRegisters.ts`, module `finance`) : liste + solde, historique (solde après chaque mouvement), saisie (`finance:saisie`, dépense > solde refusée en 409 clair), annulation logique avec motif (`finance:administration`). Solde = Σ appro − Σ dépenses.
+- **Frontend** (`CaisseSection`, page Finance) : solde en évidence, bascule Approvisionnement/Dépense, historique ; annulation par champ « motif » en page (pas de `window.prompt`).
+- Vérifs : `cash-registers` 5/5 ; tsc back + build front au vert. Note « Nouveauté » (FIN/DG).
+
 ### 02/12/2026 (suite) — TVA réglable à l'établissement de la facture + brouillon (D-090)
 - **Demande DAF** (via WhatsApp relayé) : « ajouter la TVA pour les retenues » (TVA = HT×19,25 %, TTC = HT×1,1925) ; « je n'arrive pas à modifier le brouillon ». Réponse opérateur : options 1 + 2.
 - **Backend** : `createInvoiceFromBillingOrder` accepte un `taxRateOverride?` ; endpoint d'établissement accepte `tax_rate` (recalcule TVA/TTC sur le HT ; HT, droits d'auteur et retenue I.S inchangés).

@@ -70,6 +70,7 @@ import { FinanceRequestsInbox } from "../components/FinanceRequestsInbox";
 import { RevenueByFamilyCard } from "../components/RevenueByFamilyCard";
 import { AnnualSummarySection } from "../components/AnnualSummarySection";
 import { BillingOrdersSection } from "../components/BillingOrdersSection";
+import { CaisseSection } from "../components/CaisseSection";
 import { useConfirm } from "../components/ConfirmProvider";
 import { GuidanceNote } from "../components/GuidanceNote";
 import { PeriodFilter, currentPeriod, inPeriod, type Period } from "../components/PeriodFilter";
@@ -604,6 +605,8 @@ export function FinancePage({ canManage, canAdminister, canInitiateOrder, canVal
       <FinanceRequestsInbox canManage={canManage} />
 
       <BillingOrdersSection canCreate={canInitiateOrder} canInvoice={canManage} canValidateThreshold={canValidateCancellation} />
+
+      <CaisseSection canRecord={canManage} canCancel={canAdminister} />
 
       {(() => {
         // Une ligne de facture (numéro, client, montant, statut + actions).

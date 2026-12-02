@@ -70,6 +70,19 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.genre?.code).toBe("NOUVELLE");
   });
 
+  it("installe la légende de Paternité charnelle (FR + EN + libellés, collection Canari)", async () => {
+    const m = await byNum("LG-CAT-0111");
+    expect(m).toBeTruthy();
+    expect(m!.title).toBe("Paternité charnelle");
+    expect(m!.summary).toMatch(/manque d'amour d'un père/);
+    expect(m!.summaryEn).toMatch(/father's absent love/);
+    expect(m!.legendCollectionFr).toBe("Canari");
+    expect(m!.legendGenreFr).toBe("Roman");
+    expect(m!.legendIsbn).toBe("978-9956-0-7861-5");
+    expect(m!.legendAuthor).toBe("Zang Zang Elie Denis");
+    expect(m!.genre?.code).toBe("ROMAN");
+  });
+
   it("expose la légende bilingue dans la liste du catalogue", async () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/catalogue?q=enfant b", headers: { cookie: adminCookie } });
     expect(res.statusCode).toBe(200);

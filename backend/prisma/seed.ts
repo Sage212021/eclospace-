@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-legendes-bozayeur-paternite",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : légendes de « Bozayeur » et « Paternité charnelle »",
+      body: "Le catalogue s'enrichit de deux nouvelles fiches complètes (collection Canari) à partir des couvertures et résumés officiels transmis : « Paternité charnelle » (Zang Zang Elie Denis) et « Bozayeur » (Arthur Bilounga). Chacune reçoit son résumé FRANÇAIS et ANGLAIS, la collection « Canari », le genre (Roman), l'auteur de couverture et l'ISBN officiel (Bozayeur à 2 500 FCFA). Vous pouvez toujours ajuster un résumé directement depuis la fiche. Pensez à déposer la COUVERTURE de ces deux ouvrages (bouton « 🖼️ Ajouter les couvertures » du catalogue) : la 1re de couverture seule, nommée comme le titre, pour que la vignette s'affiche. Note : la fiche de « Bozayeur » se complète automatiquement si elle porte déjà l'ISBN 978-9956-0-7783-0 ; sinon signalez-le-moi.",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-caisse-secondaire-suivi-solde",
       version: "2026.12",
       title: "Nouveauté — Caisse secondaire : suivez le solde en temps réel",

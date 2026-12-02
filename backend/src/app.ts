@@ -69,6 +69,7 @@ import chatRoutes from "./routes/chat.js";
 import authorRoutes from "./routes/author.js";
 import serviceDeskRoutes from "./routes/serviceDesk.js";
 import billingOrderRoutes from "./routes/billingOrders.js";
+import cashRegisterRoutes from "./routes/cashRegisters.js";
 
 export async function buildApp() {
   // trustProxy : derrière l'hébergeur (Scalingo), l'adresse réelle du visiteur
@@ -251,6 +252,7 @@ export async function buildApp() {
   await app.register(authorRoutes);
   await app.register(serviceDeskRoutes);
   await app.register(billingOrderRoutes);
+  await app.register(cashRegisterRoutes);
   await app.register(digitalServiceRoutes);
 
   // En production, le frontend compilé (frontend/dist) est copié dans backend/public

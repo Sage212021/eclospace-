@@ -1178,6 +1178,15 @@ async function main() {
     await prisma.paymentMethodDef.upsert({ where: { code: m.code }, update: {}, create: m });
   }
 
+  // Caisse secondaire (régie d'avance / petite caisse) — suivi simple du solde
+  // (D-091). Une seule caisse par défaut ; la DG l'approvisionne, des dépenses en
+  // sortent, le solde se met à jour tout seul. Idempotent (upsert par code).
+  await prisma.cashRegister.upsert({
+    where: { code: "CAISSE_SEC" },
+    update: {},
+    create: { code: "CAISSE_SEC", name: "Caisse secondaire", currency: "XAF" },
+  });
+
   // Portefeuilles Mobile Money du Cameroun : Orange Money et MTN Mobile Money.
   // On les distingue du « Mobile Money » générique pour un rapprochement de
   // trésorerie propre (un opérateur = un compte, un relevé). Chaque mode est
@@ -1586,6 +1595,14 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-caisse-secondaire-suivi-solde",
+      version: "2026.12",
+      title: "Nouveauté — Caisse secondaire : suivez le solde en temps réel",
+      body: "Nouveau dans le pôle Finance : une « Caisse secondaire » (petite caisse / régie d'avance). Quand la Direction générale approvisionne la caisse, vous l'enregistrez (bouton « + Approvisionnement ») ; chaque dépense se saisit de la même façon (« − Dépense ») — et le SOLDE se met à jour tout seul, affiché en gros en haut. Tout l'historique des mouvements est conservé (date, motif, qui a saisi, solde après chaque opération). Une dépense qui dépasserait le solde disponible est refusée avec un message clair. En cas d'erreur de saisie, un mouvement peut être annulé (avec motif) : il sort alors du solde, mais reste tracé. Qui peut faire quoi : la Finance saisit les mouvements, l'administration Finance peut annuler un mouvement, tout le pôle peut consulter le solde.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
     {
       slug: "2026-12-facture-tva-a-l-etablissement",
       version: "2026.12",

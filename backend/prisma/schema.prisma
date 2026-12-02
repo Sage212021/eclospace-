@@ -4773,6 +4773,60 @@ model PaymentMethodDef {
   @@map("payment_methods")
 }
 
+// Caisse secondaire (régie d'avance / petite caisse) — suivi simple du solde
+// (décision D-091). La DG approvisionne la caisse ; des dépenses en sortent ; le
+// solde = Σ approvisionnements − Σ dépenses (mouvements non annulés). Une
+// correction se fait par ANNULATION LOGIQUE du mouvement (jamais de modification
+// rétroactive d'un montant), consignée à l'audit.
+model CashRegister {
+  id       String  @id @default(uuid())
+  code     String  @unique
+  name     String
+  currency String  @default("XAF")
+  active   Boolean @default(true)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  createdBy String?   @map("created_by")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  movements CashMovement[]
+
+  @@map("cash_registers")
+}
+
+enum CashMovementType {
+  approvisionnement
+  depense
+}
+
+// Mouvement de caisse secondaire : approvisionnement (entrée) ou dépense (sortie).
+model CashMovement {
+  id             String           @id @default(uuid())
+  cashRegisterId String           @map("cash_register_id")
+  cashRegister   CashRegister     @relation(fields: [cashRegisterId], references: [id])
+  type           CashMovementType
+  amount         Decimal          @db.Decimal(12, 2)
+  label          String
+  // Origine d'un approvisionnement (ex. « Direction générale »), libre.
+  source         String?
+  occurredAt     DateTime         @map("occurred_at")
+
+  // Annulation logique (correction) : un mouvement annulé sort du solde, avec motif.
+  cancelledAt  DateTime? @map("cancelled_at")
+  cancelledBy  String?   @map("cancelled_by")
+  cancelReason String?   @map("cancel_reason")
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by")
+  createdByName String?   @map("created_by_name")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
+
+  @@index([cashRegisterId, occurredAt])
+  @@map("cash_movements")
+}
+
 model Payment {
   id            String           @id @default(uuid())
   direction     PaymentDirection

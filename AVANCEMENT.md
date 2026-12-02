@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 — Factures : présentation des totaux alignée sur la maquette du DAF (D-089)
+- **Demande opérateur** : image d'une facture type voulue par M. Moustapha (DAF) — « Le Daf voulait aussi ces détails sur la facture, analyse et vois si on intègre ça sans rien casser ».
+- **Analyse** : les chiffres de la maquette correspondent exactement à notre logique existante (I.S = retenue sur HT, N.A.P = HT − I.S, T.T.C = HT + TVA) — seule la présentation diffère, donc intégrable sans toucher aux calculs.
+- **Mise en forme** (`frontend/src/lib/print.ts`, `printInvoice`) : nouvel ordre **Montant H.T → TVA {taux}% → I.S {taux décimal} → N.A.P → Montant T.T.C** (ligne finale) ; la retenue est intitulée « I.S » avec taux en décimal (0,055 au lieu de « 5,5 % ») ; **montant en toutes lettres = Montant T.T.C** (remplace la N.A.P de D-087 — seul changement visible). Calculs inchangés (N.A.P = HT − I.S, « reste à payer » = N.A.P).
+- Vérifs : arithmétique de la maquette reproduite à l'identique (HT 3 354 375 ; TVA 645 717 ; I.S 184 491 ; N.A.P 3 169 884 ; T.T.C 4 000 092) ; build frontend au vert ; backend non touché. Note « Nouveauté » (FIN/DG).
+
 ### 01/12/2026 (suite) — « Reste à payer » = N.A.P pour les factures avec retenue (D-088)
 - **Demande opérateur** : « applique le reste à payer = N.A.P » (clôt la réserve D-086). Le client ne verse que le N.A.P (il reverse l'IR à l'État).
 - **Backend** : helper `invoiceNetPayable(invoice)` (= HT − IR si retenue, sinon TTC), substitué partout où le solde dû / « soldé » / encours vient du TTC : `recordAdvancePayment`, `POST /payments` (statut réglé), échéancier, aging créances (×2), encours client (`computeCustomerOutstandingBalance`, plafond crédit), alertes direction, KPI financiers. Avoirs inchangés.

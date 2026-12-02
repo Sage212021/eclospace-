@@ -1587,6 +1587,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-facture-tva-a-l-etablissement",
+      version: "2026.12",
+      title: "Nouveauté — TVA 19,25 % réglable au moment d'établir la facture",
+      body: "À la demande du DAF : vous pouvez maintenant appliquer la TVA directement au moment d'« Établir la facture », à côté de la retenue — un bouton « 19,25 % » (taux standard Cameroun) la met en un clic, et vous pouvez aussi saisir un autre taux. Plus besoin de rouvrir le brouillon : la TVA s'ajoute sur le HT (TVA = HT × 19,25 %) et le Total TTC se recalcule (TTC = HT × 1,1925). Le HT et les droits d'auteur (calculés sur le HT) ne changent pas, et la retenue (I.S) reste calculée sur le HT. Le bouton « 19,25 % » a aussi été ajouté dans le brouillon lui-même, et le bouton « Reprendre / Modifier » le brouillon est désormais accessible aussi à la Finance. Pour les livres (exonérés), laissez simplement la TVA à 0.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-facture-totaux-maquette-daf",
       version: "2026.12",
       title: "Nouveauté — Factures : présentation des totaux revue (maquette du DAF)",

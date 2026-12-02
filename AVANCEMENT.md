@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 02/12/2026 (suite) — TVA réglable à l'établissement de la facture + brouillon (D-090)
+- **Demande DAF** (via WhatsApp relayé) : « ajouter la TVA pour les retenues » (TVA = HT×19,25 %, TTC = HT×1,1925) ; « je n'arrive pas à modifier le brouillon ». Réponse opérateur : options 1 + 2.
+- **Backend** : `createInvoiceFromBillingOrder` accepte un `taxRateOverride?` ; endpoint d'établissement accepte `tax_rate` (recalcule TVA/TTC sur le HT ; HT, droits d'auteur et retenue I.S inchangés).
+- **Frontend** (`BillingOrdersSection`) : contrôle **TVA à l'établissement** (saisie libre + bouton **19,25 %**) à côté de la retenue ; bouton **19,25 %** aussi dans le brouillon ; **« Reprendre / Modifier »** accessible à la Finance (`canInvoice`).
+- Vérifs : `billing-orders` 44/44 (+2), `lot5-finance` 24/24 ; tsc back + build front au vert. Note « Nouveauté » (FIN/DG).
+- **Prochaine étape** : module **Caisse secondaire** (suivi simple du solde : approvisionnements DG + dépenses).
+
 ### 02/12/2026 — Factures : présentation des totaux alignée sur la maquette du DAF (D-089)
 - **Demande opérateur** : image d'une facture type voulue par M. Moustapha (DAF) — « Le Daf voulait aussi ces détails sur la facture, analyse et vois si on intègre ça sans rien casser ».
 - **Analyse** : les chiffres de la maquette correspondent exactement à notre logique existante (I.S = retenue sur HT, N.A.P = HT − I.S, T.T.C = HT + TVA) — seule la présentation diffère, donc intégrable sans toucher aux calculs.

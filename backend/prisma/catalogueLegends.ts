@@ -31,6 +31,9 @@ export type CatalogueLegend = {
                          // de PRODUCTION (ex. un ouvrage du fonds « MS-2026-0093 » dont l'ISBN
                          // provisoire « PROV-… » n'est pas un ISBN à 13 chiffres, donc non
                          // rattachable par ISBN).
+  matchTitle?: boolean;  // RETROUVE la fiche par le TITRE (normalisé : sans accents, sans casse)
+                         // quand ni le num ni l'ISBN ne correspondent (ex. ouvrage du fonds à
+                         // référence MS-… et ISBN provisoire). À réserver aux titres distinctifs.
   year?: number;         // année de parution (corrige une date de parution erronée)
   priceFcfa?: number;    // prix public en FCFA (XAF) ; l'euro est calculé à l'affichage (parité fixe)
   collectionFr: string; collectionEn: string;
@@ -151,10 +154,14 @@ export const catalogueLegends: CatalogueLegend[] = [
       "A compelling novel that explores our relationship with wealth, power and happiness, while inviting readers to reconsider the true meaning of success.",
   },
   {
-    // Fiche au catalogue : LG-CAT-0111 (présente dans le seed). ISBN officiel déjà posé.
+    // Fiche au seed : LG-CAT-0111. En PRODUCTION, l'ouvrage du fonds porte une
+    // référence MS-… + ISBN provisoire : on le retrouve par le TITRE (matchTitle).
+    // La légende corrige alors l'ISBN provisoire vers l'officiel et pose le reste.
     num: "LG-CAT-0111",
+    matchTitle: true,
     title: "Paternité charnelle",
     author: "Zang Zang Elie Denis",
+    isbn: "9789956078615",
     isbnText: "978-9956-0-7861-5",
     collectionFr: "Canari", collectionEn: "Canari",
     genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
@@ -179,6 +186,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // et pose le résumé. Genre et année confirmés par l'opérateur (02-03/12/2026).
     num: "LG-CAT-0113",
     matchNums: ["MS-2026-0093"],
+    matchTitle: true,
     title: "Bozayeur",
     author: "Arthur Bilounga",
     isbn: "9789956077830",
@@ -214,6 +222,22 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
   }
   const genresByCode = new Map((await prisma.genre.findMany({ select: { id: true, code: true } })).map((g) => [g.code, g.id]));
 
+  // Index des titres NORMALISÉS (sans accents ni casse) → ids, pour rattacher une
+  // légende par le TITRE en dernier recours (ouvrage du fonds dont la référence
+  // MS-… et l'ISBN provisoire ne correspondent pas aux clés de la légende).
+  const normTitle = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const titleIndex = new Map<string, string[]>();
+  if (catalogueLegends.some((l) => l.matchTitle)) {
+    const all = await prisma.manuscript.findMany({ where: { deletedAt: null }, select: { id: true, title: true } });
+    for (const m of all) {
+      const k = normTitle(m.title ?? "");
+      if (!k) continue;
+      const arr = titleIndex.get(k);
+      if (arr) arr.push(m.id);
+      else titleIndex.set(k, [m.id]);
+    }
+  }
+
   let legends = 0;
   let records = 0;
   for (const lg of catalogueLegends) {
@@ -226,12 +250,14 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
       ),
     );
     const nums = Array.from(new Set([lg.num, ...(lg.matchNums ?? [])].filter(Boolean)));
+    const titleIds = lg.matchTitle && lg.title ? titleIndex.get(normTitle(lg.title)) ?? [] : [];
     const targets = await prisma.manuscript.findMany({
       where: {
         deletedAt: null,
         OR: [
           { manuscriptNumber: { in: nums } },
           ...(isbnDigits.length ? [{ isbns: { some: { isbn13: { in: isbnDigits } } } }] : []),
+          ...(titleIds.length ? [{ id: { in: titleIds } }] : []),
         ],
       },
       select: { id: true, summary: true, summaryEn: true },

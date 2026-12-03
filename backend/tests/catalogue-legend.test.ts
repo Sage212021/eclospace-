@@ -122,6 +122,26 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.publicationDate?.getUTCFullYear()).toBe(2022);
   });
 
+  it("rattache une légende par le TITRE (fiche du fonds : réf. MS-… + ISBN provisoire)", async () => {
+    // Simule un ouvrage du fonds : référence MS-…, titre en MAJUSCULES sans accent,
+    // aucun ISBN officiel — donc introuvable par num ou ISBN, seulement par titre.
+    const admin = await prisma.user.findUniqueOrThrow({ where: { username: "admin" } });
+    const status = await prisma.workflowStatus.findFirstOrThrow();
+    const ms = await prisma.manuscript.create({
+      data: { manuscriptNumber: `MS-TTL-${Math.random().toString(36).slice(2, 7)}`, title: "PATERNITE CHARNELLE", statusId: status.id, ownerId: admin.id, origin: "soumission", language: "fr", receivedAt: new Date() },
+    });
+    try {
+      await applyCatalogueLegends(prisma);
+      const after = await prisma.manuscript.findUniqueOrThrow({ where: { id: ms.id }, select: { summary: true, legendAuthor: true, legendGenreFr: true, legendCollectionFr: true } });
+      expect(after.legendAuthor).toBe("Zang Zang Elie Denis");
+      expect(after.legendGenreFr).toBe("Ouvrage de sensibilisation sociale");
+      expect(after.legendCollectionFr).toBe("Canari");
+      expect(after.summary).toMatch(/Jade/);
+    } finally {
+      await prisma.manuscript.delete({ where: { id: ms.id } });
+    }
+  });
+
   it("expose la légende bilingue dans la liste du catalogue", async () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/catalogue?q=enfant b", headers: { cookie: adminCookie } });
     expect(res.statusCode).toBe(200);

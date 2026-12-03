@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 03/12/2026 (suite) — Catalogue : rattachement des légendes par le TITRE (D-095)
+- **Demande opérateur** : « ne modifie pas le style/présentation, corrige juste les infos erronées » + « le fichier ne porte pas le détail sur Paternité charnelle » (en fait la réf. MS-… est interne à l'app, pas dans le document ; le document contient bien son détail).
+- **`catalogueLegends.ts`** : nouveau champ `matchTitle` → retrouve la fiche par le **titre normalisé** (sans accents/casse) quand num/ISBN ne correspondent pas (ouvrages du fonds `MS-…` à ISBN provisoire). Activé sur Paternité charnelle (+ ISBN officiel à poser) et Bozayeur. **Aucun changement de présentation** : données seulement.
+- Vérifs : `catalogue-legend` 11/11 (+1 : fiche « façon fonds » rattachée par titre) ; ensemble catalogue 26/26.
+
 ### 03/12/2026 — Catalogue : Bozayeur rattaché à sa fiche de production + genres du document (D-094)
 - **Constat opérateur** (capture) : fiche « Bozayeur » fausse en production (genre Poésie, auteur vide, ISBN provisoire, pas de résumé, parution 2026). Cause : les ouvrages du fonds ont une réf `MS-xxxx` + ISBN provisoire, non atteints par les légendes (qui visaient `LG-CAT-xxxx` + ISBN officiel).
 - **`catalogueLegends.ts`** : nouveaux champs `matchNums` (viser une réf de production) et `year` (corriger la parution). Bozayeur : `matchNums: ["MS-2026-0093"]`, `year: 2022`, genre SENSIBILISATION → corrige ISBN/auteur/genre/année/prix/résumé FR+EN.

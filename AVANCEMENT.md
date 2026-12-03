@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 03/12/2026 (suite) — Facture : N.A.P en ligne finale + bouton TVA « 0 % » (D-097)
+- **Demande DAF** (note manuscrite relayée) : « ajouter un taux 0 de TVA et renvoyer le N.A.P à la fin ».
+- **`print.ts`** : totaux = Montant H.T → TVA → [Retenue I.R.] → **N.A.P** (ligne finale) ; montant en lettres = N.A.P. Révise D-089 (qui finissait par T.T.C). N.A.P = HT − retenue (sinon T.T.C) = reste à payer serveur (backend inchangé).
+- **`BillingOrdersSection.tsx`** : bouton « TVA 0 % » (établissement + brouillon) ; N.A.P écran alignée.
+- Vérifs : exemples DAF OK (proforma 390M → N.A.P 390M ; maquette → N.A.P 3 169 884) ; backend non touché ; build front au vert. Note « Nouveauté » (FIN/DG).
+
 ### 03/12/2026 (suite) — « Mes travaux de production » : ordre ISBN avant infographie (D-096)
 - **Constat opérateur** (capture) : l'écran listait Infographie/Couverture AVANT Références/ISBN — inverse du moteur.
 - **Analyse** : moteur correct (ATTRIBUTION_REFERENCES stepOrder 10 avant INFOGRAPHIE 11, D-055) ; `ProductionParcours` déjà conforme ; seul `MyProductionWork` avait un tri codé en dur inversé.

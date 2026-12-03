@@ -480,25 +480,29 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
     </table>
     ${(() => {
       const d = Number(invoice.discountPct ?? 0);
-      // Présentation des totaux voulue par le DAF (maquette M. Moustapha, D-089) :
-      //   Montant H.T → TVA {taux}% → I.S {taux décimal} → N.A.P → Montant T.T.C (ligne finale).
-      // « I.S » = la retenue à la source (acompte I.S., société Éclosion), calculée sur le
-      // montant HORS TAXE (règle DAF D-087), taux affiché en décimal (ex. 0,055 pour 5,5 %).
-      // N.A.P = HT − I.S. Montant T.T.C = HT + TVA. Aucun calcul changé, pure mise en forme.
+      // Présentation des totaux voulue par le DAF (note M. Moustapha, 03/12/2026, D-097) :
+      //   Montant H.T → TVA {taux}% → [Montant T.T.C → Retenue à la source I.R. {taux}%] →
+      //   N.A.P (LIGNE FINALE mise en valeur). Le « net à payer » (ce que le client verse)
+      //   est la dernière ligne, comme demandé (« renvoie le NAP à la fin »).
+      // Retenue calculée sur le HT (règle DAF D-087). N.A.P = Montant T.T.C − retenue ;
+      // sans retenue, N.A.P = Montant T.T.C ; pour une facture sans TVA (HT = TTC),
+      // N.A.P = HT − retenue (inchangé par rapport à D-087).
       const wr = Number(invoice.withholdingRatePct ?? 0);
       const htNet = Number(invoice.totalHt);
       const tax = Number(invoice.totalTax);
       const ttc = Number(invoice.totalTtc);
       const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
-      const nap = Math.round((htNet - retenue) * 100) / 100;
+      // N.A.P (net à payer) : avec retenue = HT − retenue (règle DAF D-087, valeur de la
+      // maquette D-089) ; sans retenue = Montant T.T.C. Pour une facture sans TVA (HT = TTC),
+      // les deux coïncident. C'est aussi le « reste à payer » calculé côté serveur (D-088).
+      const nap = wr > 0 ? Math.round((htNet - retenue) * 100) / 100 : ttc;
       // Taux de TVA effectif reconstitué depuis les totaux (ex. 645 717 / 3 354 375 = 19,25 %).
       const tvaRate = htNet > 0 ? Math.round((tax / htNet) * 10000) / 100 : 0;
       const tvaLabel = tvaRate.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-      // Taux I.S. en décimal, sans zéros inutiles : 5,5 → 0,055 ; 2,2 → 0,022 ; 11 → 0,11.
-      const isDec = (wr / 100).toLocaleString("fr-FR", { maximumFractionDigits: 4 });
-      const isRows = wr > 0
-        ? `<div><span>${tr("I.S", "I.S")} ${isDec}</span><span class="num">${money(retenue, cur)}</span></div>
-      <div><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>`
+      const wrLabel = wr.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+      // Ligne de retenue (si collecteur), juste avant le N.A.P final.
+      const retenueRows = wr > 0
+        ? `<div><span>${tr("Retenue à la source I.R.", "Withholding tax")} ${wrLabel} %</span><span class="num">− ${money(retenue, cur)}</span></div>`
         : "";
       // Ligne « Remise » optionnelle, en tête, quand une remise globale est appliquée.
       const discountRows = d > 0
@@ -516,18 +520,21 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
       ${discountRows}
       <div><span>${tr("Montant H.T", "Net amount (excl. tax)")}</span><span class="num">${money(htNet, cur)}</span></div>
       <div><span>${tr("TVA", "VAT")} ${tvaLabel} %</span><span class="num">${money(tax, cur)}</span></div>
-      ${isRows}
-      <div class="ttc"><span>${tr("Montant T.T.C", "Total amount (incl. tax)")}</span><span class="num">${money(ttc, cur)}</span></div>
+      ${retenueRows}
+      <div class="ttc"><span>N.A.P (${tr("Net à payer", "Net payable")})</span><span class="num">${money(nap, cur)}</span></div>
     </div>`;
     })()}
     <div style="clear:both"></div>
     ${(() => {
-      // Montant en toutes lettres = Montant T.T.C (maquette DAF D-089, remplace la N.A.P de
-      // D-087), en FCFA uniquement (monnaie de la maison). Mention « arrêtée la facture à… ».
+      // Montant en toutes lettres = N.A.P (ligne finale, demande DAF D-097), soit le
+      // Montant T.T.C − retenue (= T.T.C sans retenue), en FCFA uniquement. Mention
+      // « arrêtée la facture à… ».
       if (isCredit || String(invoice.currency ?? "XAF") !== "XAF") return "";
+      const wr = Number(invoice.withholdingRatePct ?? 0);
+      const nap = wr > 0 ? Math.round((Number(invoice.totalHt) - Math.round(Number(invoice.totalHt) * wr) / 100) * 100) / 100 : Number(invoice.totalTtc);
       return `<div style="margin-top:8px; font-size:11.5px; color:#333">
         ${tr("Arrêtée la présente facture à la somme de", "This invoice is set at the sum of")} :
-        <b><i>${escapeHtml(frToWords(Number(invoice.totalTtc)))} ${tr("francs CFA", "CFA francs")}</i></b>.
+        <b><i>${escapeHtml(frToWords(nap))} ${tr("francs CFA", "CFA francs")}</i></b>.
       </div>`;
     })()}
     ${(() => {
@@ -537,6 +544,7 @@ export function printInvoice(invoice: InvoiceDetail, opts?: PrintOpts): void {
       if (!(adv > 0) || isCredit) return "";
       const wr = Number(invoice.withholdingRatePct ?? 0);
       const htNet = Number(invoice.totalHt);
+      // Net à payer = HT − retenue (si retenue), sinon Montant T.T.C — cohérent avec le N.A.P.
       const netPayable = wr > 0 ? Math.round((htNet - Math.round(htNet * wr) / 100) * 100) / 100 : Number(invoice.totalTtc);
       const solde = Math.round((netPayable - adv) * 100) / 100;
       const advLabel = invoice.advanceLabel?.trim() || tr("Avance", "Advance");

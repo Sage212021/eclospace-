@@ -27,6 +27,11 @@ export type CatalogueLegend = {
   isbn?: string;         // ISBN officiel (corrige un ISBN provisoire)
   isbnText?: string;     // ISBN hyphéné affiché sur la fiche
   matchIsbns?: string[]; // ISBN (chiffres) supplémentaires pour RETROUVER la fiche (ex. ancien provisoire)
+  matchNums?: string[];  // références (manuscriptNumber) supplémentaires pour RETROUVER la fiche
+                         // de PRODUCTION (ex. un ouvrage du fonds « MS-2026-0093 » dont l'ISBN
+                         // provisoire « PROV-… » n'est pas un ISBN à 13 chiffres, donc non
+                         // rattachable par ISBN).
+  year?: number;         // année de parution (corrige une date de parution erronée)
   priceFcfa?: number;    // prix public en FCFA (XAF) ; l'euro est calculé à l'affichage (parité fixe)
   collectionFr: string; collectionEn: string;
   genreFr: string; genreEn: string; genreCode?: string;
@@ -65,7 +70,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     author: "Irène Maben",
     isbnText: "978-9956-36-285-1",
     collectionFr: "Canari", collectionEn: "Canari",
-    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
     pages: 185,
     summaryFr:
       "Et si nos rêves nous révélaient des fragments d'autres vies ?\n\n" +
@@ -86,7 +91,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     author: "Irène Maben",
     isbnText: "978-9956-36-278-3",
     collectionFr: "Canari", collectionEn: "Canari",
-    genreFr: "Recueil de nouvelles", genreEn: "Short Story Collection", genreCode: "NOUVELLE",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
     pages: 134,
     // Résumé FRANÇAIS : texte ORIGINAL de 4e de couverture transmis par l'éditeur
     // (demande opérateur 02/12/2026, remplace la traduction de l'anglais posée en
@@ -132,7 +137,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     author: "Irène Maben",
     isbnText: "978-9956-0-7836-3",
     collectionFr: "Canari", collectionEn: "Canari",
-    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
     pages: 181,
     summaryFr:
       "La richesse fait-elle nécessairement le bonheur ?\n\n" +
@@ -152,7 +157,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     author: "Zang Zang Elie Denis",
     isbnText: "978-9956-0-7861-5",
     collectionFr: "Canari", collectionEn: "Canari",
-    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
     summaryFr:
       "Et si le manque d'amour d'un père pouvait bouleverser toute une vie ?\n\n" +
       "Jade a quinze ans lorsque ses parents, avec qui elle s'entendait si bien, périssent dans un accident de la route. Accusée et accablée d'injustices par sa famille paternelle, elle doit quitter son village. Commence alors une longue errance, hantée par un manque d'amour paternel qu'elle endure en silence.\n\n" +
@@ -167,16 +172,21 @@ export const catalogueLegends: CatalogueLegend[] = [
       "A haunting novel about the wound of abandonment, the search for love and the rebuilding of the self.",
   },
   {
-    // Rattachement par le num (fiche du seed, LG-CAT-0113) ET par l'ISBN officiel
-    // (fiche de production). Année 2022 confirmée par l'opérateur (02/12/2026).
+    // Rattachement : num du seed (LG-CAT-0113) + RÉFÉRENCE DE PRODUCTION (fiche du
+    // fonds « MS-2026-0093 », ISBN provisoire PROV-… non rattachable par ISBN) +
+    // ISBN officiel. La légende corrige alors l'ISBN provisoire, le genre (Poésie →
+    // Ouvrage de sensibilisation sociale), l'auteur, l'année (2026 → 2022), le prix
+    // et pose le résumé. Genre et année confirmés par l'opérateur (02-03/12/2026).
     num: "LG-CAT-0113",
+    matchNums: ["MS-2026-0093"],
     title: "Bozayeur",
     author: "Arthur Bilounga",
     isbn: "9789956077830",
     isbnText: "978-9956-0-7783-0",
+    year: 2022,
     priceFcfa: 2500,
     collectionFr: "Canari", collectionEn: "Canari",
-    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
     summaryFr:
       "Et si l'exil était moins une délivrance qu'une épreuve ?\n\n" +
       "Bikoé Junior avait tout pour réussir : un père haut cadre de banque et des privilèges qui semblaient le mettre à l'abri des tracas de l'existence. Mais le sort en décide autrement, et le jeune homme découvre brutalement combien la vie devient rude lorsque les ressources et les soutiens viennent à manquer.\n\n" +
@@ -215,11 +225,12 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
           .filter((s) => s.length >= 10),
       ),
     );
+    const nums = Array.from(new Set([lg.num, ...(lg.matchNums ?? [])].filter(Boolean)));
     const targets = await prisma.manuscript.findMany({
       where: {
         deletedAt: null,
         OR: [
-          { manuscriptNumber: lg.num },
+          { manuscriptNumber: { in: nums } },
           ...(isbnDigits.length ? [{ isbns: { some: { isbn13: { in: isbnDigits } } } }] : []),
         ],
       },
@@ -239,6 +250,9 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
       };
       if (lg.title) data.title = lg.title;
       if (genreId) data.genreId = genreId;
+      // Année de parution : corrige une date erronée (ex. fonds importé à 2026 au
+      // lieu de 2022). Posée au 1er janvier de l'année (seule l'année est affichée).
+      if (lg.year != null) data.publicationDate = new Date(Date.UTC(lg.year, 0, 1));
       // Synopsis : par défaut, ne jamais recouvrir une saisie existante
       // (fill-if-empty). Exception ciblée : si `replaceSummaryFrFrom` est fourni et
       // que le résumé FR actuel CONTIENT ce fragment (ancien texte connu, ex. une

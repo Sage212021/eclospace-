@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 03/12/2026 — Catalogue : Bozayeur rattaché à sa fiche de production + genres du document (D-094)
+- **Constat opérateur** (capture) : fiche « Bozayeur » fausse en production (genre Poésie, auteur vide, ISBN provisoire, pas de résumé, parution 2026). Cause : les ouvrages du fonds ont une réf `MS-xxxx` + ISBN provisoire, non atteints par les légendes (qui visaient `LG-CAT-xxxx` + ISBN officiel).
+- **`catalogueLegends.ts`** : nouveaux champs `matchNums` (viser une réf de production) et `year` (corriger la parution). Bozayeur : `matchNums: ["MS-2026-0093"]`, `year: 2022`, genre SENSIBILISATION → corrige ISBN/auteur/genre/année/prix/résumé FR+EN.
+- **Genre** des 5 ouvrages du document aligné sur « Ouvrage de sensibilisation sociale » (Félonica non touchée).
+- Vérifs : `catalogue-legend` 10/10 ; ensemble catalogue 25/25. Note « Nouveauté » (MKT/COM/DG).
+- **À faire** : récupérer la référence de production de « Paternité charnelle » (même cas probable) pour la viser via `matchNums`.
+
 ### 02/12/2026 (suite) — Catalogue : Bozayeur finalisé au seed (complément D-092)
 - Opérateur : Bozayeur confirmé au catalogue, année 2022. Ajout de la fiche au seed (LG-CAT-0113, Arthur Bilounga, ISBN 9789956077830, 2022, Roman) ; légende rattachée par le num **et** l'ISBN. Test `catalogue-legend` +1 (Bozayeur FR/EN/ISBN/auteur) — 10/10 ; 7 légendes rattachées au seed.
 

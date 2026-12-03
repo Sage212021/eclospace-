@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 03/12/2026 (suite) — « Mes travaux de production » : ordre ISBN avant infographie (D-096)
+- **Constat opérateur** (capture) : l'écran listait Infographie/Couverture AVANT Références/ISBN — inverse du moteur.
+- **Analyse** : moteur correct (ATTRIBUTION_REFERENCES stepOrder 10 avant INFOGRAPHIE 11, D-055) ; `ProductionParcours` déjà conforme ; seul `MyProductionWork` avait un tri codé en dur inversé.
+- **`MyProductionWork.tsx`** : Références/ISBN remontée avant Infographie dans `PRODUCTION_STAGES`. Ordre d'affichage uniquement (aucun changement moteur/données/présentation). Build front au vert.
+- Note « Nouveauté » (production ; CORR/MAQ/INFOG/SECR/CQ/DIRED/DG).
+
 ### 03/12/2026 (suite) — Catalogue : rattachement des légendes par le TITRE (D-095)
 - **Demande opérateur** : « ne modifie pas le style/présentation, corrige juste les infos erronées » + « le fichier ne porte pas le détail sur Paternité charnelle » (en fait la réf. MS-… est interne à l'app, pas dans le document ; le document contient bien son détail).
 - **`catalogueLegends.ts`** : nouveau champ `matchTitle` → retrouve la fiche par le **titre normalisé** (sans accents/casse) quand num/ISBN ne correspondent pas (ouvrages du fonds `MS-…` à ISBN provisoire). Activé sur Paternité charnelle (+ ISBN officiel à poser) et Bozayeur. **Aucun changement de présentation** : données seulement.

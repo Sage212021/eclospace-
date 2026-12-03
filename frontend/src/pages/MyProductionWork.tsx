@@ -13,8 +13,11 @@ export type WorkStage = { key: string; label: string; codes: string[] };
 const PRODUCTION_STAGES: WorkStage[] = [
   { key: "integration", label: "Mes intégrations & corrections", codes: ["INTEGRATION_COUVERTURE", "INTEGRATION_TEXTE"] },
   { key: "maquette", label: "Maquette / Mise en page", codes: ["MISE_EN_PAGE"] },
-  { key: "infographie", label: "Infographie / Couverture", codes: ["INFOGRAPHIE"] },
+  // Ordre conforme au moteur (D-055) : l'attribution des références (ISBN) vient
+  // APRÈS la mise en page et AVANT l'infographie, pour que l'ISBN / le code-barres
+  // EAN-13 existe quand l'infographe conçoit la couverture.
   { key: "references", label: "Références / ISBN / Dépôt légal", codes: ["ATTRIBUTION_REFERENCES"] },
+  { key: "infographie", label: "Infographie / Couverture", codes: ["INFOGRAPHIE"] },
   { key: "bat", label: "BAT Final & contrôle qualité", codes: ["VALIDATION_BAT"] },
   { key: "impression", label: "Impression", codes: ["IMPRESSION", "CONTROLE_QUALITE_IMPRESSION"] },
 ];

@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-travaux-production-ordre-references-avant-infographie",
+      version: "2026.12",
+      title: "Nouveauté — « Mes travaux de production » : ISBN/références replacé avant l'infographie",
+      body: "Petite correction d'affichage sur l'écran « Mes travaux de production ». Les étapes y étaient listées dans le mauvais ordre : « Infographie / Couverture » apparaissait AVANT « Références / ISBN / Dépôt légal ». C'est corrigé : l'ordre suit maintenant le vrai circuit de fabrication — Correction → Mise en page → Références / ISBN → Infographie / Couverture → BAT → Impression. C'est logique : l'ISBN (et son code-barres EAN-13) doit exister AVANT que l'infographe compose la 4e de couverture. Rien d'autre ne change : c'est seulement l'ordre d'affichage de cet écran qui est remis d'aplomb ; le déroulé réel des ouvrages, lui, était déjà correct.",
+      permissionModules: ["production"],
+      departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-bozayeur-corrige-genres-document",
       version: "2026.12",
       title: "Nouveauté — Catalogue : fiche « Bozayeur » corrigée + genres alignés sur le document",

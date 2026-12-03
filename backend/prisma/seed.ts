@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-facture-nap-ligne-finale-tva-0",
+      version: "2026.12",
+      title: "Nouveauté — Factures : le N.A.P en ligne finale + bouton TVA « 0 % »",
+      body: "Sur demande du DAF (M. Moustapha), deux ajustements sur les factures. 1) Le bloc des totaux se termine maintenant par le N.A.P (Net À Payer), bien en évidence : Montant H.T → TVA → (Retenue à la source I.R. si collecteur) → N.A.P. C'est le montant que le client verse réellement, et c'est lui qui est écrit en toutes lettres. 2) Un bouton « TVA 0 % » a été ajouté (à côté du « 19,25 % »), au moment d'établir la facture ET dans le brouillon, pour mettre la TVA à zéro en un clic (cas des livres, exonérés). Rappel du calcul (inchangé) : la retenue se calcule sur le HT ; N.A.P = HT − retenue ; sans retenue, N.A.P = Montant T.T.C. Pour vos factures sans TVA, N.A.P = HT − retenue comme avant.",
+      permissionModules: ["finance"],
+      departmentCodes: ["FIN", "DG"],
+    },
+    {
       slug: "2026-12-travaux-production-ordre-references-avant-infographie",
       version: "2026.12",
       title: "Nouveauté — « Mes travaux de production » : ISBN/références replacé avant l'infographie",

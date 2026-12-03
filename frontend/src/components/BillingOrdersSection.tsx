@@ -370,12 +370,12 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
     const tvaLine = tv > 0 ? ` TVA ${String(tv).replace(".", ",")} % sur HT ${fmt.format(o.amount_ht)} : ${fmt.format(Math.round(o.amount_ht * tv) / 100)}.` : "";
     const remiseLine = d > 0 ? ` Remise ${d} % : −${fmt.format(grossTtc - nap)} → Total TTC ${fmt.format(nap)}.` : "";
 
-    // Retenue à la source I.R. (précompte) éventuelle : % du Total TTC → N.A.P.
-    // Retenue I.R. calculée sur le HT (règle DAF) ; N.A.P = HT − I.R.
+    // Retenue à la source I.R. (précompte) éventuelle : calculée sur le HT (règle
+    // DAF) ; N.A.P = Montant T.T.C − retenue (ligne finale de la facture, D-097).
     const wr = getWithholding(o.id);
     const htNet = Math.round(o.amount_ht * (1 - d / 100) * 100) / 100;
     const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
-    const napFinal = Math.round((htNet - retenue) * 100) / 100;
+    const napFinal = wr > 0 ? Math.round((htNet - retenue) * 100) / 100 : nap;
     const withholdingLine = wr > 0 ? ` Retenue à la source I.R. ${wr} % sur HT ${fmt.format(htNet)} : −${fmt.format(retenue)} → N.A.P ${fmt.format(napFinal)}.` : "";
 
     // Avance (acompte) éventuelle : montant versé, bornée au NET À PAYER (N.A.P).
@@ -590,6 +590,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                     <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Total HT :</span>
                     <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{fmt.format(linesTotalHt)}</span>
                     <input value={form.tax_rate} onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))} placeholder="TVA %" inputMode="numeric" style={{ ...inp, width: 84 }} />
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "0" }))} title="Aucune TVA (exonéré) — ex. livres" style={{ border: "1px solid var(--line)", background: (Number(form.tax_rate) || 0) === 0 ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 0 %</button>
                     <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "19.25" }))} title="Appliquer la TVA standard du Cameroun (19,25 %)" style={{ border: "1px solid var(--line)", background: form.tax_rate === "19.25" ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 19,25 %</button>
                   </div>
                 </div>
@@ -623,6 +624,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                     <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Total HT :</span>
                     <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{fmt.format(otherTotalHt)}</span>
                     <input value={form.tax_rate} onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))} placeholder="TVA %" inputMode="numeric" style={{ ...inp, width: 84 }} />
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "0" }))} title="Aucune TVA (exonéré) — ex. livres" style={{ border: "1px solid var(--line)", background: (Number(form.tax_rate) || 0) === 0 ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 0 %</button>
                     <button type="button" onClick={() => setForm((f) => ({ ...f, tax_rate: "19.25" }))} title="Appliquer la TVA standard du Cameroun (19,25 %)" style={{ border: "1px solid var(--line)", background: form.tax_rate === "19.25" ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "6px 9px", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>TVA 19,25 %</button>
                   </div>
                 </div>
@@ -665,7 +667,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
               const htNet = Math.round(o.amount_ht * (1 - d / 100) * 100) / 100;
               const wr = getWithholding(o.id);
               const retenue = wr > 0 ? Math.round(htNet * wr) / 100 : 0;
-              const napFinal = Math.round((htNet - retenue) * 100) / 100;
+              const napFinal = wr > 0 ? Math.round((htNet - retenue) * 100) / 100 : nap;
               return (
                 <div key={o.id} style={{ ...row, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
                   <div style={{ minWidth: 0 }}>
@@ -701,7 +703,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                           onChange={(e) => setTaxOverrides((m) => ({ ...m, [o.id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))}
                           style={{ ...inp, width: 68, padding: "6px 8px", fontFamily: "var(--font-mono)" }} />
                         <span style={{ color: "var(--muted)" }}>%</span>
-                        {TVA_RATES.filter((p) => p > 0).map((p) => (
+                        {TVA_RATES.map((p) => (
                           <button key={p} type="button" onClick={() => setTaxOverrides((m) => ({ ...m, [o.id]: p }))}
                             style={{ border: "1px solid var(--line)", background: tv === p ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "2px 7px", fontSize: 11, cursor: "pointer" }}>
                             {`${p} %`.replace(".", ",")}

@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-bozayeur-corrige-genres-document",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : fiche « Bozayeur » corrigée + genres alignés sur le document",
+      body: "Deux corrections sur les ouvrages Canari transmis. 1) La fiche de « Bozayeur » était incomplète (genre « Poésie », auteur non renseigné, ISBN provisoire, pas de résumé, parution 2026) : la légende ne retrouvait pas la bonne fiche. C'est corrigé — elle se rattache désormais par la RÉFÉRENCE de la fiche (MS-2026-0093) et renseigne l'auteur (Arthur Bilounga), l'ISBN officiel 978-9956-0-7783-0, la parution 2022, le prix 2 500 FCFA, le genre et le résumé FR + EN. 2) Le GENRE des 5 ouvrages est aligné sur le document officiel : « Ouvrage de sensibilisation sociale » (au lieu de Roman / Recueil de nouvelles). Chaque fiche porte bien son résumé en français ET en anglais. Rappel : pensez à déposer les couvertures de Bozayeur et Paternité charnelle si ce n'est pas déjà fait.",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-victimes-resume-original-fr",
       version: "2026.12",
       title: "Nouveauté — Catalogue : « Victimes » a désormais son résumé français original",

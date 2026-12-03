@@ -70,7 +70,8 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     // Résumé FR = texte original transmis (remplace l'ancienne traduction).
     expect(m!.summary).toMatch(/Des victimes, la société en récolte par milliers/);
     expect(m!.summary).not.toMatch(/devenaient les bourreaux de demain/);
-    expect(m!.genre?.code).toBe("NOUVELLE");
+    expect(m!.legendGenreFr).toBe("Ouvrage de sensibilisation sociale");
+    expect(m!.genre?.code).toBe("SENSIBILISATION");
   });
 
   it("remplace l'ANCIEN résumé FR connu de Victimes, mais préserve une saisie écran différente", async () => {
@@ -99,10 +100,10 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.summary).toMatch(/manque d'amour d'un père/);
     expect(m!.summaryEn).toMatch(/father's absent love/);
     expect(m!.legendCollectionFr).toBe("Canari");
-    expect(m!.legendGenreFr).toBe("Roman");
+    expect(m!.legendGenreFr).toBe("Ouvrage de sensibilisation sociale");
     expect(m!.legendIsbn).toBe("978-9956-0-7861-5");
     expect(m!.legendAuthor).toBe("Zang Zang Elie Denis");
-    expect(m!.genre?.code).toBe("ROMAN");
+    expect(m!.genre?.code).toBe("SENSIBILISATION");
   });
 
   it("installe la légende de Bozayeur (FR + EN, ISBN officiel, prix 2 500 FCFA)", async () => {
@@ -112,10 +113,13 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(m!.summary).toMatch(/Bikoé Junior/);
     expect(m!.summaryEn).toMatch(/exile were less a deliverance/);
     expect(m!.legendCollectionFr).toBe("Canari");
-    expect(m!.legendGenreFr).toBe("Roman");
+    expect(m!.legendGenreFr).toBe("Ouvrage de sensibilisation sociale");
+    expect(m!.genre?.code).toBe("SENSIBILISATION");
     expect(m!.legendIsbn).toBe("978-9956-0-7783-0");
     expect(m!.legendAuthor).toBe("Arthur Bilounga");
     expect(m!.isbns.some((i) => i.isbn13 === "9789956077830")).toBe(true);
+    // Année corrigée (confirmée 2022).
+    expect(m!.publicationDate?.getUTCFullYear()).toBe(2022);
   });
 
   it("expose la légende bilingue dans la liste du catalogue", async () => {

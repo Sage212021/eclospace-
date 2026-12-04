@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-travaux-production-chaine-complete-verrouillee",
+      version: "2026.12",
+      title: "Nouveauté — Mes travaux de production : la chaîne complète, visible de bout en bout",
+      body: "« Mes travaux de production » montre désormais TOUTE la chaîne, pas seulement vos étapes : BAT Final, Contractualisation et Impression apparaissent pour tout le monde, de sorte qu'on suit le vrai parcours d'un ouvrage d'un bout à l'autre (ex. un livre dont le contrat est fait et qui est passé au BAT apparaît bien à l'Impression). Chaque étape reste VERROUILLÉE selon le rôle (🔒 « Consultation seule ») : seul le pôle responsable peut agir. Le bouton « Ouvrir » mène à la bonne rubrique — Contractualisation → « Contrats & droits d'auteur » (Directeur éditorial / DG) ; Impression → « Impression / Stock & magasin » (Responsable stock en priorité, DG, DAF). Avant, le tableau s'arrêtait à vos propres étapes, ce qui donnait l'impression qu'un ouvrage « restait » à une étape déjà franchie.",
+      permissionModules: ["production"],
+      departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "FIN", "STOCK", "DG"],
+    },
+    {
       slug: "2026-12-travaux-production-fin-doublons-livres",
       version: "2026.12",
       title: "Nouveauté — Mes travaux de production : fin des doublons + « Livrés » visibles par étape",

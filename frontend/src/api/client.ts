@@ -785,6 +785,11 @@ export interface MyProductionWork {
   started: boolean;
   blocked_reason: string | null;
   detail: string | null;
+  // Chaîne complète verrouillée par rôle (D-100) : `locked` = l'utilisateur ne peut
+  // que consulter cette étape ; `open_target` = où mène « Ouvrir » (fiche manuscrit,
+  // intégration, « Contrats & droits d'auteur », ou tableau Stock & magasin).
+  locked?: boolean;
+  open_target?: "manuscript" | "integration" | "contrats" | "stock";
   progression: { done: number; total: number };
   since: string | null;
 }

@@ -913,7 +913,7 @@ export function App() {
           <MyDossiers onOpenManuscript={openManuscript} canOpen={permissions.has("manuscripts:consultation")} />
         )}
         {leaf && "page" in leaf && leaf.page === "my-production-work" && (
-          <MyProductionWork onOpenManuscript={openManuscript} onOpenIntegration={openIntegration} canOpen={permissions.has("manuscripts:consultation")} />
+          <MyProductionWork onOpenManuscript={openManuscript} onOpenIntegration={openIntegration} onNavigate={(target) => setView({ kind: "leaf", key: target === "contrats" ? "jf-contrats" : "pr-impression" })} canOpen={permissions.has("manuscripts:consultation")} />
         )}
         {leaf && "page" in leaf && leaf.page === "my-stock-work" && (
           <MyStockWork onOpenManuscript={openManuscript} canOpen={permissions.has("manuscripts:consultation") || permissions.has("stock:consultation")} />

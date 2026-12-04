@@ -19,7 +19,11 @@ const PRODUCTION_STAGES: WorkStage[] = [
   { key: "references", label: "Références / ISBN / Dépôt légal", codes: ["ATTRIBUTION_REFERENCES"] },
   { key: "infographie", label: "Infographie / Couverture", codes: ["INFOGRAPHIE"] },
   { key: "bat", label: "BAT Final & contrôle qualité", codes: ["VALIDATION_BAT"] },
-  { key: "impression", label: "Impression", codes: ["IMPRESSION", "CONTROLE_QUALITE_IMPRESSION"] },
+  // Chaîne complète verrouillée par rôle (D-100) : Contractualisation et Impression
+  // sont visibles par tous ; « Ouvrir » n'est actif que pour le rôle propriétaire
+  // (contractualisation → Contrats & droits d'auteur ; impression → Stock & magasin).
+  { key: "contractualisation", label: "Contractualisation 🔒", codes: ["CONTRACTUALISATION"] },
+  { key: "impression", label: "Impression 🔒", codes: ["IMPRESSION", "CONTROLE_QUALITE_IMPRESSION"] },
 ];
 
 type EtatCol = "attente" | "cours" | "livre";
@@ -38,6 +42,7 @@ const COLS = "minmax(104px,1fr) 42px 50px 50px 50px";
 export function MyProductionWork({
   onOpenManuscript,
   onOpenIntegration,
+  onNavigate,
   canOpen,
   stages = PRODUCTION_STAGES,
   fetcher = getMyProductionWork,
@@ -48,6 +53,7 @@ export function MyProductionWork({
 }: {
   onOpenManuscript: (id: string) => void;
   onOpenIntegration: (id: string) => void;
+  onNavigate?: (target: "contrats" | "stock") => void;
   canOpen: boolean;
   stages?: WorkStage[];
   fetcher?: () => Promise<Work[]>;
@@ -152,15 +158,21 @@ export function MyProductionWork({
                                 {w.blocked_reason && <div style={{ fontSize: 12, color: ATTENTE, marginTop: 3 }}>⏳ En attente : {w.blocked_reason}.</div>}
                                 {w.detail && !w.blocked_reason && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>{w.detail}</div>}
                               </div>
-                              {canOpen ? (
+                              {canOpen && !w.locked ? (
                                 <button
-                                  onClick={() => (w.kind === "integration" ? onOpenIntegration(w.manuscript_id) : onOpenManuscript(w.manuscript_id))}
+                                  onClick={() => {
+                                    // Routage : contractualisation → Contrats & droits d'auteur ;
+                                    // impression → Stock & magasin ; sinon la fiche de l'ouvrage.
+                                    if ((w.open_target === "contrats" || w.open_target === "stock") && onNavigate) onNavigate(w.open_target);
+                                    else if (w.kind === "integration") onOpenIntegration(w.manuscript_id);
+                                    else onOpenManuscript(w.manuscript_id);
+                                  }}
                                   style={{ border: "1px solid var(--eclosion, #D9B21A)", background: etat === "livre" ? "#fff" : "var(--eclosion, #D9B21A)", color: etat === "livre" ? "var(--eclosion-dark, #9a7a12)" : "#0B0B0C", borderRadius: 8, padding: "6px 15px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}
                                 >
                                   Ouvrir
                                 </button>
                               ) : (
-                                <span style={{ fontSize: 12, color: "var(--muted)" }}>Consultation seule</span>
+                                <span style={{ fontSize: 12, color: "var(--muted)" }} title={w.locked ? "Étape réservée au pôle responsable." : undefined}>🔒 Consultation seule</span>
                               )}
                             </div>
                           );

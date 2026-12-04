@@ -142,6 +142,24 @@ describe("mes travaux de production", () => {
     expect(intg?.bucket).toBe("termine");
   });
 
+  it("chaîne complète : Impression visible par tous, verrouillée selon le rôle (D-100)", async () => {
+    const maq = await createUserWithRole(`maq_${rnd()}`, "MAQUETTISTE", "Pwd123!");
+    const cookieMaq = await login(maq.username, "Pwd123!");
+    const cookieAdmin = await login("admin", process.env.ADMIN_INITIAL_PASSWORD ?? "TestAdmin123!");
+    const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "IMPRESSION" } });
+    const m = await prisma.manuscript.create({
+      data: { manuscriptNumber: `MS-IMP-${rnd()}`, title: `Impr ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date() },
+    });
+    // Le maquettiste VOIT l'étape Impression, mais verrouillée (consultation) → « stock ».
+    const rowMaq = (await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie: cookieMaq } })).json() as { manuscript_id: string; step_code: string; locked?: boolean; open_target?: string }[]).find((r) => r.manuscript_id === m.id && r.step_code === "IMPRESSION");
+    expect(rowMaq).toBeTruthy();
+    expect(rowMaq?.locked).toBe(true);
+    expect(rowMaq?.open_target).toBe("stock");
+    // La Direction générale (admin) VOIT la même étape, NON verrouillée.
+    const rowAdmin = (await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie: cookieAdmin } })).json() as { manuscript_id: string; step_code: string; locked?: boolean }[]).find((r) => r.manuscript_id === m.id && r.step_code === "IMPRESSION");
+    expect(rowAdmin?.locked).toBe(false);
+  });
+
   it("place en « en attente » une infographie dont la convergence n'est pas atteinte", async () => {
     const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
     const cookie = await login(info.username, "Pwd123!");

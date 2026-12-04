@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 04/12/2026 (suite) — Mes travaux de production : chaîne complète verrouillée par rôle (D-100)
+- **Constat opérateur** : un ouvrage (« Rêver en Afrique », contrat fait, à l'impression) n'apparaissait pas à l'Impression/BAT car le tableau était « par utilisateur ».
+- **Backend** (`/api/v1/my-production-work`) : fin de chaîne (BAT, Contractualisation, Impression) rendue **globale** (ouvrages + Livrés), retirée des bacs perso ; nouveaux champs `locked` + `open_target`. Accès : BAT = DG/bat:saisie ; Contractualisation = DG/Dir. éditorial (RH/Finance délégués) ; Impression = DG/DAF/Stock (priorité Stock).
+- **Frontend** (`MyProductionWork` + App) : étape **Contractualisation 🔒** ajoutée ; « Ouvrir » actif seulement si non verrouillé, sinon « 🔒 Consultation seule » ; routage contrats → « Contrats & droits d'auteur », stock → rubrique « Impression ». Établissement de contrats déjà branché dans « Contrats & droits d'auteur ».
+- Vérifs : `my-production-work` 6/6 (+1) ; tsc back + build front au vert. Note « Nouveauté » (production).
+
 ### 04/12/2026 (suite) — Mes travaux de production : fin des doublons + Livrés par étape (D-099)
 - **Constat opérateur** (captures) : un ouvrage apparaissait à 2 étapes à la fois (Infographie + Intégrations) ; un travail fait restait « à faire ».
 - **Analyse** : superposition de 2 logiques (étapes + intégrations) → doublon ; intégrations closes non comptées en « Livrés ».

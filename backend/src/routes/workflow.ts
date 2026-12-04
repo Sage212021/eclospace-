@@ -1617,6 +1617,8 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
           started,
           blocked_reason: reason,
           detail: null as string | null,
+          locked: false as boolean,
+          open_target: "manuscript" as "manuscript" | "integration" | "contrats" | "stock",
           progression: progressionFor(s.manuscript.id),
           since: (s.plannedStart ?? s.createdAt).toISOString() as string | null,
         };
@@ -1744,6 +1746,8 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
             detail: m.status.code === "VALIDATION_BAT"
               ? "À signer — 1re signature du BAT Final (la Direction générale contre-valide ensuite)"
               : "À signer — 1re signature du lancement de l'impression (la Direction générale contre-valide ensuite)",
+            locked: false as boolean,
+            open_target: "manuscript" as "manuscript" | "integration" | "contrats" | "stock",
             progression: progressionFor(m.id),
             since: null as string | null,
           }));
@@ -1753,7 +1757,78 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     // Anti-doublon : on retire des lignes « actives » les ouvrages qui ont une
     // intégration de couverture OUVERTE (ils ne figurent que dans Intégrations).
     const activeRowsDeduped = activeRows.filter((r) => !openIntegrationIds.has(r.manuscript_id));
-    return reply.send([...activeRowsDeduped, ...integrationRows, ...closedIntegrationRows, ...pendingDoubleRows, ...doneRows]);
+
+    // ── CHAÎNE COMPLÈTE, VERROUILLÉE PAR RÔLE (demande opérateur, D-100) ────────
+    // Contractualisation et Impression sont VISIBLES par tous (lisibilité de la
+    // chaîne), mais l'ACTION (« Ouvrir ») n'est ouverte qu'au rôle propriétaire :
+    //   • Contractualisation → DG / Directeur éditorial (RH, Finance en délégation),
+    //     « Ouvrir » mène à « Contrats & droits d'auteur ».
+    //   • Impression → Responsable stock & magasin (priorité), DG, DAF ;
+    //     « Ouvrir » mène au tableau Stock & magasin.
+    // Ces deux étapes étant gérées ici globalement, on les retire des bacs
+    // personnels (évite les doublons).
+    const u = request.user!;
+    const canBat = isDirectionGenerale(u) || u.permissions.has("bat:saisie");
+    const canContract = isDirectionGenerale(u) || CONTRACTUALISATION_DELEGATE_ROLES.some((r) => u.roles.includes(r));
+    const canImpression = isDirectionGenerale(u) || u.roles.includes("RESP_FINANCE") || u.permissions.has("stock:saisie") || u.permissions.has("printing:saisie");
+    // Fin de chaîne visible par TOUS (parcours complet d'un ouvrage), action selon le rôle.
+    const chainConfigs = [
+      { code: "VALIDATION_BAT", canAct: canBat, target: "manuscript" as const },
+      { code: "CONTRACTUALISATION", canAct: canContract, target: "contrats" as const },
+      { code: "IMPRESSION", canAct: canImpression, target: "stock" as const },
+    ];
+    const CHAIN_CODES = new Set(chainConfigs.map((c) => c.code));
+    const chainRows: Array<{
+      kind: "step"; manuscript_id: string; manuscript_number: string; title: string;
+      step_code: string; step_label: string; bucket: string; started: boolean;
+      blocked_reason: string | null; detail: string | null; locked: boolean;
+      open_target: "manuscript" | "integration" | "contrats" | "stock";
+      progression: { done: number; total: number }; since: string | null;
+    }> = [];
+    for (const cfg of chainConfigs) {
+      // En cours : ouvrages actuellement à cette étape (toute la maison).
+      const current = await prisma.manuscript.findMany({
+        where: { deletedAt: null, status: { code: cfg.code } },
+        select: { id: true, manuscriptNumber: true, title: true, status: { select: { code: true, label: true } } },
+        orderBy: { updatedAt: "desc" },
+      });
+      for (const m of current) {
+        chainRows.push({
+          kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
+          step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
+          blocked_reason: null, detail: cfg.canAct ? null : "Consultation seule (réservé au pôle responsable).",
+          locked: !cfg.canAct, open_target: cfg.target, progression: progressionFor(m.id), since: null,
+        });
+      }
+      // Livrés : étape validée et ouvrage passé à la suite (étape franchie).
+      const done = await prisma.manuscriptStep.findMany({
+        where: { validatedAt: { not: null }, status: { code: cfg.code }, manuscript: { deletedAt: null, status: { code: { not: cfg.code } } } },
+        include: { status: { select: { label: true } }, manuscript: { select: { id: true, manuscriptNumber: true, title: true } } },
+        orderBy: { validatedAt: "desc" }, take: 200,
+      });
+      const seen = new Set<string>();
+      for (const s of done) {
+        if (seen.has(s.manuscript.id)) continue;
+        seen.add(s.manuscript.id);
+        chainRows.push({
+          kind: "step", manuscript_id: s.manuscript.id, manuscript_number: s.manuscript.manuscriptNumber, title: s.manuscript.title,
+          step_code: cfg.code, step_label: s.status.label, bucket: "termine", started: true,
+          blocked_reason: null, detail: null, locked: !cfg.canAct, open_target: cfg.target,
+          progression: progressionFor(s.manuscript.id), since: (s.validatedAt ?? new Date()).toISOString(),
+        });
+      }
+    }
+    // On retire les étapes de fin de chaîne (BAT, Impression) des bacs personnels :
+    // elles sont gérées globalement par la chaîne ci-dessus (évite les doublons).
+    const notInChain = <T extends { step_code: string }>(rows: T[]) => rows.filter((r) => !CHAIN_CODES.has(r.step_code));
+    return reply.send([
+      ...notInChain(activeRowsDeduped),
+      ...integrationRows,
+      ...closedIntegrationRows,
+      ...notInChain(pendingDoubleRows),
+      ...notInChain(doneRows),
+      ...chainRows,
+    ]);
   });
 
   // « Mes validations de production » (demande opérateur 03/10) — TABLEAU DE BORD

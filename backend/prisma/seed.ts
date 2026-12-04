@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-travaux-production-filtre-colonne",
+      version: "2026.12",
+      title: "Nouveauté — Mes travaux de production : cliquez un chiffre pour voir les ouvrages de cette colonne",
+      body: "Dans « Mes travaux de production », les chiffres du tableau sont maintenant cliquables. Touchez le « 6 » de la colonne Total d'une étape : la liste des 6 ouvrages s'ouvre. Touchez plutôt le « 4 » d'« En cours », vous ne voyez QUE les 4 en cours ; le « 1 » de « Livrés », QUE le livré ; etc. Le chiffre choisi s'allume en or et un petit intitulé rappelle ce qui est affiché (ex. « 4 ouvrages · En cours »). Pour refermer, re-cliquez le même chiffre. Avant, cliquer une étape montrait tous les ouvrages mêlés sans préciser à quelle colonne ils correspondaient — désormais chaque colonne se déplie toute seule.",
+      permissionModules: ["production"],
+      departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "FIN", "STOCK", "DG"],
+    },
+    {
       slug: "2026-12-travaux-production-chaine-complete-verrouillee",
       version: "2026.12",
       title: "Nouveauté — Mes travaux de production : la chaîne complète, visible de bout en bout",

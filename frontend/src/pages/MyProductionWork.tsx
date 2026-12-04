@@ -65,7 +65,10 @@ export function MyProductionWork({
   const STAGES = stages;
   const [rows, setRows] = useState<Work[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [openStage, setOpenStage] = useState<string | null>(null);
+  // Détail ouvert : étape + colonne cliquée (Total/attente/cours/livré). Cliquer un
+  // chiffre n'affiche QUE les ouvrages de cette colonne (demande opérateur D-101).
+  type Filter = "all" | "attente" | "cours" | "livre";
+  const [open, setOpen] = useState<{ key: string; filter: Filter } | null>(null);
 
   useEffect(() => {
     fetcher()
@@ -113,36 +116,41 @@ export function MyProductionWork({
                 const attente = items.filter((w) => etatOf(w) === "attente").length;
                 const cours = items.filter((w) => etatOf(w) === "cours").length;
                 const livre = items.filter((w) => etatOf(w) === "livre").length;
-                const expanded = openStage === st.key;
+                const expanded = open?.key === st.key;
+                const activeFilter: Filter | null = expanded ? open!.filter : null;
                 const empty = total === 0;
                 const last = i === STAGES.length - 1;
+                const toggle = (filter: Filter) => setOpen(open && open.key === st.key && open.filter === filter ? null : { key: st.key, filter });
+                const shown = !activeFilter || activeFilter === "all" ? items : items.filter((w) => etatOf(w) === activeFilter);
 
                 return (
                   <div key={st.key} style={{ borderBottom: last && !expanded ? "none" : "1px solid var(--line)" }}>
-                    <button
-                      type="button"
-                      disabled={empty}
-                      onClick={() => setOpenStage(expanded ? null : st.key)}
+                    <div
                       style={{
-                        width: "100%", display: "grid", gridTemplateColumns: COLS, gap: 4, alignItems: "center",
-                        padding: "11px 12px", border: "none", textAlign: "left", cursor: empty ? "default" : "pointer",
-                        background: expanded ? "var(--eclosion-soft, #f6efd8)" : "transparent", fontSize: 13,
+                        display: "grid", gridTemplateColumns: COLS, gap: 4, alignItems: "center",
+                        padding: "11px 12px", background: expanded ? "var(--eclosion-soft, #f6efd8)" : "transparent", fontSize: 13,
                       }}
                     >
-                      <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                      <button type="button" disabled={empty} onClick={() => toggle("all")}
+                        style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, border: "none", background: "transparent", textAlign: "left", cursor: empty ? "default" : "pointer", padding: 0, font: "inherit" }}>
                         <span aria-hidden style={{ width: 10, flexShrink: 0, color: "var(--muted)", fontSize: 11 }}>{empty ? "" : expanded ? "▾" : "▸"}</span>
                         <span style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, flexShrink: 0, borderRadius: "50%", fontSize: 11, fontWeight: 800, fontFamily: "var(--font-mono, ui-monospace, monospace)", background: empty ? "var(--line)" : "var(--eclosion, #D9B21A)", color: empty ? "var(--muted)" : "#0B0B0C" }}>{i + 1}</span>
                         <span style={{ fontWeight: 700, color: empty ? "var(--muted)" : "var(--ink)", lineHeight: 1.25 }}>{st.label}</span>
-                      </span>
-                      <NumCell n={total} strong color={empty ? "var(--line)" : "var(--ink)"} />
-                      <NumCell n={attente} color={ATTENTE} />
-                      <NumCell n={cours} color={COURS} />
-                      <NumCell n={livre} color={LIVRE} />
-                    </button>
+                      </button>
+                      <NumBtn n={total} strong color={empty ? "var(--line)" : "var(--ink)"} onClick={() => toggle("all")} active={activeFilter === "all"} />
+                      <NumBtn n={attente} color={ATTENTE} onClick={() => toggle("attente")} active={activeFilter === "attente"} />
+                      <NumBtn n={cours} color={COURS} onClick={() => toggle("cours")} active={activeFilter === "cours"} />
+                      <NumBtn n={livre} color={LIVRE} onClick={() => toggle("livre")} active={activeFilter === "livre"} />
+                    </div>
 
-                    {expanded && total > 0 && (
+                    {expanded && shown.length > 0 && (
                       <div style={{ padding: "0 12px 8px", background: "var(--eclosion-soft, #f6efd8)" }}>
-                        {items.map((w) => {
+                        {activeFilter && activeFilter !== "all" && (
+                          <div style={{ fontSize: 11.5, color: "var(--muted)", padding: "6px 2px 0", fontWeight: 700 }}>
+                            {shown.length} ouvrage{shown.length > 1 ? "s" : ""} · {ETAT_LABEL[activeFilter]}
+                          </div>
+                        )}
+                        {shown.map((w) => {
                           const etat = etatOf(w);
                           return (
                             <div key={`${w.manuscript_id}-${w.step_code}`} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderTop: "1px solid #e6dcbe", padding: "10px 2px" }}>
@@ -179,6 +187,11 @@ export function MyProductionWork({
                         })}
                       </div>
                     )}
+                    {expanded && shown.length === 0 && (
+                      <div style={{ padding: "10px 14px 12px", background: "var(--eclosion-soft, #f6efd8)", fontSize: 12.5, color: "var(--muted)" }}>
+                        Aucun ouvrage{activeFilter && activeFilter !== "all" ? ` ${ETAT_LABEL[activeFilter].toLowerCase()}` : ""} à cette étape.
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -204,5 +217,34 @@ function NumCell({ n, color, strong }: { n: number; color: string; strong?: bool
     <span style={{ textAlign: "center", fontFamily: "var(--font-mono, ui-monospace, monospace)", fontWeight: strong ? 800 : 700, fontSize: strong ? 15 : 14, color: n > 0 ? color : "var(--line)" }}>
       {n}
     </span>
+  );
+}
+
+// D-101 : chaque compteur de colonne est cliquable pour filtrer le détail sur
+// les ouvrages de cette colonne. Désactivé quand la colonne est vide (n = 0).
+function NumBtn({ n, color, strong, active, onClick }: { n: number; color: string; strong?: boolean; active: boolean; onClick: () => void }) {
+  const empty = n === 0;
+  return (
+    <button
+      type="button"
+      onClick={empty ? undefined : onClick}
+      disabled={empty}
+      aria-pressed={active}
+      title={empty ? undefined : active ? "Masquer cette colonne" : "Afficher ces ouvrages"}
+      style={{
+        textAlign: "center",
+        fontFamily: "var(--font-mono, ui-monospace, monospace)",
+        fontWeight: strong ? 800 : 700,
+        fontSize: strong ? 15 : 14,
+        color: empty ? "var(--line)" : active ? "#0B0B0C" : color,
+        background: active ? "var(--eclosion, #D9B21A)" : "transparent",
+        border: active ? "1px solid var(--eclosion, #D9B21A)" : "1px solid transparent",
+        borderRadius: 7,
+        padding: "2px 0",
+        cursor: empty ? "default" : "pointer",
+      }}
+    >
+      {n}
+    </button>
   );
 }

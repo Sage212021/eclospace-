@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 04/12/2026 (suite) — Mes travaux de production : chiffres de colonne cliquables (D-101)
+- **Demande opérateur** : « On doit pouvoir cliquer sur 6 ou 4 ou 1 à la première étape et les manuscrits concernés s'affichent. » Avant, dérouler une étape montrait tous les ouvrages mêlés, sans préciser la colonne cliquée.
+- **Frontend seul** (`MyProductionWork.tsx`) : état `open = { key, filter }` (filter = all/attente/cours/livre) ; les 4 compteurs deviennent `NumBtn` cliquables (désactivés à 0, allumés en or si actifs) ; le détail n'affiche plus que la colonne choisie (`shown`), avec intitulé « N ouvrage(s) · <État> » et vide explicite. Re-clic du même chiffre = fermeture.
+- Vérifs : tsc + build front au vert (aucune modif backend). Note « Nouveauté » (production).
+
 ### 04/12/2026 (suite) — Mes travaux de production : chaîne complète verrouillée par rôle (D-100)
 - **Constat opérateur** : un ouvrage (« Rêver en Afrique », contrat fait, à l'impression) n'apparaissait pas à l'Impression/BAT car le tableau était « par utilisateur ».
 - **Backend** (`/api/v1/my-production-work`) : fin de chaîne (BAT, Contractualisation, Impression) rendue **globale** (ouvrages + Livrés), retirée des bacs perso ; nouveaux champs `locked` + `open_target`. Accès : BAT = DG/bat:saisie ; Contractualisation = DG/Dir. éditorial (RH/Finance délégués) ; Impression = DG/DAF/Stock (priorité Stock).

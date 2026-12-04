@@ -102,6 +102,46 @@ describe("mes travaux de production", () => {
     expect(row?.step_label).toContain("Intégration de correction");
   });
 
+  async function depositCoverReport(manuscriptId: string) {
+    const doc = await prisma.document.create({
+      data: { entityType: "manuscript", entityId: manuscriptId, category: "piece_etape", title: "[correction:couverture_1] rapport.pdf", createdBy: adminId, updatedBy: adminId },
+    });
+    await prisma.documentVersion.create({
+      data: { documentId: doc.id, versionNumber: 1, filePath: `test/cov-${manuscriptId}.pdf`, fileSize: 10, mimeType: "application/pdf", sha256Hash: "0".repeat(64), changeSummary: "Rapport couverture", uploadedBy: adminId },
+    });
+  }
+
+  it("anti-doublon : une intégration de couverture OUVERTE masque l'étape Infographie active (un seul endroit, D-099)", async () => {
+    const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
+    const cookie = await login(info.username, "Pwd123!");
+    const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "INFOGRAPHIE" } });
+    const m = await prisma.manuscript.create({
+      data: { manuscriptNumber: `MS-DBL-${rnd()}`, title: `Doublon ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date(), coverIntegratorId: info.id },
+    });
+    await prisma.manuscriptStep.create({ data: { manuscriptId: m.id, statusId: status.id, responsibleId: info.id, actualStart: new Date() } });
+    await depositCoverReport(m.id); // intégration de couverture OUVERTE
+
+    const res = await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie } });
+    const rows = (res.json() as { manuscript_id: string; kind: string; step_code: string }[]).filter((r) => r.manuscript_id === m.id);
+    // Figure UNE fois, dans l'intégration — PAS aussi comme étape Infographie.
+    expect(rows.some((r) => r.kind === "integration" && r.step_code === "INTEGRATION_COUVERTURE")).toBe(true);
+    expect(rows.some((r) => r.step_code === "INFOGRAPHIE")).toBe(false);
+  });
+
+  it("intégration de couverture CLOSE → comptée en « livré » (termine)", async () => {
+    const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
+    const cookie = await login(info.username, "Pwd123!");
+    const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "INFOGRAPHIE" } });
+    const m = await prisma.manuscript.create({
+      data: { manuscriptNumber: `MS-INTC-${rnd()}`, title: `IntClose ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date(), coverIntegratorId: info.id, coverIntegrationClosedAt: new Date() },
+    });
+    await depositCoverReport(m.id);
+
+    const res = await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie } });
+    const intg = (res.json() as { manuscript_id: string; kind: string; bucket: string }[]).find((r) => r.manuscript_id === m.id && r.kind === "integration");
+    expect(intg?.bucket).toBe("termine");
+  });
+
   it("place en « en attente » une infographie dont la convergence n'est pas atteinte", async () => {
     const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
     const cookie = await login(info.username, "Pwd123!");

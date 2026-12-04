@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 04/12/2026 (suite) — Mes travaux de production : fin des doublons + Livrés par étape (D-099)
+- **Constat opérateur** (captures) : un ouvrage apparaissait à 2 étapes à la fois (Infographie + Intégrations) ; un travail fait restait « à faire ».
+- **Analyse** : superposition de 2 logiques (étapes + intégrations) → doublon ; intégrations closes non comptées en « Livrés ».
+- **`workflow.ts`** (`/api/v1/my-production-work`) : anti-doublon (une intégration de couverture ouverte retire l'ouvrage des étapes actives → uniquement dans « Intégrations ») ; intégrations closes ajoutées en `termine` (Livrés). Frontend inchangé (il calculait déjà Total = attente+cours+livrés).
+- Décisions opérateur : garder « Intégrations » en 1re étape ; Total = attente+cours+livrés (livrés cliquables).
+- Vérifs : `my-production-work` 5/5 (+2) ; tsc back + seed OK. Note « Nouveauté » (production).
+
 ### 04/12/2026 — Catalogue : 4 ouvrages enrichis (légendes FR + EN) + couvertures (D-098)
 - **Demande opérateur** : 4 couvertures + résumés/caractéristiques officiels à intégrer (FR + EN), + ZIP de couvertures.
 - **`catalogueLegends.ts`** : `collectionFr/En` rendus optionnels ; +3 légendes bilingues (Dans la tourmente…, Le bal des vampires, L'Antenne de nos 30 ans — EN rédigé maison) ; Félonica (déjà installée) reçoit `matchTitle`. Toutes en `matchTitle` (rattachement par titre aux fiches du fonds).

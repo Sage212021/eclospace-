@@ -1629,7 +1629,8 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     // Intégrations de couverture ACTIVES (non closes). La règle « uniquement si le
     // correcteur a transmis un rapport de couverture » est déjà appliquée dans
     // myCorrectionIntegrations (branche couverture), donc pas de filtre en doublon.
-    const integrations = (await myCorrectionIntegrations(me)).filter((i) => i.branch === "couverture" && !i.closed_at);
+    const coverIntegrations = (await myCorrectionIntegrations(me)).filter((i) => i.branch === "couverture");
+    const integrations = coverIntegrations.filter((i) => !i.closed_at);
     const integrationRows = integrations.map((i) => {
       const restant = i.counts.a_integrer + i.counts.a_revoir;
       const done = Math.max(0, i.counts.total - restant);
@@ -1657,6 +1658,31 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         since: null as string | null,
       };
     });
+
+    // Anti-doublon (demande opérateur 04/12, D-099) : un ouvrage qui a une
+    // intégration de couverture OUVERTE ne doit PAS apparaître aussi comme actif à
+    // une étape principale (ex. Infographie). Tant que l'intégration n'est pas
+    // close, il figure UNIQUEMENT dans « Mes intégrations & corrections ».
+    const openIntegrationIds = new Set(integrations.map((i) => i.id));
+
+    // Intégrations de couverture CLOSES → « Livré » de l'étape Intégrations (pour
+    // que Total = En cours + Livrés, et que le clic montre les titres livrés).
+    const closedIntegrationRows = coverIntegrations
+      .filter((i) => i.closed_at && !openIntegrationIds.has(i.id))
+      .map((i) => ({
+        kind: "integration" as const,
+        manuscript_id: i.id,
+        manuscript_number: i.manuscript_number,
+        title: i.title,
+        step_code: "INTEGRATION_COUVERTURE",
+        step_label: "Intégration de correction (couverture)",
+        bucket: "termine" as const,
+        started: true,
+        blocked_reason: null as string | null,
+        detail: "couverture intégrée" as string | null,
+        progression: { done: i.counts.total, total: i.counts.total },
+        since: i.closed_at,
+      }));
 
     // Un ouvrage ne figure dans « Terminés » que s'il n'a pas d'étape active à moi
     // (sinon il est déjà dans un bac actif) ; on garde le dernier validé par ouvrage.
@@ -1724,7 +1750,10 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
       }
     }
 
-    return reply.send([...activeRows, ...integrationRows, ...pendingDoubleRows, ...doneRows]);
+    // Anti-doublon : on retire des lignes « actives » les ouvrages qui ont une
+    // intégration de couverture OUVERTE (ils ne figurent que dans Intégrations).
+    const activeRowsDeduped = activeRows.filter((r) => !openIntegrationIds.has(r.manuscript_id));
+    return reply.send([...activeRowsDeduped, ...integrationRows, ...closedIntegrationRows, ...pendingDoubleRows, ...doneRows]);
   });
 
   // « Mes validations de production » (demande opérateur 03/10) — TABLEAU DE BORD

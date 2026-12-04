@@ -142,6 +142,29 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     }
   });
 
+  it("installe les légendes des 4 nouveaux ouvrages (FR + EN)", async () => {
+    const tourmente = await byNum("LG-CAT-0074");
+    expect(tourmente!.title).toBe("Dans la tourmente…");
+    expect(tourmente!.legendAuthor).toBe("Aline Fomete");
+    expect(tourmente!.legendGenreFr).toBe("Roman");
+    expect(tourmente!.summary).toMatch(/Derrière chaque silence/);
+    expect(tourmente!.summaryEn).toMatch(/Behind every silence/);
+
+    const bal = await byNum("LG-CAT-0112");
+    expect(bal!.title).toBe("Le bal des vampires");
+    expect(bal!.legendAuthor).toBe("Émile Kwegueng");
+    expect(bal!.legendGenreFr).toMatch(/sociopolitique/);
+    expect(bal!.summary).toMatch(/Mu-Yenga/);
+    expect(bal!.summaryEn).toMatch(/Mu-Yenga/);
+
+    const antenne = await byNum("LG-CAT-0076");
+    expect(antenne!.title).toBe("L'Antenne de nos 30 ans");
+    expect(antenne!.legendAuthor).toBe("Sous la direction de Rashel Malongo");
+    expect(antenne!.legendGenreFr).toMatch(/collectif/);
+    expect(antenne!.summary).toMatch(/journaliste/);
+    expect(antenne!.summaryEn).toMatch(/journalist/);
+  });
+
   it("expose la légende bilingue dans la liste du catalogue", async () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/catalogue?q=enfant b", headers: { cookie: adminCookie } });
     expect(res.statusCode).toBe(200);

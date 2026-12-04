@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-lot-tourmente-vampires-antenne",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : 4 ouvrages enrichis (résumés FR + EN, caractéristiques)",
+      body: "Quatre ouvrages reçoivent leur fiche complète, en français ET en anglais, à partir des couvertures et résumés officiels transmis : « Dans la tourmente… » (Aline Fomete, Roman, 3 500 FCFA), « Le bal des vampires — Vérités sur l'affaire Mu-Yenga » (Émile Kwegueng, récit sociopolitique), « L'Antenne de nos 30 ans » (ouvrage collectif, sous la direction de Rashel Malongo, 10 000 FCFA) et « Félonica, la femme de chez nous » (Solange Nsomo, déjà installée, confirmée). Chaque fiche porte l'auteur, l'ISBN officiel, le genre, le résumé FR et EN. Vous pouvez toujours ajuster un résumé depuis la fiche. Pensez à déposer les COUVERTURES (bouton « 🖼️ Ajouter les couvertures » — un fichier ZIP prêt à téléverser vous a été transmis).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-facture-nap-ligne-finale-tva-0",
       version: "2026.12",
       title: "Nouveauté — Factures : le N.A.P en ligne finale + bouton TVA « 0 % »",

@@ -36,7 +36,10 @@ export type CatalogueLegend = {
                          // référence MS-… et ISBN provisoire). À réserver aux titres distinctifs.
   year?: number;         // année de parution (corrige une date de parution erronée)
   priceFcfa?: number;    // prix public en FCFA (XAF) ; l'euro est calculé à l'affichage (parité fixe)
-  collectionFr: string; collectionEn: string;
+  // Collection d'affichage (FR/EN). OPTIONNELLE : certains ouvrages (ex. un ouvrage
+  // collectif) n'appartiennent à aucune collection — on omet alors ces champs et la
+  // fiche garde la collection existante (pas d'écrasement).
+  collectionFr?: string; collectionEn?: string;
   genreFr: string; genreEn: string; genreCode?: string;
   pages?: number;
   summaryFr?: string; summaryEn?: string;
@@ -115,6 +118,7 @@ export const catalogueLegends: CatalogueLegend[] = [
   },
   {
     num: "LG-CAT-0075",
+    matchTitle: true, // retrouve aussi la fiche du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Félonica, la femme de chez nous",
     author: "Solange Nsomo",
     isbn: "9789956078561", // ISBN officiel (remplace l'ISBN provisoire)
@@ -207,6 +211,78 @@ export const catalogueLegends: CatalogueLegend[] = [
       "Unable to accept what is happening to him and now clear-eyed about the world around him, Bikoé Junior comes to see exile as far more than an option — despite the warnings of Eloundou, his best and only friend.\n\n" +
       "Through a multitude of voices and destinies, \"Bozayeur\" examines the choices that drive people to leave their homeland, and lays bare, without concession, just how painful that road can be.\n\n" +
       "A moving novel about exile, friendship and the search for a better future.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0074. Fonds (réf. MS-… / ISBN provisoire) retrouvé par le titre.
+    num: "LG-CAT-0074",
+    matchTitle: true,
+    title: "Dans la tourmente…",
+    author: "Aline Fomete",
+    isbn: "9789956996216",
+    isbnText: "978-9956-9962-1-6",
+    priceFcfa: 3500,
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Derrière chaque silence se cache parfois une souffrance que personne ne prend le temps d'écouter.\n\n" +
+      "Dans ce roman poignant, Aline Fomete donne la parole à celles et ceux que la société condamne trop souvent à l'indifférence. À travers des histoires de vie marquées par les difficultés, les injustices et les épreuves du quotidien, l'autrice explore les tourments d'hommes et de femmes dont les aspirations se heurtent aux réalités sociales et familiales.\n\n" +
+      "Entre mariage, traditions, responsabilités et rapports humains parfois difficiles, les personnages évoluent dans un univers où les choix personnels peuvent devenir de véritables combats. Leurs souffrances, souvent dissimulées derrière les apparences, révèlent les blessures profondes d'une société où certaines voix peinent encore à se faire entendre.\n\n" +
+      "Avec sensibilité et engagement, Aline Fomete met en lumière les réalités de ces personnes oubliées et invite à porter un regard plus attentif sur leurs histoires.\n\n" +
+      "Un roman profondément humain qui donne une voix aux sans-voix et rappelle que derrière chaque existence tourmentée se trouve une histoire qui mérite d'être entendue.",
+    summaryEn:
+      "Behind every silence sometimes lies a suffering that no one takes the time to hear.\n\n" +
+      "In this moving novel, Aline Fomete gives a voice to those whom society too often condemns to indifference. Through life stories marked by hardship, injustice and the trials of everyday life, the author explores the torments of men and women whose aspirations collide with social and family realities.\n\n" +
+      "Between marriage, traditions, responsibilities and sometimes difficult human relationships, the characters move through a world where personal choices can become genuine battles. Their suffering, often hidden behind appearances, reveals the deep wounds of a society in which some voices still struggle to be heard.\n\n" +
+      "With sensitivity and commitment, Aline Fomete sheds light on the realities of these forgotten people and invites us to look more closely at their stories.\n\n" +
+      "A deeply human novel that gives a voice to the voiceless and reminds us that behind every tormented life lies a story that deserves to be heard.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0112. Fonds (réf. MS-… / ISBN provisoire) retrouvé par le titre.
+    num: "LG-CAT-0112",
+    matchTitle: true,
+    title: "Le bal des vampires",
+    author: "Émile Kwegueng",
+    isbn: "9789956078547",
+    isbnText: "978-9956-0-7854-7",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Récit / Roman à caractère sociopolitique", genreEn: "Sociopolitical narrative / novel", genreCode: "ROMAN",
+    summaryFr:
+      "Trente années derrière les barreaux. Trente années d'injustice, de silence imposé et de souffrance. Accusé à tort et emprisonné sans procès, Mu-Yenga voit sa jeunesse, ses rêves et sa dignité engloutis dans l'ombre d'une cellule. Mais derrière ce destin brisé se cache une vérité plus sombre encore : un réseau tentaculaire, tissé par des ennemis puissants, dont les ramifications s'étendent jusqu'aux plus hautes sphères du pouvoir.\n\n" +
+      "Bien plus que le récit d'un homme broyé par la machine judiciaire, « Le Bal des vampires » est une plongée au cœur d'un système où la vérité devient une menace et où les véritables vampires ne se cachent pas dans la nuit, mais derrière les dorures du pouvoir.\n\n" +
+      "À travers cette histoire bouleversante, Émile Kwegueng dénonce les dérives de l'injustice, l'abus de pouvoir et le silence complice des institutions. Il donne également voix à la révolte d'une jeunesse confrontée à un système aveugle, sourd et muet face aux souffrances humaines.\n\n" +
+      "Entre enquête, révélations et quête de vérité, cet ouvrage lève le voile sur les mystères de l'affaire Mu-Yenga et interroge profondément les rapports entre justice, pouvoir et droits humains.\n\n" +
+      "Un récit poignant et engagé, qui invite à regarder au-delà des apparences et rappelle que certaines vérités ne demandent qu'à être révélées.",
+    summaryEn:
+      "Thirty years behind bars. Thirty years of injustice, enforced silence and suffering. Wrongly accused and imprisoned without trial, Mu-Yenga watches his youth, his dreams and his dignity swallowed up in the shadow of a cell. But behind this shattered destiny lies an even darker truth: a sprawling network, woven by powerful enemies, whose ramifications reach into the very highest spheres of power.\n\n" +
+      "Far more than the story of a man crushed by the judicial machine, \"The Ball of the Vampires\" is a plunge into the heart of a system where truth becomes a threat, and where the real vampires do not lurk in the night but behind the gilding of power.\n\n" +
+      "Through this harrowing story, Émile Kwegueng denounces the excesses of injustice, the abuse of power and the complicit silence of institutions. He also gives voice to the revolt of a younger generation confronted with a system that is blind, deaf and mute in the face of human suffering.\n\n" +
+      "Between investigation, revelations and the quest for truth, this work lifts the veil on the mysteries of the Mu-Yenga affair and deeply questions the relationships between justice, power and human rights.\n\n" +
+      "A poignant and committed narrative that invites us to look beyond appearances and reminds us that some truths are simply waiting to be revealed.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0076. Ouvrage COLLECTIF (aucune collection) → collection omise.
+    // Fonds (réf. MS-… / ISBN provisoire) retrouvé par le titre.
+    num: "LG-CAT-0076",
+    matchTitle: true,
+    title: "L'Antenne de nos 30 ans",
+    author: "Sous la direction de Rashel Malongo",
+    isbn: "9789956078400",
+    isbnText: "978-9956-0-7840-0",
+    priceFcfa: 10000,
+    genreFr: "Ouvrage collectif — récits et témoignages journalistiques",
+    genreEn: "Collective work — journalistic accounts and testimonies",
+    summaryFr:
+      "Derrière chaque journaliste se cache une histoire, un parcours singulier et une passion qui façonne une vie.\n\n" +
+      "À l'occasion de cette aventure littéraire collective, neuf journalistes décident de partager leurs expériences, leurs souvenirs et leurs différences autour d'une passion commune : le journalisme. À travers des récits personnels, ils retracent leurs trajectoires professionnelles, leurs rencontres et les moments marquants qui ont façonné leur engagement dans l'un des métiers les plus passionnants du monde.\n\n" +
+      "Loin d'être un essai théorique sur le journalisme, cet ouvrage donne la parole à celles et ceux qui vivent quotidiennement cette profession. Il dévoile les réalités du métier, les expériences acquises sur le terrain, les émotions, les convictions et les enseignements tirés de leurs parcours respectifs.\n\n" +
+      "Sous la direction de Rashel Malongo, ces neuf voix proposent un regard pluriel sur le journalisme et explorent d'autres façons de raconter, de voir et de penser l'information.\n\n" +
+      "Un ouvrage collectif authentique et captivant qui célèbre les parcours de journalistes, valorise la mémoire professionnelle et invite à découvrir le journalisme à travers ceux qui le vivent et le racontent.",
+    summaryEn:
+      "Behind every journalist lies a story, a singular journey and a passion that shapes a life.\n\n" +
+      "For this collective literary adventure, nine journalists choose to share their experiences, their memories and their differences around a common passion: journalism. Through personal accounts, they retrace their professional paths, their encounters and the defining moments that have shaped their commitment to one of the most exciting professions in the world.\n\n" +
+      "Far from being a theoretical essay on journalism, this work gives the floor to those who live this profession every day. It reveals the realities of the job, the experience gained in the field, the emotions, the convictions and the lessons drawn from their respective journeys.\n\n" +
+      "Under the direction of Rashel Malongo, these nine voices offer a plural perspective on journalism and explore other ways of telling, seeing and thinking about the news.\n\n" +
+      "An authentic and captivating collective work that celebrates the careers of journalists, honours professional memory and invites readers to discover journalism through those who live it and tell it.",
   },
 ];
 

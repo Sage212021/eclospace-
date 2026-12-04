@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 04/12/2026 — Catalogue : 4 ouvrages enrichis (légendes FR + EN) + couvertures (D-098)
+- **Demande opérateur** : 4 couvertures + résumés/caractéristiques officiels à intégrer (FR + EN), + ZIP de couvertures.
+- **`catalogueLegends.ts`** : `collectionFr/En` rendus optionnels ; +3 légendes bilingues (Dans la tourmente…, Le bal des vampires, L'Antenne de nos 30 ans — EN rédigé maison) ; Félonica (déjà installée) reçoit `matchTitle`. Toutes en `matchTitle` (rattachement par titre aux fiches du fonds).
+- **Couvertures** : 4 fichiers nommés par titre, livrés en ZIP (`Couvertures_catalogue_lot2.zip`), ~1130×1600, à téléverser en app.
+- Vérifs : `catalogue-legend` 12/12 ; catalogue 18/18 ; tsc back + seed OK. Note « Nouveauté » (MKT/COM/DG).
+
 ### 03/12/2026 (suite) — Facture : N.A.P en ligne finale + bouton TVA « 0 % » (D-097)
 - **Demande DAF** (note manuscrite relayée) : « ajouter un taux 0 de TVA et renvoyer le N.A.P à la fin ».
 - **`print.ts`** : totaux = Montant H.T → TVA → [Retenue I.R.] → **N.A.P** (ligne finale) ; montant en lettres = N.A.P. Révise D-089 (qui finissait par T.T.C). N.A.P = HT − retenue (sinon T.T.C) = reste à payer serveur (backend inchangé).

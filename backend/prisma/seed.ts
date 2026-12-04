@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-travaux-production-fin-doublons-livres",
+      version: "2026.12",
+      title: "Nouveauté — Mes travaux de production : fin des doublons + « Livrés » visibles par étape",
+      body: "Correction d'une incohérence signalée. Avant, un ouvrage pouvait apparaître à DEUX étapes en même temps : par exemple en « Infographie » ET dans « Mes intégrations & corrections » (quand il restait des corrections de couverture à intégrer). Désormais, tant que l'intégration de couverture n'est pas finie, l'ouvrage figure UNIQUEMENT dans « Mes intégrations & corrections » ; une fois l'intégration bouclée, il bascule en « Livré » à cette étape et poursuit son chemin. Et chaque étape affiche maintenant correctement Total = En attente + En cours + Livrés : les intégrations terminées comptent en « Livrés » (cliquez sur l'étape pour voir les titres livrés). Un ouvrage n'est donc plus « actif » à deux endroits à la fois ; son avancement se lit clairement d'une étape à l'autre.",
+      permissionModules: ["production"],
+      departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-lot-tourmente-vampires-antenne",
       version: "2026.12",
       title: "Nouveauté — Catalogue : 4 ouvrages enrichis (résumés FR + EN, caractéristiques)",

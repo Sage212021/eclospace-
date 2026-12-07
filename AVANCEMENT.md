@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 07/12/2026 (suite) — Catalogue : ouvrages neufs créés par le script de légendes (D-103)
+- **Constat opérateur** : des livres joints n'étaient pas enregistrés au catalogue → rapprochement des couvertures impossible dans le catalogue marketing.
+- **Cause** : en prod, le seed complet (non bloquant) peut échouer ; le secours `seed:legends` ne faisait qu'ATTACHER les légendes aux fiches existantes. Les 4 ouvrages neufs (LG-CAT-0114→0117), créés seulement par le seed complet, restaient absents.
+- **Fix** (`catalogueLegends.ts`) : champ `createIfMissing` ; si aucune cible, `applyCatalogueLegends` CRÉE la fiche minimale (titre, auteur réel, collection, genre, statut catalogue, ISBN, résumé FR + EN). Posé sur les 4 nouveaux. `seed:legends` devient autosuffisant. Retour `{ legends, records, created }`.
+- Vérifs : `catalogue-legend` 21/21 (+1 : fiche écartée → recréée + idempotence) ; tsc back au vert. Note « Nouveauté » (communication/production).
+
 ### 07/12/2026 — Catalogue : 8 ouvrages enrichis (légendes FR + EN) + couvertures (D-102)
 - **Demande opérateur** : 8 ouvrages transmis avec couverture + 4e de couverture ; légende EN pour chacun, rattachée à sa couverture, images très haute définition, livrer le ZIP.
 - **Seed** : 4 déjà au fonds (Un sourire LG-CAT-0081, Itinéraire LG-CAT-0021, L'Œil du loup Tome I/II LG-CAT-0078/0079) + 4 nouveaux (LG-CAT-0114 Les amis de l'inhumanité, 0115 Les Étrangers, 0116 Les Racines, 0117 Le Glas) ajoutés au catalogue général (ISBN officiel, 2026, genre).

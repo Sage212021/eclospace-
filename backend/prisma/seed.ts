@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-catalogue-nouveaux-ouvrages-toujours-presents",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : les nouveaux ouvrages sont toujours enregistrés (rapprochement des couvertures fiable)",
+      body: "Correction technique utile au Marketing. Quand on ajoute un ouvrage NEUF avec sa légende, sa fiche est désormais garantie au catalogue même si l'import complet du soir n'a pas pu aboutir : l'ouvrage est créé automatiquement (titre, auteur, collection, genre, ISBN officiel, résumé FR + EN). Conséquence concrète : les 4 nouveaux ouvrages du dernier lot (« Les amis de l'inhumanité, suivi du clairaudient », « Les Étrangers », « Les Racines », « Le Glas ») apparaissent bien dans le catalogue et peuvent être RAPPROCHÉS de leur couverture (bouton « 🖼️ Ajouter les couvertures »). Avant, un ouvrage tout neuf pouvait manquer à l'appel tant que l'import complet n'avait pas réussi.",
+      permissionModules: ["communication", "production"],
+      departmentCodes: ["MKT", "COM", "INFOG", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-lot-oeil-du-loup-glas-etrangers",
       version: "2026.12",
       title: "Nouveauté — Catalogue : 8 ouvrages enrichis (résumés FR + EN, caractéristiques)",
@@ -4852,7 +4860,7 @@ async function main() {
     // `prisma/seedLegends.ts` (exécuté séparément au déploiement pour garantir
     // l'installation même si le seed complet échoue/dépasse le temps en prod).
     const legendStats = await applyCatalogueLegends(prisma);
-    console.log(`Légendes catalogue : ${legendStats.legends} ouvrage(s) (${legendStats.records} fiche(s) rattachée(s)).`);
+    console.log(`Légendes catalogue : ${legendStats.legends} ouvrage(s) (${legendStats.records} fiche(s) rattachée(s), ${legendStats.created} fiche(s) créée(s)).`);
   }
 
   // Pièces du pôle Stock & magasin déjà émises par la maison (revue opérateur

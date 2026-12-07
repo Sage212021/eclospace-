@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 07/12/2026 — Catalogue : 8 ouvrages enrichis (légendes FR + EN) + couvertures (D-102)
+- **Demande opérateur** : 8 ouvrages transmis avec couverture + 4e de couverture ; légende EN pour chacun, rattachée à sa couverture, images très haute définition, livrer le ZIP.
+- **Seed** : 4 déjà au fonds (Un sourire LG-CAT-0081, Itinéraire LG-CAT-0021, L'Œil du loup Tome I/II LG-CAT-0078/0079) + 4 nouveaux (LG-CAT-0114 Les amis de l'inhumanité, 0115 Les Étrangers, 0116 Les Racines, 0117 Le Glas) ajoutés au catalogue général (ISBN officiel, 2026, genre).
+- **Légendes** (`catalogueLegends.ts`) : +8 entrées FR + EN (collection, genre + code, auteur de couverture, ISBN hyphéné, résumé officiel). Genres conformes au document. `NEEDED_GENRES` complété (ROMAN/THEATRE/TEMOIGNAGE).
+- **Couvertures** : ZIP de 8 images, nommées comme les titres (rapprochement auto), copie à l'octet près (md5 identiques, aucune perte). Définition source ≈ 1100×1600 px (parfait pour les vignettes ; fichier print 300 dpi distinct à prévoir pour l'impression).
+- Vérifs : `catalogue-legend` 20/20 (+8) ; tsc back au vert ; catalogue 109 ouvrages ; aucune mention « IA » (testé). Note « Nouveauté » (communication).
+
 ### 04/12/2026 (suite) — Mes travaux de production : chiffres de colonne cliquables (D-101)
 - **Demande opérateur** : « On doit pouvoir cliquer sur 6 ou 4 ou 1 à la première étape et les manuscrits concernés s'affichent. » Avant, dérouler une étape montrait tous les ouvrages mêlés, sans préciser la colonne cliquée.
 - **Frontend seul** (`MyProductionWork.tsx`) : état `open = { key, filter }` (filter = all/attente/cours/livre) ; les 4 compteurs deviennent `NumBtn` cliquables (désactivés à 0, allumés en or si actifs) ; le détail n'affiche plus que la colonne choisie (`shown`), avec intitulé « N ouvrage(s) · <État> » et vide explicite. Re-clic du même chiffre = fermeture.

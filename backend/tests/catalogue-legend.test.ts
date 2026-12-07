@@ -216,4 +216,33 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     const res = await app.inject({ method: "PATCH", url: `/api/v1/catalogue/${m!.id}/summary`, headers: { cookie: adminCookie }, payload: {} });
     expect(res.statusCode).toBe(400);
   });
+
+  // Lot du 07/12/2026 : 8 ouvrages transmis (2 déjà au fonds, 4 nouveaux +
+  // 2 tomes de « L'Œil du loup »). Chacun reçoit sa légende FR + EN, son genre,
+  // son auteur d'affichage et son ISBN officiel hyphéné.
+  const lot0712: { num: string; title: string; author: string; genreCode: string; isbn13: string; isbnText: string; fr: RegExp; en: RegExp }[] = [
+    { num: "LG-CAT-0081", title: "Un sourire apaise les larmes", author: "Vincent Siankam Njambou", genreCode: "ROMAN", isbn13: "9789956078219", isbnText: "978-9956-0-7821-9", fr: /Samuel Siewé/, en: /Samuel Siewé/ },
+    { num: "LG-CAT-0021", title: "Itinéraire d'une débrouillarde devenue milliardaire", author: "Françoise Puene (Mamy Nyanga)", genreCode: "TEMOIGNAGE", isbn13: "9789956077939", isbnText: "978-9956-0-7793-9", fr: /Mamy Nyanga/, en: /Mamy Nyanga/ },
+    { num: "LG-CAT-0114", title: "Les amis de l'inhumanité, suivi du clairaudient", author: "Christian Mouandjo Ebongue", genreCode: "ROMAN", isbn13: "9789956079575", isbnText: "978-9956-0-7957-5", fr: /humanité et inhumanité/, en: /humanity and inhumanity/ },
+    { num: "LG-CAT-0115", title: "Les Étrangers", author: "Larmahi Zamedjo", genreCode: "THEATRE", isbn13: "9789956079506", isbnText: "978-9956-0-7950-6", fr: /L'étranger est-il toujours/, en: /the stranger always/ },
+    { num: "LG-CAT-0116", title: "Les Racines", author: "Djallo Minima", genreCode: "TEMOIGNAGE", isbn13: "9789956363087", isbnText: "978-9956-3-6308-7", fr: /Association Culturelle Guiziga/, en: /Guiziga Cultural Association/ },
+    { num: "LG-CAT-0117", title: "Le Glas", author: "Constance Koah", genreCode: "NOUVELLE", isbn13: "9789956079384", isbnText: "978-9956-0-7938-4", fr: /zones d'ombre de l'âme humaine/, en: /shadowy areas of the human soul/ },
+    { num: "LG-CAT-0078", title: "L'Œil du loup ? — Tome I : L'âme perdue", author: "Simon Ahieton", genreCode: "ROMAN", isbn13: "9789956362912", isbnText: "978-9956-3-6291-2", fr: /Nkem Grégoire/, en: /Nkem Grégoire/ },
+    { num: "LG-CAT-0079", title: "L'Œil du loup ? — Tome II : L'espoir", author: "Simon Ahieton", genreCode: "ROMAN", isbn13: "9789956362929", isbnText: "978-9956-3-6292-9", fr: /l'espoir demeure parfois la dernière force/, en: /hope sometimes remains the last force/ },
+  ];
+  for (const b of lot0712) {
+    it(`installe la légende bilingue de « ${b.title} » (07/12)`, async () => {
+      const m = await byNum(b.num);
+      expect(m, b.num).toBeTruthy();
+      expect(m!.title).toBe(b.title);
+      expect(m!.legendAuthor).toBe(b.author);
+      expect(m!.genre?.code).toBe(b.genreCode);
+      expect(m!.legendIsbn).toBe(b.isbnText);
+      expect(m!.isbns.some((i) => i.isbn13 === b.isbn13)).toBe(true);
+      expect(m!.summary ?? "").toMatch(b.fr);
+      expect(m!.summaryEn ?? "").toMatch(b.en);
+      // Aucune mention « IA » dans le livrable (règle permanente).
+      expect(`${m!.summary} ${m!.summaryEn}`).not.toMatch(/intelligence artificielle|généré par (une )?IA|\bAI-generated\b/i);
+    });
+  }
 });

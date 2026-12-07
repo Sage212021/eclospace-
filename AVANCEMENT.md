@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 07/12/2026 (suite) — Références/ISBN : message de blocage clair et actionnable (D-104)
+- **Constat opérateur** : « Comment mener le Cameroun à l'émergence en 10 ans » (LG-CAT-0039, fonds) bloqué aux références ; message « Complétude non atteinte : classification_affectee » incompréhensible.
+- **Diagnostic** : la complétude exige un genre éditorial ; l'ouvrage du fonds n'en a pas → seul élément manquant. Fix UX : `IsbnSection.tsx` affiche désormais des consignes claires (table `COMPLETENESS_GUIDE`), dont « Classification/Domaine : ouvrez « Modifier la fiche », choisissez le Domaine puis enregistrez ».
+- Vérifs : tsc + build front au vert (aucune modif backend). Note « Nouveauté » (production).
+- **En attente d'arbitrage** : incohérence perçue « Maquette = 0 » (tableau par utilisateur ; ouvrage du fonds finalisé directement aux références) → question posée à l'opérateur avant tout changement structurant.
+
 ### 07/12/2026 (suite) — Catalogue : ouvrages neufs créés par le script de légendes (D-103)
 - **Constat opérateur** : des livres joints n'étaient pas enregistrés au catalogue → rapprochement des couvertures impossible dans le catalogue marketing.
 - **Cause** : en prod, le seed complet (non bloquant) peut échouer ; le secours `seed:legends` ne faisait qu'ATTACHER les légendes aux fiches existantes. Les 4 ouvrages neufs (LG-CAT-0114→0117), créés seulement par le seed complet, restaient absents.

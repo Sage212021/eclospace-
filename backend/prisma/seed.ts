@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-references-message-blocage-clair",
+      version: "2026.12",
+      title: "Nouveauté — Références/ISBN : le message de blocage dit enfin QUOI renseigner",
+      body: "À l'étape « Attribution des références », quand la validation était refusée, le message affichait un code technique obscur (ex. « Complétude non atteinte : classification_affectee »). Désormais, chaque élément manquant est écrit en clair, avec l'endroit où agir : ISBN à attribuer, dépôt légal à créer, résumé + poids à renseigner, et surtout « Classification / Domaine : l'ouvrage n'a pas de domaine (genre) — ouvrez « Modifier la fiche », choisissez le Domaine (Roman, Essai, Témoignage & biographie…) puis enregistrez ». Astuce : beaucoup d'ouvrages du fonds n'ont pas encore de domaine ; c'est souvent LA seule chose qui bloque le passage à l'étape suivante.",
+      permissionModules: ["production"],
+      departmentCodes: ["SECR", "INFOG", "DIRED", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-nouveaux-ouvrages-toujours-presents",
       version: "2026.12",
       title: "Nouveauté — Catalogue : les nouveaux ouvrages sont toujours enregistrés (rapprochement des couvertures fiable)",

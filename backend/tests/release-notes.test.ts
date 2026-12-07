@@ -61,5 +61,11 @@ describe("notes de version — distribution en messagerie (expéditeur Eclospace
     await dispatchReleaseNotes();
     const after = await prisma.chatMessage.count({ where });
     expect(after).toBe(1);
-  });
+    // Délai explicite élargi : ce test rejoue `dispatchReleaseNotes()` plusieurs
+    // fois, et cette fonction réconcilie TOUTES les notes de version du catalogue
+    // (plus de 300) à chaque appel. Au fil des livraisons, le volume croît et le
+    // test frôlait la limite par défaut (30 s) sous charge — ce n'est pas un bug
+    // (la diffusion reste idempotente et ne tourne qu'au déploiement, hors requête
+    // utilisateur), seulement un test d'intégration volumineux.
+  }, 120000);
 });

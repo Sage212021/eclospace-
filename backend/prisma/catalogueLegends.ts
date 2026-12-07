@@ -34,6 +34,13 @@ export type CatalogueLegend = {
   matchTitle?: boolean;  // RETROUVE la fiche par le TITRE (normalisé : sans accents, sans casse)
                          // quand ni le num ni l'ISBN ne correspondent (ex. ouvrage du fonds à
                          // référence MS-… et ISBN provisoire). À réserver aux titres distinctifs.
+  createIfMissing?: boolean; // CRÉE une fiche catalogue minimale (titre, auteur, collection,
+                         // genre, ISBN) si AUCUNE cible n'existe. Pour les ouvrages NEUFS
+                         // transmis avec la légende : garantit leur présence au catalogue
+                         // même quand le seed complet échoue/dépasse le temps en production
+                         // (le script dédié des légendes devient alors autosuffisant). À ne
+                         // poser QUE sur un `num` neuf (pas de rattachement par titre/ISBN
+                         // vers une fiche existante), sinon risque de doublon.
   year?: number;         // année de parution (corrige une date de parution erronée)
   priceFcfa?: number;    // prix public en FCFA (XAF) ; l'euro est calculé à l'affichage (parité fixe)
   // Collection d'affichage (FR/EN). OPTIONNELLE : certains ouvrages (ex. un ouvrage
@@ -337,6 +344,7 @@ export const catalogueLegends: CatalogueLegend[] = [
   {
     // Fiche au seed : LG-CAT-0114 (nouvel ouvrage). Préface de James Elong Lobe.
     num: "LG-CAT-0114",
+    createIfMissing: true,
     title: "Les amis de l'inhumanité, suivi du clairaudient",
     author: "Christian Mouandjo Ebongue",
     isbn: "9789956079575",
@@ -359,6 +367,7 @@ export const catalogueLegends: CatalogueLegend[] = [
   {
     // Fiche au seed : LG-CAT-0115 (nouvel ouvrage). Pièce théâtrale.
     num: "LG-CAT-0115",
+    createIfMissing: true,
     title: "Les Étrangers",
     author: "Larmahi Zamedjo",
     isbn: "9789956079506",
@@ -382,6 +391,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0116 (nouvel ouvrage). Récit autobiographique et
     // historique (Association Culturelle Guiziga — A.C.GUI).
     num: "LG-CAT-0116",
+    createIfMissing: true,
     title: "Les Racines",
     author: "Djallo Minima",
     isbn: "9789956363087",
@@ -405,6 +415,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0117 (nouvel ouvrage). Recueil de textes —
     // « Bibliothèque interdite ».
     num: "LG-CAT-0117",
+    createIfMissing: true,
     title: "Le Glas",
     author: "Constance Koah",
     isbn: "9789956079384",
@@ -483,7 +494,7 @@ const NEEDED_GENRES = [
   { code: "SENSIBILISATION", label: "Ouvrage de sensibilisation sociale" },
 ];
 
-export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ legends: number; records: number }> {
+export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ legends: number; records: number; created: number }> {
   for (const g of NEEDED_GENRES) {
     await prisma.genre.upsert({ where: { code: g.code }, update: { label: g.label, deletedAt: null }, create: g });
   }
@@ -505,8 +516,43 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
     }
   }
 
+  // Contexte de CRÉATION (chargé à la demande) pour les légendes `createIfMissing` :
+  // statut « catalogue », propriétaire (admin), collections par libellé. Les
+  // libellés d'affichage de la légende (« Canari », « Source ») pointent vers les
+  // entités réelles « Collection Canarie » / « Collection Sources ».
+  const collectionLabelAlias: Record<string, string> = { Canari: "Collection Canarie", Source: "Collection Sources" };
+  let createCtx: { statusId: string; ownerId: string; collByLabel: Map<string, string> } | null = null;
+  const ensureCreateCtx = async () => {
+    if (createCtx) return createCtx;
+    const status =
+      (await prisma.workflowStatus.findUnique({ where: { code: "SUIVI_POST_PUBLICATION" } })) ??
+      (await prisma.workflowStatus.findFirst({ orderBy: { stepOrder: "desc" } })) ??
+      (await prisma.workflowStatus.findFirst());
+    const owner =
+      (await prisma.user.findFirst({ where: { username: "admin" } })) ??
+      (await prisma.user.findFirst({ orderBy: { createdAt: "asc" } }));
+    if (!status || !owner) throw new Error("Contexte de création des fiches catalogue indisponible (statut ou utilisateur manquant).");
+    const collByLabel = new Map(
+      (await prisma.collection.findMany({ where: { deletedAt: null }, select: { id: true, label: true } })).map((c) => [c.label, c.id]),
+    );
+    createCtx = { statusId: status.id, ownerId: owner.id, collByLabel };
+    return createCtx;
+  };
+  // Auteur (partner « auteur ») — idempotent par nom de plume. Réplique la logique
+  // du seed pour que la fiche créée porte bien son auteur.
+  const ensureAuthorId = async (name: string): Promise<string> => {
+    const found = await prisma.partner.findFirst({ where: { category: "auteur", penName: name } });
+    if (found) return found.id;
+    const parts = name.trim().split(/\s+/);
+    const lastName = parts.length > 1 ? parts[parts.length - 1] : parts[0];
+    const firstName = parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
+    const created = await prisma.partner.create({ data: { category: "auteur", firstName, lastName, penName: name } });
+    return created.id;
+  };
+
   let legends = 0;
   let records = 0;
+  let created = 0;
   for (const lg of catalogueLegends) {
     const isbnDigits = Array.from(
       new Set(
@@ -529,9 +575,50 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
       },
       select: { id: true, summary: true, summaryEn: true },
     });
-    if (targets.length === 0) continue;
     const genreId = lg.genreCode ? genresByCode.get(lg.genreCode) ?? null : null;
-    for (const ms of targets) {
+    // Aucune fiche trouvée : pour un ouvrage NEUF transmis avec sa légende
+    // (`createIfMissing`), on crée une fiche catalogue minimale afin qu'il soit
+    // présent au catalogue marketing (et rapprochable d'une couverture) même si
+    // le seed complet n'a pas pu créer l'ouvrage en production. Idempotent :
+    // `manuscriptNumber` est unique ; un éventuel seed complet ultérieur se
+    // contentera de compléter la même fiche.
+    let targetList = targets;
+    if (targetList.length === 0) {
+      if (!lg.createIfMissing) continue;
+      const ctx = await ensureCreateCtx();
+      const collectionId = lg.collectionFr ? ctx.collByLabel.get(collectionLabelAlias[lg.collectionFr] ?? lg.collectionFr) ?? null : null;
+      const year = lg.year ?? new Date().getUTCFullYear();
+      const label = lg.collectionFr ? `Collection ${lg.collectionFr}` : "Catalogue Éclosion";
+      const ms = await prisma.manuscript.create({
+        data: {
+          manuscriptNumber: lg.num,
+          title: lg.title ?? lg.num,
+          subtitle: label,
+          keywords: [label],
+          collectionId,
+          genreId,
+          language: "fr",
+          statusId: ctx.statusId,
+          ownerId: ctx.ownerId,
+          receivedAt: new Date(Date.UTC(year, 0, 1)),
+          publicationDate: new Date(Date.UTC(year, 8, 1)),
+          isBackCatalogue: true,
+          editorialSegment: "general",
+        },
+        select: { id: true, summary: true, summaryEn: true },
+      });
+      if (lg.author) {
+        const partnerId = await ensureAuthorId(lg.author);
+        await prisma.workContributor.upsert({
+          where: { manuscriptId_partnerId_role: { manuscriptId: ms.id, partnerId, role: "author" } },
+          update: {},
+          create: { manuscriptId: ms.id, partnerId, role: "author", displayOrder: 0 },
+        });
+      }
+      created++;
+      targetList = [ms];
+    }
+    for (const ms of targetList) {
       const data: Record<string, unknown> = {
         legendCollectionFr: lg.collectionFr,
         legendCollectionEn: lg.collectionEn,
@@ -584,5 +671,5 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
     }
     legends++;
   }
-  return { legends, records };
+  return { legends, records, created };
 }

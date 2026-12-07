@@ -11,8 +11,8 @@ import { applyCatalogueLegends } from "./catalogueLegends.js";
 const prisma = new PrismaClient();
 
 applyCatalogueLegends(prisma)
-  .then(({ legends, records }) => {
-    console.log(`Légendes catalogue (script dédié) : ${legends} ouvrage(s) (${records} fiche(s) rattachée(s)).`);
+  .then(({ legends, records, created }) => {
+    console.log(`Légendes catalogue (script dédié) : ${legends} ouvrage(s) (${records} fiche(s) rattachée(s), ${created} fiche(s) créée(s)).`);
   })
   .catch((e) => {
     console.error("Installation des légendes catalogue en échec :", e);

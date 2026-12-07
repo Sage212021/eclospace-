@@ -245,4 +245,52 @@ describe("catalogue — légendes bilingues (D-068)", () => {
       expect(`${m!.summary} ${m!.summaryEn}`).not.toMatch(/intelligence artificielle|généré par (une )?IA|\bAI-generated\b/i);
     });
   }
+
+  // Robustesse production (D-103) : si le seed complet n'a PAS créé un nouvel
+  // ouvrage (échec/temps dépassé), le script dédié des légendes doit le CRÉER
+  // lui-même (createIfMissing), pour qu'il soit présent au catalogue marketing et
+  // rapprochable d'une couverture.
+  it("createIfMissing : recrée la fiche d'un nouvel ouvrage absent (Le Glas)", async () => {
+    const num = "LG-CAT-0117";
+    const before = await prisma.manuscript.findUnique({ where: { manuscriptNumber: num }, select: { id: true } });
+    expect(before).toBeTruthy();
+    // On simule une base où l'ouvrage n'a pas été créé : on écarte la fiche
+    // existante de la recherche de la légende (num + ISBN rendus introuvables).
+    const stamp = Date.now();
+    await prisma.isbn.updateMany({ where: { manuscriptId: before!.id }, data: { isbn13: `TMP-TEST-${stamp}` } });
+    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: `${num}-OLD-${stamp}` } });
+
+    const stats = await applyCatalogueLegends(prisma);
+    expect(stats.created).toBeGreaterThanOrEqual(1);
+
+    const recreated = await prisma.manuscript.findUnique({
+      where: { manuscriptNumber: num },
+      include: { isbns: true, genre: true, workContributors: { include: { partner: true } } },
+    });
+    expect(recreated, "la fiche doit être recréée").toBeTruthy();
+    expect(recreated!.title).toBe("Le Glas");
+    expect(recreated!.isBackCatalogue).toBe(true);
+    expect(recreated!.genre?.code).toBe("NOUVELLE");
+    expect(recreated!.legendAuthor).toBe("Constance Koah");
+    expect(recreated!.isbns.some((i) => i.isbn13 === "9789956079384")).toBe(true);
+    expect(recreated!.summary ?? "").toMatch(/zones d'ombre de l'âme humaine/);
+    expect(recreated!.summaryEn ?? "").toMatch(/shadowy areas of the human soul/);
+    // L'auteur réel est rattaché à la fiche créée.
+    expect(recreated!.workContributors.some((c) => c.partner.penName === "Constance Koah")).toBe(true);
+
+    // Idempotent : un second passage ne recrée rien (fiche déjà présente).
+    const stats2 = await applyCatalogueLegends(prisma);
+    expect(stats2.created).toBe(0);
+    const count = await prisma.manuscript.count({ where: { manuscriptNumber: num } });
+    expect(count).toBe(1);
+
+    // Nettoyage : on supprime la fiche recréée et on restaure l'originale
+    // (num + ISBN), pour ne laisser aucun doublon dans la base de test partagée.
+    const created = await prisma.manuscript.findUniqueOrThrow({ where: { manuscriptNumber: num }, select: { id: true } });
+    await prisma.isbn.deleteMany({ where: { manuscriptId: created.id } });
+    await prisma.workContributor.deleteMany({ where: { manuscriptId: created.id } });
+    await prisma.manuscript.delete({ where: { id: created.id } });
+    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: num } });
+    await prisma.isbn.updateMany({ where: { manuscriptId: before!.id }, data: { isbn13: "9789956079384" } });
+  }, 60000);
 });

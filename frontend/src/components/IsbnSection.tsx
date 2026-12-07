@@ -28,6 +28,16 @@ import {
 } from "../api/client";
 import { CollapsibleSection } from "./CollapsibleSection";
 
+// Complétude « ISBN & références » : chaque élément manquant est traduit en
+// consigne CLAIRE (quoi renseigner + OÙ), pour que le pôle Références/Infographie
+// sache exactement quoi faire avant de valider l'étape (demande opérateur 07/12).
+const COMPLETENESS_GUIDE: Record<string, string> = {
+  isbn_attribue: "ISBN d'impression — attribuez un ISBN à l'ouvrage (bouton « + Attribuer un ISBN » ci-dessous).",
+  depot_legal_prepare: "Dépôt légal — créez au moins une fiche de dépôt légal (bouton « + Nouvelle fiche » dans « Dépôt légal »).",
+  fiche_metadonnees_complete: "Fiche de métadonnées — renseignez le résumé de présentation ET le poids (en grammes), puis « Enregistrer la fiche ».",
+  classification_affectee: "Classification / Domaine — l'ouvrage n'a pas de domaine (genre). Ouvrez « Modifier la fiche » (en haut de l'ouvrage), choisissez le Domaine (Roman, Essai, Témoignage & biographie…) puis enregistrez.",
+};
+
 const EDITION_TYPE_LABELS: Record<EditionType, string> = {
   compte_editeur: "Compte d'éditeur",
   compte_auteur: "Compte d'auteur",
@@ -441,8 +451,13 @@ ${summaryBlock}
       {error && <p style={{ color: "var(--alert)", fontSize: 12 }}>{error}</p>}
 
       {completeness && !completeness.complete && (
-        <div style={{ background: "var(--alert-soft)", color: "var(--alert)", borderRadius: 6, padding: "6px 10px", fontSize: 12, marginBottom: 10 }}>
-          Complétude non atteinte : {completeness.missing.join(", ")}
+        <div style={{ background: "var(--alert-soft)", color: "var(--alert)", borderRadius: 6, padding: "9px 12px", fontSize: 12, marginBottom: 10 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Pour valider cette étape, il reste à renseigner :</div>
+          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.5 }}>
+            {completeness.missing.map((k) => (
+              <li key={k}>{COMPLETENESS_GUIDE[k] ?? k}</li>
+            ))}
+          </ul>
         </div>
       )}
 

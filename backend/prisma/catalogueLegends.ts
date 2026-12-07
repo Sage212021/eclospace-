@@ -284,10 +284,201 @@ export const catalogueLegends: CatalogueLegend[] = [
       "Under the direction of Rashel Malongo, these nine voices offer a plural perspective on journalism and explore other ways of telling, seeing and thinking about the news.\n\n" +
       "An authentic and captivating collective work that celebrates the careers of journalists, honours professional memory and invites readers to discover journalism through those who live it and tell it.",
   },
+  // ───────────────────────────────────────────────────────────────────────────
+  // Lot opérateur du 07/12/2026 : 6 ouvrages transmis avec couverture et résumé
+  // officiels. Deux figuraient déjà au fonds (Un sourire… = LG-CAT-0081 ;
+  // Itinéraire… = LG-CAT-0021) ; quatre sont de nouveaux ouvrages (LG-CAT-0114 à
+  // 0117, ajoutés au catalogue général du seed). Genres conformes au document.
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    // Fiche au seed : LG-CAT-0081 (déjà au fonds).
+    num: "LG-CAT-0081",
+    title: "Un sourire apaise les larmes",
+    author: "Vincent Siankam Njambou",
+    isbn: "9789956078219",
+    isbnText: "978-9956-0-7821-9",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Samuel Siewé nourrit un rêve simple mais profondément ancré dans ses aspirations : installer sa petite famille à Yaoundé, loin de la pauvreté qui gangrène son arrière-pays natal. Convaincu qu'une vie meilleure l'attend dans la capitale camerounaise, il entreprend ce voyage avec l'espoir d'offrir à ses proches un avenir plus prometteur.\n\n" +
+      "Mais derrière les lumières et les promesses de la ville se cache une réalité bien plus sombre. Une fois installé, Samuel découvre progressivement les pièges d'un univers urbain parfois impitoyable, où les difficultés économiques, les désillusions et les épreuves humaines mettent à rude contribution les rêves les plus sincères.\n\n" +
+      "Déterminé à préserver son unique fils, Antoine, des dérives de cet environnement, il s'efforce de lui transmettre les valeurs de l'éducation, de la discipline et de l'intégrité. Pourtant, malgré ses efforts, le destin frappe durement cette famille : la disparition prématurée d'Émilienne, son épouse, vient bouleverser leur existence et les plonge dans une succession de tribulations.\n\n" +
+      "À travers cette histoire familiale, Vincent Siankam Njambou explore les réalités de l'exode rural, les désillusions de la vie urbaine, les fragilités humaines et les drames qui peuvent bouleverser le destin d'une famille.\n\n" +
+      "Entre espoir, désenchantement, amour familial et résilience, « Un sourire apaise les larmes » est un roman qui interroge le sens du bonheur et la capacité de l'être humain à continuer d'avancer malgré les blessures de la vie.",
+    summaryEn:
+      "Samuel Siewé nurtures a simple yet deeply rooted dream: to settle his small family in Yaoundé, far from the poverty eating away at his native hinterland. Convinced that a better life awaits him in the Cameroonian capital, he sets out on this journey hoping to offer his loved ones a more promising future.\n\n" +
+      "But behind the city's lights and promises lies a far darker reality. Once settled, Samuel gradually discovers the traps of a sometimes merciless urban world, where economic hardship, disillusionment and human trials sorely test even the most sincere of dreams.\n\n" +
+      "Determined to shield his only son, Antoine, from the pitfalls of this environment, he strives to pass on to him the values of education, discipline and integrity. Yet despite his efforts, fate strikes this family hard: the untimely death of his wife, Émilienne, shatters their existence and plunges them into a succession of tribulations.\n\n" +
+      "Through this family story, Vincent Siankam Njambou explores the realities of rural exodus, the disillusions of urban life, human frailties and the dramas that can upend a family's destiny.\n\n" +
+      "Between hope, disenchantment, family love and resilience, “A Smile Soothes the Tears” is a novel that questions the meaning of happiness and the human capacity to keep moving forward despite the wounds of life.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0021 (déjà au fonds, Collection Source).
+    num: "LG-CAT-0021",
+    title: "Itinéraire d'une débrouillarde devenue milliardaire",
+    author: "Françoise Puene (Mamy Nyanga)",
+    isbn: "9789956077939",
+    isbnText: "978-9956-0-7793-9",
+    collectionFr: "Source", collectionEn: "Source",
+    genreFr: "Biographie", genreEn: "Biography", genreCode: "TEMOIGNAGE",
+    summaryFr:
+      "De ses débuts modestes à son ascension parmi les grandes figures de la réussite entrepreneuriale, « Itinéraire d'une débrouillarde devenue milliardaire » retrace le parcours exceptionnel d'une femme qui a choisi de transformer les obstacles en opportunités et les difficultés en leviers de réussite.\n\n" +
+      "À travers ce récit inspirant, Françoise Puene, connue sous le nom de Mamy Nyanga, partage l'histoire d'une femme déterminée à sortir des sentiers battus, convaincue que le travail, l'audace et la persévérance peuvent ouvrir les portes de l'extraordinaire. Son parcours témoigne d'une volonté inébranlable de se construire une place dans un univers où la réussite exige courage, vision et abnégation.\n\n" +
+      "Au-delà d'une trajectoire individuelle, cet ouvrage porte un message fort à l'endroit de la jeunesse africaine et des femmes en particulier. Il rappelle que l'émancipation économique, l'entrepreneuriat et la prise d'initiative constituent des leviers essentiels pour sortir de la précarité et participer activement au développement du continent.\n\n" +
+      "Entre ambition personnelle, engagement social et vision d'une Afrique prospère, Mamy Nyanga livre un témoignage qui invite chacun à croire en son potentiel et à oser entreprendre.\n\n" +
+      "Un parcours de vie qui sonne comme un appel au réveil collectif, à l'audace et au rayonnement de l'Afrique, en général, et du Cameroun, en particulier.",
+    summaryEn:
+      "From her modest beginnings to her rise among the great figures of entrepreneurial success, “Journey of a Resourceful Woman Who Became a Billionaire” retraces the exceptional path of a woman who chose to turn obstacles into opportunities and hardships into stepping stones to success.\n\n" +
+      "Through this inspiring account, Françoise Puene, known as Mamy Nyanga, shares the story of a woman determined to leave the beaten track, convinced that hard work, boldness and perseverance can open the doors to the extraordinary. Her journey bears witness to an unshakeable will to carve out a place for herself in a world where success demands courage, vision and self-sacrifice.\n\n" +
+      "Beyond an individual trajectory, this work carries a powerful message for African youth and women in particular. It is a reminder that economic emancipation, entrepreneurship and initiative are essential levers for rising out of precariousness and taking an active part in the continent's development.\n\n" +
+      "Between personal ambition, social commitment and a vision of a prosperous Africa, Mamy Nyanga delivers a testimony that invites everyone to believe in their potential and dare to undertake.\n\n" +
+      "A life journey that rings out as a call to collective awakening, to boldness and to the shining of Africa in general, and Cameroon in particular.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0114 (nouvel ouvrage). Préface de James Elong Lobe.
+    num: "LG-CAT-0114",
+    title: "Les amis de l'inhumanité, suivi du clairaudient",
+    author: "Christian Mouandjo Ebongue",
+    isbn: "9789956079575",
+    isbnText: "978-9956-0-7957-5",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Dans une société où les apparences dissimulent parfois les pires contradictions humaines, la frontière entre humanité et inhumanité devient de plus en plus trouble.\n\n" +
+      "À travers une écriture à la fois simple, poétique et incisive, Christian Mouandjo Ebongue explore les réalités sociales multiples qui façonnent la société contemporaine. Son regard plonge dans les profondeurs des comportements humains, interroge les croyances, les rapports de pouvoir, les hypocrisies sociales et les mécanismes de domination qui s'installent jusque dans les espaces les plus inattendus.\n\n" +
+      "Entre satire sociale, critique des institutions et observation des contradictions humaines, l'auteur dépeint un univers où la religion peut devenir une prison, où les grandeurs apparentes dissimulent des intérêts clandestins et où les discours de vertu côtoient les pratiques les plus répréhensibles.\n\n" +
+      "Avec une plume audacieuse et une remarquable sensibilité littéraire, il donne à voir les fractures d'une société où l'infamie peut se parer des habits de la respectabilité.\n\n" +
+      "Un roman profondément ancré dans les réalités camerounaises, préfacé par James Elong Lobe, qui invite à regarder autrement les rapports humains, à questionner les certitudes et à sonder les zones d'ombre de notre conscience collective.",
+    summaryEn:
+      "In a society where appearances sometimes conceal the worst of human contradictions, the border between humanity and inhumanity grows ever more blurred.\n\n" +
+      "Through writing that is at once simple, poetic and incisive, Christian Mouandjo Ebongue explores the manifold social realities that shape contemporary society. His gaze plunges into the depths of human behaviour, questioning beliefs, power relations, social hypocrisies and the mechanisms of domination that take hold even in the most unexpected places.\n\n" +
+      "Between social satire, critique of institutions and observation of human contradictions, the author depicts a world where religion can become a prison, where apparent grandeur conceals clandestine interests, and where discourses of virtue sit alongside the most reprehensible practices.\n\n" +
+      "With a bold pen and a remarkable literary sensibility, he lays bare the fractures of a society in which infamy can dress itself in the garments of respectability.\n\n" +
+      "A novel deeply rooted in Cameroonian realities, with a preface by James Elong Lobe, inviting readers to look at human relationships differently, to question certainties and to probe the shadowy areas of our collective conscience.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0115 (nouvel ouvrage). Pièce théâtrale.
+    num: "LG-CAT-0115",
+    title: "Les Étrangers",
+    author: "Larmahi Zamedjo",
+    isbn: "9789956079506",
+    isbnText: "978-9956-0-7950-6",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Théâtre (pièce théâtrale)", genreEn: "Theatre (play)", genreCode: "THEATRE",
+    summaryFr:
+      "L'étranger est-il toujours celui qui vient d'ailleurs ? Et si les véritables étrangers étaient parfois ceux qui, partageant notre histoire, notre terre et notre identité, contribuent pourtant à détruire leur propre société ?\n\n" +
+      "À travers une réflexion profonde sur les contradictions humaines et les responsabilités collectives, Larmahi Zamedjo interroge les notions d'identité, d'appartenance, de solidarité et de trahison. L'auteur met en lumière un paradoxe troublant : les atrocités commises par des étrangers suscitent souvent une indignation collective, tandis que celles perpétrées par nos propres compatriotes semblent parfois susciter davantage d'indulgence ou de résignation.\n\n" +
+      "De l'esclavage à la colonisation, de l'impérialisme aux génocides et à la ségrégation raciale, l'œuvre rappelle les blessures historiques laissées par les violences humaines. Mais au-delà de ces crimes commis à travers les siècles, elle attire l'attention sur une autre forme de prédation : celle exercée par des individus qui, bien qu'issus de leur propre peuple, participent au pillage et à la destruction de leur pays.\n\n" +
+      "Avec une approche critique et une portée profondément humaniste, « Les Étrangers » questionne notre rapport à l'autre, mais surtout notre capacité à reconnaître les responsabilités qui nous incombent collectivement.\n\n" +
+      "Une œuvre qui invite à dépasser les préjugés, à interroger les hypocrisies sociales et à comprendre que l'étrangeté ne se mesure pas uniquement à l'origine ou à la nationalité, mais aussi aux actes et aux valeurs de chacun.",
+    summaryEn:
+      "Is the stranger always the one who comes from elsewhere? And what if the true strangers were sometimes those who, sharing our history, our land and our identity, nonetheless help to destroy their own society?\n\n" +
+      "Through a profound reflection on human contradictions and collective responsibilities, Larmahi Zamedjo examines the notions of identity, belonging, solidarity and betrayal. The author brings to light a troubling paradox: atrocities committed by foreigners often arouse collective outrage, while those perpetrated by our own compatriots sometimes seem to meet with greater indulgence or resignation.\n\n" +
+      "From slavery to colonisation, from imperialism to genocides and racial segregation, the work recalls the historical wounds left by human violence. But beyond these crimes committed across the centuries, it draws attention to another form of predation: that carried out by individuals who, though born of their own people, take part in the plundering and destruction of their country.\n\n" +
+      "With a critical approach and a deeply humanist scope, “The Strangers” questions our relationship to others, and above all our capacity to acknowledge the responsibilities that fall to us collectively.\n\n" +
+      "A work that invites us to rise above prejudice, to question social hypocrisies and to understand that strangeness is not measured solely by origin or nationality, but also by each person's actions and values.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0116 (nouvel ouvrage). Récit autobiographique et
+    // historique (Association Culturelle Guiziga — A.C.GUI).
+    num: "LG-CAT-0116",
+    title: "Les Racines",
+    author: "Djallo Minima",
+    isbn: "9789956363087",
+    isbnText: "978-9956-3-6308-7",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Récit autobiographique et historique", genreEn: "Autobiographical and historical narrative", genreCode: "TEMOIGNAGE",
+    summaryFr:
+      "L'histoire d'une communauté est souvent faite de blessures, de résistances et de prises de conscience qui, au fil du temps, deviennent les fondements de son identité collective.\n\n" +
+      "À travers « Les Racines : des faits, de la prise de conscience à la création », Djallo Minima retrace l'histoire de l'Association Culturelle Guiziga (A.C.GUI), depuis ses origines jusqu'à sa création. Il revient sur les événements sociopolitiques et religieux qui ont profondément marqué la communauté Guiziga dans les premières années de l'indépendance du Cameroun, notamment dans le canton de Moutourwa, dans la région de l'Extrême-Nord.\n\n" +
+      "Des actes de stigmatisation et de marginalisation vont progressivement éveiller une conscience identitaire chez les jeunes générations. Cette prise de conscience, nourrie par les souvenirs et les expériences de l'adolescence, traversera les décennies avant de trouver un prolongement concret dans les années 1980, avec la naissance d'une association communautaire déterminante dans la création de l'A.C.GUI.\n\n" +
+      "Au-delà du récit historique, l'auteur livre un témoignage personnel sur son parcours scolaire, universitaire et professionnel : de ses premières années dans le Nord-Cameroun à sa formation d'ingénieur des mines en Algérie, en passant par sa carrière dans l'industrie pétrolière et la géophysique.\n\n" +
+      "Entre mémoire collective, histoire identitaire et témoignage personnel, cet ouvrage constitue une contribution à la préservation du patrimoine culturel Guiziga et à la transmission de son histoire aux générations futures.",
+    summaryEn:
+      "The history of a community is often made of wounds, resistance and moments of awareness that, over time, become the foundations of its collective identity.\n\n" +
+      "In “The Roots: facts, from awareness to creation”, Djallo Minima retraces the history of the Guiziga Cultural Association (A.C.GUI), from its origins to its founding. He revisits the socio-political and religious events that deeply marked the Guiziga community in the early years of Cameroon's independence, notably in the Moutourwa district, in the Far North region.\n\n" +
+      "Acts of stigmatisation and marginalisation gradually awakened a sense of identity among the younger generations. This awareness, nourished by the memories and experiences of adolescence, would span the decades before finding a concrete extension in the 1980s, with the birth of a community association decisive in the creation of the A.C.GUI.\n\n" +
+      "Beyond the historical account, the author offers a personal testimony on his school, university and professional journey: from his early years in Northern Cameroon to his training as a mining engineer in Algeria, and on to his career in the oil industry and geophysics.\n\n" +
+      "Between collective memory, identity history and personal testimony, this work is a contribution to preserving the Guiziga cultural heritage and passing its history on to future generations.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0117 (nouvel ouvrage). Recueil de textes —
+    // « Bibliothèque interdite ».
+    num: "LG-CAT-0117",
+    title: "Le Glas",
+    author: "Constance Koah",
+    isbn: "9789956079384",
+    isbnText: "978-9956-0-7938-4",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Recueil de textes — littérature psychologique", genreEn: "Collection of texts — psychological literature", genreCode: "NOUVELLE",
+    summaryFr:
+      "Nos comportements les plus inexplicables prennent souvent racine dans les silences les plus profonds. Derrière les apparences, les sourires et les masques sociaux se dissimulent parfois des blessures que l'on préfère taire.\n\n" +
+      "Dans ce recueil de textes à la fois incisif et troublant, Constance Koah explore les zones d'ombre de l'âme humaine. Avec une ironie mordante, une lucidité désarmante et une plume sans concession, elle met à nu ces fêlures invisibles qui façonnent nos comportements et nous poussent parfois à jouer la comédie de la dureté.\n\n" +
+      "Entre observation psychologique, regard critique sur la société et exploration des contradictions humaines, l'autrice interroge les mécanismes intimes qui gouvernent nos attitudes. Elle dévoile ce qui se cache derrière le cynisme, les faux-semblants et les postures que nous adoptons pour dissimuler nos fragilités.\n\n" +
+      "Refusant les illusions réconfortantes, sa plume nous entraîne dans une exploration profonde et parfois dérangeante de notre humanité.\n\n" +
+      "Un recueil audacieux, politiquement incorrect et profondément humain, destiné à ceux qui osent regarder la vérité en face et questionner ce qui se cache derrière les apparences.",
+    summaryEn:
+      "Our most inexplicable behaviours often take root in the deepest silences. Behind appearances, smiles and social masks sometimes lie wounds we would rather keep quiet.\n\n" +
+      "In this collection of texts, both incisive and unsettling, Constance Koah explores the shadowy areas of the human soul. With biting irony, disarming lucidity and an uncompromising pen, she lays bare the invisible cracks that shape our behaviour and sometimes push us to play the comedy of hardness.\n\n" +
+      "Between psychological observation, a critical look at society and an exploration of human contradictions, the author examines the intimate mechanisms that govern our attitudes. She reveals what hides behind cynicism, pretence and the postures we adopt to conceal our frailties.\n\n" +
+      "Refusing comforting illusions, her pen draws us into a deep and at times disturbing exploration of our humanity.\n\n" +
+      "A bold, politically incorrect and profoundly human collection, intended for those who dare to look the truth in the face and question what lies behind appearances.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0078 (déjà au fonds — « L'œil du Loup, tome 1 »).
+    num: "LG-CAT-0078",
+    title: "L'Œil du loup ? — Tome I : L'âme perdue",
+    author: "Simon Ahieton",
+    isbn: "9789956362912",
+    isbnText: "978-9956-3-6291-2",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman / Chronique carcérale", genreEn: "Novel / Prison chronicle", genreCode: "ROMAN",
+    summaryFr:
+      "À dix-neuf ans, Nkem Grégoire, fils du chef d'un village, voit son existence basculer lorsqu'il se retrouve incarcéré à la prison de Dschang. Accusé de faits particulièrement graves, il attend son jugement dans un univers où règnent la violence, les rivalités, les manipulations et la loi du plus fort.\n\n" +
+      "Alors que son procès approche, ses codétenus mettent tout en œuvre pour compromettre sa comparution. Entre espoir de libération, accusations qu'il conteste et abandon progressif de ses proches, Nkem découvre une réalité carcérale où la justice, la vérité et la dignité humaine semblent constamment mises à l'épreuve.\n\n" +
+      "Déchu de son statut de fils de notable et confronté à la brutalité du milieu pénitentiaire, il découvre une société parallèle, peuplée d'hommes aux parcours singuliers, où la survie devient une nécessité quotidienne. Dans cet univers de souffrance et de désillusion, certaines rencontres lui permettent néanmoins d'entrevoir une lueur d'espoir.\n\n" +
+      "À travers le destin de Nkem, l'auteur explore les contradictions de la nature humaine, les mécanismes de l'exclusion, les dérives du système judiciaire et les réalités souvent méconnues du monde carcéral. Il interroge également les rapports familiaux, les croyances, la responsabilité individuelle et la capacité de l'homme à se reconstruire après sa chute.\n\n" +
+      "Entre injustice présumée, désillusion, solidarité inattendue et quête de rédemption, « L'Œil du loup ? — Tome I : L'âme perdue » plonge le lecteur dans les profondeurs d'un univers où la liberté devient le plus précieux des espoirs.\n\n" +
+      "Un récit intense et profondément humain qui invite à regarder derrière les barreaux, là où se révèlent parfois les vérités les plus troublantes sur l'homme et la société.",
+    summaryEn:
+      "At nineteen, Nkem Grégoire, the son of a village chief, sees his life collapse when he is incarcerated at Dschang prison. Accused of especially serious acts, he awaits judgment in a world ruled by violence, rivalry, manipulation and the law of the strongest.\n\n" +
+      "As his trial approaches, his fellow inmates do everything they can to jeopardise his court appearance. Between hope of release, accusations he disputes and the gradual desertion of his loved ones, Nkem discovers a prison reality where justice, truth and human dignity are constantly put to the test.\n\n" +
+      "Stripped of his status as the son of a notable and confronted with the brutality of the penitentiary world, he discovers a parallel society, peopled with men of singular paths, where survival becomes a daily necessity. In this world of suffering and disillusionment, certain encounters nonetheless allow him to glimpse a flicker of hope.\n\n" +
+      "Through Nkem's fate, the author explores the contradictions of human nature, the mechanisms of exclusion, the failings of the judicial system and the often unknown realities of the prison world. He also questions family bonds, beliefs, individual responsibility and the human capacity to rebuild after a fall.\n\n" +
+      "Between presumed injustice, disillusionment, unexpected solidarity and a quest for redemption, “The Eye of the Wolf? — Book I: The Lost Soul” plunges the reader into the depths of a world where freedom becomes the most precious of hopes.\n\n" +
+      "An intense and profoundly human narrative that invites us to look behind the bars, where the most troubling truths about humankind and society are sometimes revealed.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0079 (déjà au fonds — « L'œil du Loup, tome II »).
+    num: "LG-CAT-0079",
+    title: "L'Œil du loup ? — Tome II : L'espoir",
+    author: "Simon Ahieton",
+    isbn: "9789956362929",
+    isbnText: "978-9956-3-6292-9",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman / Chronique carcérale", genreEn: "Novel / Prison chronicle", genreCode: "ROMAN",
+    summaryFr:
+      "Au cœur de l'univers carcéral, là où la violence, l'abandon et le désespoir semblent dicter leur loi, l'espoir demeure parfois la dernière force capable de maintenir un homme debout.\n\n" +
+      "Après six mois d'incarcération à la prison de Dschang, Nkem Grégoire, jeune homme de dix-neuf ans, continue de faire face aux épreuves d'un monde où les manipulations, les rivalités et les injustices menacent constamment son avenir. Alors que son procès approche, ses codétenus multiplient les manœuvres pour compromettre sa comparution et anéantir ses dernières chances de retrouver la liberté.\n\n" +
+      "Confronté à l'abandon de sa famille, à la perte de son statut social et à la brutalité de la vie carcérale, Nkem découvre progressivement les véritables visages de ceux qui l'entourent. Dans cet univers où se côtoient violence, cupidité, solidarité et humanité, certaines rencontres deviennent des raisons de croire encore en la vie.\n\n" +
+      "Entre la menace d'une condamnation irréversible et les possibilités d'une rédemption, son parcours prend une nouvelle dimension. Des hommes et des femmes, animés par des convictions et des valeurs différentes, lui apportent des signes d'espoir dans une existence qui semblait définitivement condamnée.\n\n" +
+      "À travers cette chronique du monde pénitentiaire, Simon Ahieton explore les profondeurs de l'âme humaine, les contradictions de la société, les défaillances de la justice et la place de la foi dans les situations les plus désespérées.\n\n" +
+      "Entre souffrance, résilience et quête de liberté, « L'Œil du loup ? — Tome II : L'espoir » poursuit le récit d'une existence bouleversée par l'incarcération et interroge la capacité de l'homme à préserver son humanité, même dans les circonstances les plus extrêmes. Un récit poignant qui rappelle que, même derrière les barreaux, l'espoir peut devenir une force de survie.",
+    summaryEn:
+      "At the heart of the prison world, where violence, abandonment and despair seem to lay down the law, hope sometimes remains the last force capable of keeping a person on their feet.\n\n" +
+      "After six months of incarceration at Dschang prison, Nkem Grégoire, a young man of nineteen, continues to face the trials of a world where manipulation, rivalry and injustice constantly threaten his future. As his trial approaches, his fellow inmates multiply their schemes to jeopardise his court appearance and destroy his last chances of regaining his freedom.\n\n" +
+      "Confronted with his family's desertion, the loss of his social status and the brutality of prison life, Nkem gradually discovers the true faces of those around him. In this world where violence, greed, solidarity and humanity rub shoulders, certain encounters become reasons to believe in life once more.\n\n" +
+      "Between the threat of an irreversible sentence and the possibilities of redemption, his journey takes on a new dimension. Men and women, driven by different convictions and values, bring him signs of hope in an existence that seemed definitively condemned.\n\n" +
+      "Through this chronicle of the penitentiary world, Simon Ahieton explores the depths of the human soul, the contradictions of society, the failings of justice and the place of faith in the most desperate situations.\n\n" +
+      "Between suffering, resilience and the quest for freedom, “The Eye of the Wolf? — Book II: Hope” continues the story of a life upended by incarceration and questions the human capacity to preserve one's humanity, even in the most extreme circumstances. A poignant narrative, reminding us that even behind bars, hope can become a force for survival.",
+  },
 ];
 
 // Domaines nécessaires aux légendes (ajoutés au référentiel si absents).
 const NEEDED_GENRES = [
+  { code: "ROMAN", label: "Roman" },
+  { code: "THEATRE", label: "Théâtre" },
+  { code: "TEMOIGNAGE", label: "Témoignage & biographie" },
   { code: "NOUVELLE", label: "Nouvelle & récit" },
   { code: "SENSIBILISATION", label: "Ouvrage de sensibilisation sociale" },
 ];

@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-catalogue-lot-oeil-du-loup-glas-etrangers",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : 8 ouvrages enrichis (résumés FR + EN, caractéristiques)",
+      body: "Huit ouvrages reçoivent leur fiche complète, en français ET en anglais, à partir des couvertures et résumés officiels transmis : « Un sourire apaise les larmes » (Vincent Siankam Njambou, Roman), « Itinéraire d'une débrouillarde devenue milliardaire » (Françoise Puene / Mamy Nyanga, Biographie, Collection Source), « Les amis de l'inhumanité, suivi du clairaudient » (Christian Mouandjo Ebongue, Roman, préface de James Elong Lobe), « Les Étrangers » (Larmahi Zamedjo, Théâtre), « Les Racines » (Djallo Minima, récit autobiographique et historique), « Le Glas » (Constance Koah, recueil de textes) et les deux tomes de « L'Œil du loup ? » (Simon Ahieton — Tome I : L'âme perdue, Tome II : L'espoir, chronique carcérale). Chaque fiche porte l'auteur, l'ISBN officiel, le genre et le résumé FR + EN. Vous pouvez toujours ajuster un résumé depuis la fiche. Pensez à déposer les COUVERTURES (bouton « 🖼️ Ajouter les couvertures » — un fichier ZIP de 8 images, prêt à téléverser, vous a été transmis).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-lot-tourmente-vampires-antenne",
       version: "2026.12",
       title: "Nouveauté — Catalogue : 4 ouvrages enrichis (résumés FR + EN, caractéristiques)",
@@ -4636,6 +4644,13 @@ async function main() {
       { num: "LG-CAT-0111", title: "Paternité charnelle", collection: "Collection Canari & les Héritiers", authors: ["Zang Zang Elie Denis"], isbn: "9789956078615", year: 2026, genre: "ROMAN" },
       { num: "LG-CAT-0112", title: "Le bal des vampires", collection: "Collection Canari & les Héritiers", authors: ["Emile Kweguem"], isbn: "9789956078547", year: 2026, genre: "ROMAN" },
       { num: "LG-CAT-0113", title: "Bozayeur", collection: "Collection Canari & les Héritiers", authors: ["Arthur Bilounga"], isbn: "9789956077830", year: 2022, genre: "ROMAN" },
+      // Ajouts opérateur (07/12/2026) : 4 ouvrages Canari transmis avec couverture et
+      // résumé officiels (ISBN définitifs fournis par la maison). Genres alignés sur
+      // le document : roman, théâtre, récit (témoignage/biographie), recueil (nouvelle).
+      { num: "LG-CAT-0114", title: "Les amis de l'inhumanité, suivi du clairaudient", collection: "Collection Canari & les Héritiers", authors: ["Christian Mouandjo Ebongue"], isbn: "9789956079575", year: 2026, genre: "ROMAN" },
+      { num: "LG-CAT-0115", title: "Les Étrangers", collection: "Collection Canari & les Héritiers", authors: ["Larmahi Zamedjo"], isbn: "9789956079506", year: 2026, genre: "THEATRE" },
+      { num: "LG-CAT-0116", title: "Les Racines", collection: "Collection Canari & les Héritiers", authors: ["Djallo Minima"], isbn: "9789956363087", year: 2026, genre: "TEMOIGNAGE" },
+      { num: "LG-CAT-0117", title: "Le Glas", collection: "Collection Canari & les Héritiers", authors: ["Constance Koah"], isbn: "9789956079384", year: 2026, genre: "NOUVELLE" },
     ];
     // Réorganisation idempotente : au re-seed, on repart d'ISBN temporaires pour
     // les manuscrits du catalogue général, afin d'éviter tout conflit d'unicité

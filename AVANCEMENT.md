@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 (suite) — BAT Final : l'infographe peut déposer/signer le bon à tirer (D-107)
+- **Constat opérateur** : à l'étape BAT Final, l'infographe (préparateur) ne voyait pas la fenêtre de dépôt (intérieur + couverture + BAT signé) ; seul le DG la voyait.
+- **Cause** : BAT = étape à double signature, mais le frontend verrouillait dépôt + panneau 1re signature par `confieAutrui` ; et le dépôt de pièces exigeait `manuscripts:saisie` (absent chez l'infographe). Le backend BAT, lui, n'exigeait que `bat:saisie`.
+- **Frontend** (`ManuscriptDetail`) : `BatSection` ne dépend plus de `confieAutrui` ; panneau de validation autorise le préparateur `bat:saisie`/`printing:saisie` même en dossier confié ; `StepDeliverableBlock` idem.
+- **Backend** (`step-attachments`) : `requireAnyPermission` (manuscripts/production/isbn/bat/printing) + restriction « uniquement à l'étape de son métier ».
+- Vérifs : `step-attachments-bat-access` 2/2 ; tsc back + build front au vert. Note « Nouveauté » (bat/production).
+
 ### 08/12/2026 (suite) — Relancement : respect de la vraie date de publication (D-106)
 - **Précision opérateur** : certains livres réinscrits sont réellement déjà publiés (2024/2025…) → leur vraie date de publication doit rester et faire foi ; seul un livre pas encore publié voit sa date retirée.
 - **Backend** (`relaunch-circuit`) : champ `publication_date` (année ou ISO), exclusif de `clear_publication_date` (409 si les deux), date future/illisible refusée.

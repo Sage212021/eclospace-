@@ -422,6 +422,108 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
     return reply.code(201).send(manuscript);
   });
 
+  // RELANCER LE PARCOURS COMPLET — ARCHIVAGE (demande opérateur 08/12/2026, D-105).
+  // Un ouvrage entré par la « porte catalogue » (import du fonds, isBackCatalogue)
+  // saute tout le circuit de production. Pour l'ARCHIVER proprement — « comme s'il
+  // n'avait jamais été édité » — on RELANCE son parcours depuis l'inscription : il
+  // repart à la Réception (validée, comme à l'enregistrement) et traverse ENSUITE
+  // toutes les étapes (vérif. admin → … → correction → mise en page → références →
+  // infographie → BAT → …), CHACUNE marquée sur les tableaux. L'infographe est
+  // délégué dès maintenant. Les étapes existantes sont RÉINITIALISÉES (jamais
+  // supprimées : des tâches peuvent y être rattachées) pour un parcours neuf.
+  // Réservé aux ouvrages du fonds (isBackCatalogue) et hors contrat signé, pour ne
+  // jamais réinitialiser par erreur un manuscrit réellement en cours de circuit.
+  const relaunchSchema = z.object({
+    cover_integrator_id: z.string().uuid().optional(),
+    owner_id: z.string().uuid().optional(),
+    clear_publication_date: z.boolean().optional(),
+    reason: z.string().trim().min(3, "Indiquez le motif (au moins 3 caractères)."),
+  });
+  fastify.post("/api/v1/manuscripts/:id/relaunch-circuit", { preHandler: requirePermission("manuscripts", "saisie") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = relaunchSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ code: "validation_error", message: "Champs invalides.", details: parsed.error.issues });
+    }
+    const body = parsed.data;
+    const manuscript = await prisma.manuscript.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, manuscriptNumber: true, title: true, isBackCatalogue: true, ownerId: true },
+    });
+    if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Manuscrit introuvable." });
+    if (!manuscript.isBackCatalogue) {
+      return reply.code(409).send({
+        code: "not_archivable",
+        message: "Le relancement complet est réservé aux ouvrages du fonds (importés au catalogue). Un manuscrit déjà dans le circuit n'a pas à être relancé.",
+      });
+    }
+    // Un ouvrage sous contrat signé est verrouillé : on ne relance pas son parcours.
+    const signed = await prisma.contract.findFirst({
+      where: { manuscriptId: id, deletedAt: null, OR: [{ signedAt: { not: null } }, { status: "active" }] },
+      select: { id: true },
+    });
+    if (signed) {
+      return reply.code(409).send({ code: "manuscript_locked", message: "Cet ouvrage est sous contrat signé : son parcours ne peut pas être relancé." });
+    }
+    if (body.cover_integrator_id) {
+      const ok = await prisma.user.findFirst({ where: { id: body.cover_integrator_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } }, select: { id: true } });
+      if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: "L'infographe pressenti doit être un membre actif du département Infographie." });
+    }
+
+    const receptionStatus = await prisma.workflowStatus.findUnique({ where: { code: "RECEPTION" } });
+    if (!receptionStatus) return reply.code(500).send({ code: "referential_missing", message: "Statut RECEPTION absent du référentiel (seed manquant)." });
+    const verificationStatus = await prisma.workflowStatus.findFirstOrThrow({ where: { stepOrder: receptionStatus.stepOrder + 1 } });
+    const ownerId = body.owner_id ?? manuscript.ownerId;
+    const now = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      // Réinitialise les étapes existantes (sans les supprimer) : chaque étape
+      // repasse « à faire » pour être re-marquée au fil du nouveau parcours.
+      await tx.manuscriptStep.updateMany({
+        where: { manuscriptId: id },
+        data: {
+          validationBy: null, validatedAt: null, actualStart: null, actualEnd: null,
+          preValidatedAt: null, preValidatedBy: null,
+          notApplicableAt: null, notApplicableBy: null, notApplicableReason: null,
+          realizationMode: null, skipReason: null,
+        },
+      });
+      // Étape 1 — Réception : l'inscription vaut validation (comme à l'enregistrement).
+      await tx.manuscriptStep.upsert({
+        where: { manuscriptId_statusId: { manuscriptId: id, statusId: receptionStatus.id } },
+        update: { responsibleId: ownerId, actualStart: now, actualEnd: now, validationBy: request.user!.id, validatedAt: now },
+        create: { manuscriptId: id, statusId: receptionStatus.id, responsibleId: ownerId, actualStart: now, actualEnd: now, validationBy: request.user!.id, validatedAt: now },
+      });
+      await tx.manuscript.update({
+        where: { id },
+        data: {
+          statusId: verificationStatus.id,
+          ownerId,
+          ...(body.cover_integrator_id ? { coverIntegratorId: body.cover_integrator_id } : {}),
+          ...(body.clear_publication_date ? { publicationDate: null } : {}),
+          updatedBy: request.user!.id,
+        },
+      });
+      await tx.stepTransition.create({ data: { manuscriptId: id, toStatusCode: receptionStatus.code, toDepartmentId: receptionStatus.departmentId, responsibleId: request.user!.id } });
+      await tx.stepTransition.create({ data: { manuscriptId: id, fromStatusCode: receptionStatus.code, toStatusCode: verificationStatus.code, fromDepartmentId: receptionStatus.departmentId, toDepartmentId: verificationStatus.departmentId, responsibleId: request.user!.id } });
+    });
+
+    await writeAuditLog({
+      userId: request.user!.id,
+      action: "status_change",
+      entityType: "manuscript",
+      entityId: id,
+      newValues: { relaunch_circuit: true, reason: body.reason, cover_integrator_id: body.cover_integrator_id ?? null, cleared_publication_date: body.clear_publication_date ?? false },
+      ipAddress: request.ip,
+    });
+
+    if (body.cover_integrator_id && body.cover_integrator_id !== request.user!.id) {
+      await notifyUsers({ userIds: [body.cover_integrator_id], type: "affectation", priority: "medium", title: `Infographie pressentie — ${manuscript.manuscriptNumber}`, body: `Vous êtes pressenti infographe pour « ${manuscript.title} », relancé en production pour archivage.`, entityType: "manuscript", entityId: id });
+    }
+
+    return reply.send({ ok: true });
+  });
+
   // Archivage hiérarchique (spéc. fonctionnelle §7) : projection légère de tous
   // les ouvrages avec les axes de classement (date de parution, collection,
   // domaine, auteur, étape). L'arborescence (année/mois/jour, collection…) est

@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 — Archivage : relancer le parcours complet d'un ouvrage du fonds (D-105)
+- **Principe opérateur** : tout livre intégré dans EcloSpace (neuf ou déjà publié) doit partir de l'inscription et traverser TOUTES les étapes marquées (mise en page comprise), infographe délégué au départ. Les ouvrages du fonds entraient par la « porte catalogue » qui saute le circuit.
+- **Backend** : `POST /api/v1/manuscripts/:id/relaunch-circuit` (réservé isBackCatalogue, hors contrat signé) : réinitialise les étapes (sans supprimer), valide la Réception, replace à l'étape 2, délègue l'infographe, retire la date de parution erronée si demandé ; isBackCatalogue conservé (exemption des pré-requis éditoriaux). Audit + notif.
+- **Frontend** : bouton « ♻️ Relancer le parcours complet » + modal (infographe, retirer la date, motif) sur la fiche des ouvrages du fonds.
+- **Clarification** : pour un NOUVEAU livre, l'inscription normale (« Enregistrer un manuscrit ») fait déjà tout (départ Réception, infographe pressenti).
+- Vérifs : `manuscript-relaunch-circuit` 4/4 ; tsc back + build front au vert. Note « Nouveauté ». Clôt le point « Maquette = 0 » (D-104).
+
 ### 07/12/2026 (suite) — Références/ISBN : message de blocage clair et actionnable (D-104)
 - **Constat opérateur** : « Comment mener le Cameroun à l'émergence en 10 ans » (LG-CAT-0039, fonds) bloqué aux références ; message « Complétude non atteinte : classification_affectee » incompréhensible.
 - **Diagnostic** : la complétude exige un genre éditorial ; l'ouvrage du fonds n'en a pas → seul élément manquant. Fix UX : `IsbnSection.tsx` affiche désormais des consignes claires (table `COMPLETENESS_GUIDE`), dont « Classification/Domaine : ouvrez « Modifier la fiche », choisissez le Domaine puis enregistrez ».

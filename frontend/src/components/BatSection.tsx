@@ -8,6 +8,7 @@ import {
   updateBatStatus,
   updateBatFiles,
   listStepAttachments,
+  uploadStepAttachment,
   uploadBatSignedScan,
   batSignedScanUrl,
   type BatRecord,
@@ -42,8 +43,29 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
   const [interiorId, setInteriorId] = useState("");
   const [coverId, setCoverId] = useState("");
   const [opening, setOpening] = useState(false);
+  const [uploadingHere, setUploadingHere] = useState(false);
 
   const refresh = () => listBatRecords(manuscriptId).then(setRecords).catch((e) => setError(e.message));
+  const refreshAttachments = () =>
+    listStepAttachments(manuscriptId).then((a) => setAttachments(a.filter((x) => x.version_id))).catch(() => setAttachments([]));
+
+  // Dépôt DIRECT dans la fenêtre du bon à tirer (demande opérateur 08/12, D-108) :
+  // plus besoin d'aller déposer dans « Documents de l'étape » ailleurs puis revenir
+  // — on dépose ici, le fichier rejoint les pièces de l'étape et devient
+  // immédiatement sélectionnable comme intérieur ou couverture.
+  async function handleUploadHere(file: File | null) {
+    if (!file) return;
+    setUploadingHere(true);
+    setError(null);
+    try {
+      await uploadStepAttachment(manuscriptId, file, "BAT Final et contrôle qualité");
+      await refreshAttachments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec du dépôt du fichier.");
+    } finally {
+      setUploadingHere(false);
+    }
+  }
 
   useEffect(() => {
     refresh();
@@ -85,10 +107,19 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
         <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 12, marginBottom: 12, display: "grid", gap: 10 }}>
           <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5 }}>
             Le <b>fichier final prêt pour l'impression</b> se compose de l'<b>intérieur (texte)</b> et de la <b>couverture</b>.
-            Choisissez-les parmi les fichiers déposés ci-dessus dans « Documents de l'étape » (déposez-les d'abord s'ils n'y sont pas).
+            Déposez-les <b>directement ici</b> (ils rejoignent « Documents de l'étape »), puis choisissez-les ci-dessous.
+          </div>
+          {/* Dépôt DIRECT : on ne quitte plus la fenêtre pour aller déposer ailleurs. */}
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <label style={{ ...secondaryButtonStyle, display: "inline-block", background: "#fff" }}>
+              {uploadingHere ? "Dépôt…" : "＋ Déposer un fichier (intérieur ou couverture)"}
+              <input type="file" accept="image/*,application/pdf" style={{ display: "none" }} disabled={uploadingHere}
+                onChange={(e) => { handleUploadHere(e.target.files?.[0] ?? null); e.currentTarget.value = ""; }} />
+            </label>
+            <span style={{ fontSize: 11.5, color: "var(--muted)" }}>Déposez l'intérieur, puis la couverture (deux dépôts).</span>
           </div>
           {attachments.length === 0 ? (
-            <p style={{ fontSize: 12.5, color: "var(--alert)" }}>Aucun fichier déposé. Déposez d'abord l'intérieur et la couverture dans « Documents de l'étape », puis revenez ici.</p>
+            <p style={{ fontSize: 12.5, color: "var(--muted)" }}>Aucun fichier déposé pour l'instant — utilisez le bouton ci-dessus pour déposer l'intérieur et la couverture.</p>
           ) : (
             <>
               <label style={{ fontSize: 12.5 }}>

@@ -436,7 +436,12 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
   const relaunchSchema = z.object({
     cover_integrator_id: z.string().uuid().optional(),
     owner_id: z.string().uuid().optional(),
+    // Date de publication : deux cas EXCLUSIFs. `clear_publication_date` → ouvrage
+    // PAS encore publié (première publication, ex. L'émergence) : on retire la date.
+    // `publication_date` → ouvrage DÉJÀ publié : on conserve/renseigne sa VRAIE date
+    // (année « 2024 » ou date ISO) ; elle reste dans le système et fait foi.
     clear_publication_date: z.boolean().optional(),
+    publication_date: z.string().trim().optional(),
     reason: z.string().trim().min(3, "Indiquez le motif (au moins 3 caractères)."),
   });
   fastify.post("/api/v1/manuscripts/:id/relaunch-circuit", { preHandler: requirePermission("manuscripts", "saisie") }, async (request, reply) => {
@@ -470,6 +475,27 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
       if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: "L'infographe pressenti doit être un membre actif du département Infographie." });
     }
 
+    // Date de publication (exclusivité des deux cas) : « pas encore publié » (on
+    // retire) OU « déjà publié le … » (on conserve/renseigne la vraie date).
+    let pubUpdate: { publicationDate: Date | null } | undefined;
+    if (body.clear_publication_date && body.publication_date) {
+      return reply.code(400).send({ code: "publication_date_conflict", message: "Choisissez : soit « pas encore publié » (retirer la date), soit une vraie date de publication — pas les deux." });
+    }
+    if (body.clear_publication_date) {
+      pubUpdate = { publicationDate: null };
+    } else if (body.publication_date) {
+      const s = body.publication_date;
+      const y = s.match(/^(\d{4})$/);
+      const d = y ? new Date(`${y[1]}-01-01T00:00:00Z`) : new Date(s);
+      if (Number.isNaN(d.getTime())) {
+        return reply.code(400).send({ code: "invalid_publication_date", message: `Date de publication illisible : « ${s} » (année « 2024 » ou date JJ/MM/AAAA attendue).` });
+      }
+      if (d > startOfToday()) {
+        return reply.code(400).send({ code: "future_publication_date", message: "La date de publication d'un ouvrage déjà paru ne peut pas être postérieure à aujourd'hui." });
+      }
+      pubUpdate = { publicationDate: d };
+    }
+
     const receptionStatus = await prisma.workflowStatus.findUnique({ where: { code: "RECEPTION" } });
     if (!receptionStatus) return reply.code(500).send({ code: "referential_missing", message: "Statut RECEPTION absent du référentiel (seed manquant)." });
     const verificationStatus = await prisma.workflowStatus.findFirstOrThrow({ where: { stepOrder: receptionStatus.stepOrder + 1 } });
@@ -500,7 +526,7 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
           statusId: verificationStatus.id,
           ownerId,
           ...(body.cover_integrator_id ? { coverIntegratorId: body.cover_integrator_id } : {}),
-          ...(body.clear_publication_date ? { publicationDate: null } : {}),
+          ...(pubUpdate ?? {}),
           updatedBy: request.user!.id,
         },
       });
@@ -513,7 +539,7 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
       action: "status_change",
       entityType: "manuscript",
       entityId: id,
-      newValues: { relaunch_circuit: true, reason: body.reason, cover_integrator_id: body.cover_integrator_id ?? null, cleared_publication_date: body.clear_publication_date ?? false },
+      newValues: { relaunch_circuit: true, reason: body.reason, cover_integrator_id: body.cover_integrator_id ?? null, cleared_publication_date: body.clear_publication_date ?? false, publication_date: pubUpdate && pubUpdate.publicationDate ? pubUpdate.publicationDate.toISOString() : null },
       ipAddress: request.ip,
     });
 

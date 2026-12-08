@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-archivage-relancer-parcours-complet",
+      version: "2026.12",
+      title: "Nouveauté — Archivage : « Relancer le parcours complet » (le livre repasse par toutes les étapes)",
+      body: "Un livre déjà publié qu'on intègre dans EcloSpace pour l'archiver doit, comme un manuscrit neuf, passer par TOUTES les étapes (mise en page comprise), chacune marquée. Un nouveau bouton « ♻️ Relancer le parcours complet » apparaît sur la fiche des ouvrages du fonds : il fait repartir le livre à l'inscription, puis il traverse vérification → … → correction → mise en page → références → infographie → BAT… — chaque étape apparaît alors chez la bonne personne (en cours / livré), comptée et cliquable. On désigne l'infographe dès le relancement, et on peut retirer une date de parution erronée. Rappel : pour un NOUVEAU livre, utilisez simplement « Enregistrer un manuscrit » (il part déjà de l'inscription et traverse tout le circuit).",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["SECR", "DIRED", "MAQ", "INFOG", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-references-message-blocage-clair",
       version: "2026.12",
       title: "Nouveauté — Références/ISBN : le message de blocage dit enfin QUOI renseigner",

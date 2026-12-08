@@ -1096,6 +1096,14 @@ export function getCoverIntegrator(manuscriptId: string) {
 export function setCoverIntegrator(manuscriptId: string, userId: string | null) {
   return request<{ ok: boolean }>(`/api/v1/manuscripts/${manuscriptId}/cover-integrator`, { method: "PUT", body: JSON.stringify({ user_id: userId }) });
 }
+// Relancer le parcours COMPLET d'un ouvrage du fonds (archivage) : repart à la
+// Réception et traverse toutes les étapes marquées (D-105).
+export function relaunchManuscriptCircuit(
+  manuscriptId: string,
+  payload: { reason: string; cover_integrator_id?: string; owner_id?: string; clear_publication_date?: boolean },
+) {
+  return request<{ ok: boolean }>(`/api/v1/manuscripts/${manuscriptId}/relaunch-circuit`, { method: "POST", body: JSON.stringify(payload) });
+}
 
 // Guide éditorial d'amélioration (SAGE) + ses observations suivables (Phase 2).
 export interface GuideObservation {

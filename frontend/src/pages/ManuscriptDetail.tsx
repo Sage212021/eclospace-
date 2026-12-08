@@ -38,6 +38,7 @@ import {
   deleteAcceptanceCondition,
   updateManuscriptRegistration,
   validateStep,
+  relaunchManuscriptCircuit,
   getCoverIntegrators,
   getCoverIntegrator,
   getNextAssignees,
@@ -159,6 +160,7 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
   // l'ouvrage a été ouvert. « Voir toute la fiche » lève la restriction.
   const [showAll, setShowAll] = useState(false);
   const [editFiche, setEditFiche] = useState(false);
+  const [relaunch, setRelaunch] = useState(false);
   // Dépliage sur place du pré-requis (fiche technique / liste ISBN) DANS le
   // panneau de validation : on n'essaie plus de « défiler » vers une section
   // ailleurs dans la page (peu fiable selon le navigateur/téléphone) — la
@@ -459,6 +461,15 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
             ✎ Modifier la fiche
           </button>
         )}
+        {canEditFiche && manuscript.isBackCatalogue && !manuscript.registrationLocked && (
+          <button
+            onClick={() => setRelaunch(true)}
+            title="Archivage : faire repasser cet ouvrage du fonds par TOUT le circuit (inscription → mise en page → références → infographie → BAT…), chaque étape marquée."
+            style={barBtn()}
+          >
+            ♻️ Relancer le parcours complet
+          </button>
+        )}
         {canValidate && manuscript.status.code === "ARCHIVAGE" && !manuscript.sealed && (
           <button onClick={handleSeal} style={barBtn()} title="Archiver définitivement : verrouille le dossier en lecture seule.">
             🔒 Sceller le dossier
@@ -516,6 +527,18 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
             await refresh();
           }}
           onError={(m) => setError(m)}
+        />
+      )}
+
+      {relaunch && (
+        <RelaunchCircuitModal
+          manuscript={manuscript}
+          onClose={() => setRelaunch(false)}
+          onDone={async (msg) => {
+            setRelaunch(false);
+            setMessage(msg);
+            await refresh();
+          }}
         />
       )}
 
@@ -2609,6 +2632,96 @@ function FField({ label, children }: { label: string; children: React.ReactNode 
 function d10(v?: string | null): string {
   return v ? String(v).slice(0, 10) : "";
 }
+
+// Relancer le parcours COMPLET d'un ouvrage du fonds (archivage, D-105) : on
+// choisit l'infographe pressenti, on peut retirer une date de parution erronée,
+// et on confirme avec un motif. L'ouvrage repart à l'inscription et traverse
+// toutes les étapes marquées.
+function RelaunchCircuitModal({
+  manuscript,
+  onClose,
+  onDone,
+}: {
+  manuscript: ManuscriptDetailData;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [integrators, setIntegrators] = useState<{ id: string; name: string }[]>([]);
+  const [integratorId, setIntegratorId] = useState("");
+  const [clearDate, setClearDate] = useState(false);
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCoverIntegrators().then(setIntegrators).catch(() => {});
+  }, []);
+
+  async function submit() {
+    setLocalErr(null);
+    if (reason.trim().length < 3) {
+      setLocalErr("Indiquez le motif (au moins 3 caractères).");
+      return;
+    }
+    setSaving(true);
+    try {
+      await relaunchManuscriptCircuit(manuscript.id, {
+        reason: reason.trim(),
+        cover_integrator_id: integratorId || undefined,
+        clear_publication_date: clearDate || undefined,
+      });
+      onDone("Parcours relancé : l'ouvrage repart à l'inscription et traversera toutes les étapes (mise en page comprise).");
+    } catch (err) {
+      setLocalErr(err instanceof Error ? err.message : "Relancement impossible.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: "fixed", inset: 0, background: "rgba(11,18,32,.55)", zIndex: 50, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 12px", overflowY: "auto" }}
+    >
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--card, #fff)", borderRadius: 12, padding: 20, width: "min(560px, 100%)", boxShadow: "0 12px 40px rgba(0,0,0,.25)" }}>
+        <h2 style={{ fontFamily: "var(--font-title)", fontSize: 18, margin: "0 0 4px" }}>Relancer le parcours complet — {manuscript.manuscriptNumber}</h2>
+        <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 14px", lineHeight: 1.5 }}>
+          Archivage : l'ouvrage repart à l'<strong>inscription</strong> et traverse <strong>toutes les étapes</strong> (vérification → … → correction → <strong>mise en page</strong> → références → infographie → BAT…), chacune marquée sur les tableaux. Les étapes déjà faites sont remises à « à faire » pour être re-parcourues. À utiliser pour archiver un ouvrage du fonds, « comme s'il n'avait jamais été édité ».
+        </p>
+
+        {localErr && (
+          <div style={{ background: "var(--alert-soft)", color: "var(--alert)", borderRadius: 6, padding: "8px 11px", fontSize: 12.5, marginBottom: 10 }}>{localErr}</div>
+        )}
+
+        <div style={{ display: "grid", gap: 12 }}>
+          <FField label="Infographe pressenti (facultatif — délégué dès maintenant)">
+            <select style={FICHE_INPUT} value={integratorId} onChange={(e) => setIntegratorId(e.target.value)}>
+              <option value="">— À désigner plus tard —</option>
+              {integrators.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </FField>
+
+          <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12.5, color: "var(--ink)" }}>
+            <input type="checkbox" checked={clearDate} onChange={(e) => setClearDate(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>Retirer la date de parution (l'ouvrage n'est pas encore publié — enlève une année erronée).</span>
+          </label>
+
+          <FField label="Motif (tracé au journal) *">
+            <input style={FICHE_INPUT} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ex. archivage du parcours de production" />
+          </FField>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+          <button type="button" onClick={onClose} disabled={saving} style={barBtn()}>Annuler</button>
+          <button type="button" onClick={submit} disabled={saving} style={{ ...barBtn("primary"), opacity: saving ? 0.6 : 1 }}>
+            {saving ? "Relancement…" : "♻️ Relancer le parcours"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EditFicheModal({
   manuscript,
   onClose,

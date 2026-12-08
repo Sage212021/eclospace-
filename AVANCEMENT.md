@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 (suite) — Catalogue : 5 ouvrages enrichis (FR + EN) + couvertures (D-110)
+- **Demande opérateur** : docx « COUVERTURES & RESUMES 02 » (5 ouvrages, couverture + résumé).
+- **Seed** : Le Roi Mbella déjà au fonds (LG-CAT-0080, titre complété) + 4 nouveaux (LG-CAT-0118 L'Autre Maison, 0119 Les Mains dans le Cambouis, 0120 Minkana mi Iton, 0121 L'Élève fatal). Légendes FR + EN (+5), les 4 nouveaux en createIfMissing.
+- **Correctif seed** : attribution d'ISBN consciente de la Banque — un ISBN réservé « disponible » (ex. 9789956079681) est RATTACHÉ, pas recréé (évite un doublon isbn13 qui faisait échouer tout le seed). Appliqué au seed ET à applyCatalogueLegends.
+- **Couvertures** : ZIP des 5 **1re de couverture** (portraits — les images docx vont par paire jaquette/1re couv), nommées par titre.
+- Vérifs : `catalogue-legend` 26/26 (+5) ; tsc back au vert ; catalogue 113 ouvrages ; aucune mention « IA » (testé). Note « Nouveauté » (communication).
+
 ### 08/12/2026 (suite) — Garantie : étape BAT générique pour tous les manuscrits (D-109)
 - **Inquiétude opérateur** : crainte de devoir recoder pour chaque manuscrit à l'étape BAT.
 - **Vérification** : tous les correctifs BAT (D-107/D-108) sont pilotés par l'ÉTAPE + le RÔLE, jamais par un identifiant d'ouvrage → génériques. Les blocages restants = pré-requis amont légitimes et universels (fiche technique, couverture conforme, ISBN/dépôt légal/métadonnées/genre) ; D-104 en explique le détail.

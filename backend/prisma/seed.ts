@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-bat-depot-direct-dans-bon-a-tirer",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : déposer l'intérieur et la couverture directement dans le bon à tirer",
+      body: "Fin d'un aller-retour pénible. Avant, pour « Ouvrir le bon à tirer », il fallait d'abord aller déposer l'intérieur et la couverture dans une AUTRE rubrique (« Documents de l'étape », plus haut), puis revenir — et si rien n'y était, un message rouge vous renvoyait ailleurs. Désormais, la fenêtre du bon à tirer a son propre bouton « ＋ Déposer un fichier » : vous déposez l'intérieur, puis la couverture, directement là ; ils apparaissent aussitôt dans les listes à choisir, et vous ouvrez le bon à tirer sans quitter la fenêtre. Plus simple et plus logique.",
+      permissionModules: ["bat", "production"],
+      departmentCodes: ["INFOG", "CQ", "MAQ", "DG"],
+    },
+    {
       slug: "2026-12-bat-infographe-depose-bon-a-tirer",
       version: "2026.12",
       title: "Nouveauté — BAT Final : l'infographe peut enfin déposer le bon à tirer",

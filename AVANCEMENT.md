@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 (suite) — BAT Final : dépôt direct des fichiers dans le bon à tirer (D-108)
+- **Incohérence signalée** : pour « Ouvrir le bon à tirer », il fallait d'abord déposer l'intérieur + la couverture dans la rubrique séparée « Documents de l'étape », puis revenir ; sinon message rouge renvoyant ailleurs.
+- **Frontend seul** (`BatSection`) : bouton « ＋ Déposer un fichier » directement dans la fenêtre du bon à tirer (`uploadStepAttachment`, endpoint élargi en D-107) → fichier aussitôt sélectionnable ; message d'absence réécrit. Plus d'aller-retour.
+- Vérifs : tsc + build front au vert (aucune modif backend ; dépôt couvert par les tests D-107). Note « Nouveauté » (bat/production).
+
 ### 08/12/2026 (suite) — BAT Final : l'infographe peut déposer/signer le bon à tirer (D-107)
 - **Constat opérateur** : à l'étape BAT Final, l'infographe (préparateur) ne voyait pas la fenêtre de dépôt (intérieur + couverture + BAT signé) ; seul le DG la voyait.
 - **Cause** : BAT = étape à double signature, mais le frontend verrouillait dépôt + panneau 1re signature par `confieAutrui` ; et le dépôt de pièces exigeait `manuscripts:saisie` (absent chez l'infographe). Le backend BAT, lui, n'exigeait que `bat:saisie`.

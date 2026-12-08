@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-bat-infographe-depose-bon-a-tirer",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : l'infographe peut enfin déposer le bon à tirer",
+      body: "Correction d'un blocage. À l'étape « BAT Final & contrôle qualité », l'infographe qui PRÉPARE le bon à tirer ne voyait pas la fenêtre de dépôt (intérieur + couverture + BAT signé par l'auteur) : seul le DG la voyait. C'est corrigé. Désormais l'infographe (droit BAT) peut déposer les fichiers dans « Documents de l'étape », ouvrir le bon à tirer, cocher la liste de contrôle, déposer le scan signé de l'auteur et poser la 1re signature — MÊME quand le dossier est « confié » au DG (c'est une étape à deux intervenants). Le DG ouvre ensuite pour vérifier que tout est conforme (fichiers + scan + liste) et pose la 2e signature, qui fait passer l'ouvrage en contractualisation. Chacun ne dépose que sur l'étape de son métier.",
+      permissionModules: ["bat", "production"],
+      departmentCodes: ["INFOG", "CQ", "MAQ", "DG"],
+    },
+    {
       slug: "2026-12-archivage-relancer-parcours-complet",
       version: "2026.12",
       title: "Nouveauté — Archivage : « Relancer le parcours complet » (le livre repasse par toutes les étapes)",

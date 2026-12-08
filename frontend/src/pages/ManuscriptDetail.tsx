@@ -907,7 +907,15 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
           <StepDeliverableBlock
             manuscriptId={manuscript.id}
             stepCode={manuscript.status.code}
-            canManage={(canEditFiche || permissions.has("tasks:saisie")) && !confieAutrui}
+            // Aux étapes à DOUBLE signature, le préparateur (infographe bat:saisie,
+            // impression printing:saisie) doit pouvoir DÉPOSER les fichiers (intérieur
+            // + couverture, scans) même quand le dossier est confié au validateur —
+            // c'est lui qui prépare le bon à tirer (D-107).
+            canManage={
+              ((canEditFiche || permissions.has("tasks:saisie")) && !confieAutrui)
+              || (manuscript.status.code === "VALIDATION_BAT" && permissions.has("bat:saisie"))
+              || (manuscript.status.code === "IMPRESSION" && permissions.has("printing:saisie"))
+            }
           />
         )}
 
@@ -942,8 +950,12 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
               || (manuscript.status.code === "IMPRESSION" && permissions.has("printing:saisie")))
           && (!confieAutrui
               || (canValidate && OPTIONAL_DECISION_STEPS.includes(manuscript.status.code))
-              || (manuscript.status.code === "VALIDATION_BAT" && canValidate)
-              || (manuscript.status.code === "IMPRESSION" && canValidate)) && (
+              // Double signature : le PRÉPARATEUR (bat:saisie / printing:saisie) pose
+              // la 1re signature MÊME quand le dossier est confié au validateur (le
+              // DG). Avant, seule la contre-validation (canValidate) passait ici, ce
+              // qui empêchait l'infographe de signer/déposer (D-107).
+              || (manuscript.status.code === "VALIDATION_BAT" && (canValidate || permissions.has("bat:saisie")))
+              || (manuscript.status.code === "IMPRESSION" && (canValidate || permissions.has("printing:saisie")))) && (
           <>
             <GenericStepValidation
               manuscriptId={manuscript.id}
@@ -1020,8 +1032,12 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
         && (permissions.has("bat:consultation") || permissions.has("bat:saisie") || permissions.has("bat:validation")) && (
         <BatSection
           manuscriptId={manuscript.id}
-          canManage={permissions.has("bat:saisie") && !confieAutrui}
-          canValidate={permissions.has("bat:validation") && !confieAutrui}
+          // BAT Final = étape à DEUX intervenants (l'infographe PRÉPARE/dépose et
+          // pose la 1re signature ; la Direction générale CONTRE-VALIDE). Le dépôt
+          // ne doit donc PAS être verrouillé par « dossier confié à autrui » : le
+          // backend n'exige que « bat:saisie » pour déposer/signer (D-107).
+          canManage={permissions.has("bat:saisie")}
+          canValidate={permissions.has("bat:validation")}
         />
       )}
 

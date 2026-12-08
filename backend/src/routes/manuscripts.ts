@@ -1314,10 +1314,35 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
   // interne), réutilisant le stockage objet et le versionnage existants. Gouverné
   // par la permission manuscrite (ceux qui travaillent le manuscrit), sans exposer
   // la GED confidentielle (contrats, finance) qui reste sous permission documents.
-  fastify.post("/api/v1/manuscripts/:id/step-attachments", { preHandler: requirePermission("manuscripts", "saisie") }, async (request, reply) => {
+  fastify.post("/api/v1/manuscripts/:id/step-attachments", {
+    // Le dépôt de pièces d'étape est ouvert aux opérateurs de production, pas
+    // seulement à « manuscripts:saisie » : l'infographe (bat:saisie) doit pouvoir
+    // déposer l'intérieur + la couverture du bon à tirer au BAT Final, l'opérateur
+    // d'impression (printing:saisie) ses pièces, etc. (D-107). La restriction fine
+    // « uniquement à l'étape de son métier » est appliquée dans le handler.
+    preHandler: requireAnyPermission([
+      { module: "manuscripts", action: "saisie" },
+      { module: "production", action: "saisie" },
+      { module: "isbn", action: "saisie" },
+      { module: "bat", action: "saisie" },
+      { module: "printing", action: "saisie" },
+    ]),
+  }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const manuscript = await prisma.manuscript.findFirst({ where: { id, deletedAt: null }, include: { status: true } });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Manuscrit introuvable." });
+    // Un opérateur de production sans « manuscripts:saisie » ne dépose QUE sur
+    // l'étape de son métier (l'ouvrage étant à cette étape).
+    if (!request.user!.permissions.has("manuscripts:saisie")) {
+      const stepPerm: Record<string, string> = {
+        MISE_EN_PAGE: "production:saisie", INFOGRAPHIE: "production:saisie",
+        ATTRIBUTION_REFERENCES: "isbn:saisie", VALIDATION_BAT: "bat:saisie", IMPRESSION: "printing:saisie",
+      };
+      const needed = stepPerm[manuscript.status.code];
+      if (!needed || !request.user!.permissions.has(needed)) {
+        return reply.code(403).send({ code: "forbidden", message: "Dépôt de pièce réservé à l'acteur de cette étape de production." });
+      }
+    }
     const file = await request.file();
     if (!file) return reply.code(400).send({ code: "validation_error", message: "Fichier requis." });
     const buffer = await file.toBuffer();

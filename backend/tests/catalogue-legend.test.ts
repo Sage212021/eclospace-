@@ -246,6 +246,34 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     });
   }
 
+  // Lot du 08/12/2026 (docx « COUVERTURES & RESUMES 02 ») : 5 ouvrages (1 déjà au
+  // fonds + 4 nouveaux). « L'Autre Maison » porte un ISBN RÉSERVÉ en banque
+  // (9789956079681) : il doit être RATTACHÉ (pas recréé) — sinon doublon isbn13.
+  const lot0812: { num: string; title: string; author: string; genreCode: string; isbn13: string; isbnText: string; fr: RegExp; en: RegExp }[] = [
+    { num: "LG-CAT-0080", title: "Le Roi Mbella ou la déchéance d'un tyran", author: "Samuel Eddy Mbog", genreCode: "ROMAN", isbn13: "9789956077977", isbnText: "978-9956-0-7797-7", fr: /autel des Assombos/, en: /altar of the Assombos/ },
+    { num: "LG-CAT-0118", title: "L'Autre Maison, l'épreuve silencieuse", author: "Hermine Dougwa Ngouoko", genreCode: "ROMAN", isbn13: "9789956079681", isbnText: "978-9956-0-7968-1", fr: /huit années/, en: /eight years/ },
+    { num: "LG-CAT-0119", title: "Les Mains dans le Cambouis", author: "Jean-Marie Mollo Olinga", genreCode: "ESSAI", isbn13: "9789956078486", isbnText: "978-9956-0-7848-6", fr: /le peuple raconte sa République/i, en: /tell the story of their Republic/i },
+    { num: "LG-CAT-0120", title: "Minkana mi Iton", author: "Commandant Mvondo Charles", genreCode: "SENSIBILISATION", isbn13: "9789956078325", isbnText: "978-9956-0-7832-5", fr: /proverbes Eton/, en: /Eton proverbs/ },
+    { num: "LG-CAT-0121", title: "L'Élève fatal", author: "Rosario Nga", genreCode: "ROMAN", isbn13: "9789956078516", isbnText: "978-9956-0-7851-6", fr: /Awùa/, en: /Awùa/ },
+  ];
+  for (const b of lot0812) {
+    it(`installe la légende bilingue de « ${b.title} » (08/12)`, async () => {
+      const m = await byNum(b.num);
+      expect(m, b.num).toBeTruthy();
+      expect(m!.title).toBe(b.title);
+      expect(m!.legendAuthor).toBe(b.author);
+      expect(m!.genre?.code).toBe(b.genreCode);
+      expect(m!.legendIsbn).toBe(b.isbnText);
+      // ISBN officiel rattaché à CET ouvrage (et une seule fois — jamais dupliqué).
+      expect(m!.isbns.filter((i) => i.isbn13 === b.isbn13).length).toBe(1);
+      const owners = await prisma.isbn.count({ where: { isbn13: b.isbn13 } });
+      expect(owners, `ISBN ${b.isbn13} unique`).toBe(1);
+      expect(m!.summary ?? "").toMatch(b.fr);
+      expect(m!.summaryEn ?? "").toMatch(b.en);
+      expect(`${m!.summary} ${m!.summaryEn}`).not.toMatch(/intelligence artificielle|généré par (une )?IA|\bAI-generated\b/i);
+    });
+  }
+
   // Robustesse production (D-103) : si le seed complet n'a PAS créé un nouvel
   // ouvrage (échec/temps dépassé), le script dédié des légendes doit le CRÉER
   // lui-même (createIfMissing), pour qu'il soit présent au catalogue marketing et

@@ -483,6 +483,109 @@ export const catalogueLegends: CatalogueLegend[] = [
       "Through this chronicle of the penitentiary world, Simon Ahieton explores the depths of the human soul, the contradictions of society, the failings of justice and the place of faith in the most desperate situations.\n\n" +
       "Between suffering, resilience and the quest for freedom, “The Eye of the Wolf? — Book II: Hope” continues the story of a life upended by incarceration and questions the human capacity to preserve one's humanity, even in the most extreme circumstances. A poignant narrative, reminding us that even behind bars, hope can become a force for survival.",
   },
+  // ───────────────────────────────────────────────────────────────────────────
+  // Lot opérateur du 08/12/2026 (docx « COUVERTURES & RESUMES 02 ») : 5 ouvrages
+  // transmis avec 1re de couverture et résumé officiels. « Le Roi Mbella » figurait
+  // déjà au fonds (LG-CAT-0080) ; les 4 autres sont de nouveaux ouvrages
+  // (LG-CAT-0118 à 0121, ajoutés au catalogue général du seed).
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    // Fiche au seed : LG-CAT-0080 (déjà au fonds). Titre complété.
+    num: "LG-CAT-0080",
+    title: "Le Roi Mbella ou la déchéance d'un tyran",
+    author: "Samuel Eddy Mbog",
+    isbn: "9789956077977",
+    isbnText: "978-9956-0-7797-7",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Pour atteindre gloire et considération dans la vie, M. Mbella, polygame et père d'une multitude d'enfants, était prêt à tout — quitte à sacrifier les vies et les destinées de ses nombreux enfants à l'autel des Assombos, une puissante confrérie secrète dont il était un membre influent.\n\n" +
+      "Cependant, devenus adultes sans succès réels dans la vie courante mais toujours entretenus par leur père, les enfants commencent à s'interroger sur les causes de leurs échecs respectifs. Après des révélations accablantes, ils décident alors de se battre corps et âme pour conquérir leur liberté.\n\n" +
+      "« Le Roi Mbella » est une fiction passionnante de réalisme qui nous plonge dans la société africaine actuelle et profonde, où la richesse de certains hommes est acquise non à la sueur du front, mais au prix de sacrifices et de rituels coupables, faits au détriment de leurs proches, condamnés à mourir ou à errer dans le désert ardent de la souffrance.",
+    summaryEn:
+      "To reach glory and standing in life, Mr Mbella — a polygamist and father of a multitude of children — was ready for anything, even to sacrifice the lives and destinies of his many children on the altar of the Assombos, a powerful secret brotherhood of which he was an influential member.\n\n" +
+      "Yet, having grown into adults with no real success in everyday life while still kept by their father, the children begin to question the causes of their respective failures. After damning revelations, they resolve to fight body and soul to win their freedom.\n\n" +
+      "“King Mbella” is a gripping work of realism that plunges us into today's deep African society, where the wealth of some men is acquired not by the sweat of their brow, but at the price of sacrifices and guilty rituals carried out at the expense of their own kin — condemned to die or to wander in the burning desert of suffering.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0118 (nouvel ouvrage).
+    num: "LG-CAT-0118",
+    createIfMissing: true,
+    title: "L'Autre Maison, l'épreuve silencieuse",
+    author: "Hermine Dougwa Ngouoko",
+    isbn: "9789956079681",
+    isbnText: "978-9956-0-7968-1",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "C'est l'histoire d'une jeune fille qui grandissait heureuse au sein d'une famille aimante, entourée de tendresse et de protection. Mais, après son échec au concours d'entrée en première année du secondaire, son père décide de l'envoyer poursuivre ses études dans une autre ville, où elle devra vivre chez une famille amie.\n\n" +
+      "Commence alors pour elle une longue période de huit années, marquée par ce qu'elle décrira plus tard comme une succession d'injustices. Entre humiliations, mépris, insultes, violences et abus, la jeune fille traverse des épreuves douloureuses qui marqueront profondément son âme.\n\n" +
+      "Pourtant, au milieu de cette obscurité, une rencontre inattendue vient éclairer son chemin : l'amour. Un amour qui se révèle peu à peu comme une force libératrice, capable de lui redonner espoir et de l'aider à se relever.",
+    summaryEn:
+      "This is the story of a young girl who grew up happy within a loving family, surrounded by tenderness and protection. But after failing the entrance examination to the first year of secondary school, her father decides to send her to continue her studies in another town, where she must live with a family friend.\n\n" +
+      "There begins for her a long period of eight years, marked by what she will later describe as a succession of injustices. Between humiliation, contempt, insults, violence and abuse, the young girl endures painful ordeals that deeply scar her soul.\n\n" +
+      "And yet, in the midst of this darkness, an unexpected encounter comes to light her path: love. A love that gradually reveals itself as a liberating force, able to restore her hope and help her rise again.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0119 (nouvel ouvrage). Préface du Pr Hubert Mono
+    // Ndjana, postface du Pr Bertrand Begoumenie.
+    num: "LG-CAT-0119",
+    createIfMissing: true,
+    title: "Les Mains dans le Cambouis",
+    author: "Jean-Marie Mollo Olinga",
+    isbn: "9789956078486",
+    isbnText: "978-9956-0-7848-6",
+    collectionFr: "Source", collectionEn: "Source",
+    genreFr: "Essai", genreEn: "Essay", genreCode: "ESSAI",
+    summaryFr:
+      "« Le peuple raconte la République… » Voici un pays qui exporte des bandits pompeusement baptisés « feymen » ; voici un pays connu et reconnu pour exporter des prostituées ; voici un pays qui se distingue par une corruption tous azimuts.\n\n" +
+      "Voici un pays où des gens formés à grands frais par l'État deviennent, une fois une parcelle de responsabilité confiée, des prédateurs de la fortune publique ou des cimetières de dossiers de leurs compatriotes ; voici un pays où le mot « mérite » est sorti du langage au profit du « gombo » ; voici un pays où le laxisme, le népotisme et le favoritisme ont fait leur lit.\n\n" +
+      "Voici un pays où l'incivisme et l'anomie ont atteint leur paroxysme ; où des gens font ce qu'ils veulent, où ils veulent, quand ils veulent, comme ils veulent ; où l'argent est devenu roi ; où les décisions ne sont jamais prises que lorsque le degré de pourrissement d'une situation devient dangereux pour le pouvoir en place…\n\n" +
+      "Un essai sans concession — préfacé par le Pr Hubert Mono Ndjana et postfacé par le Pr Bertrand Begoumenie — où le peuple raconte sa République.",
+    summaryEn:
+      "“The people tell the story of the Republic…” Here is a country that exports crooks pompously dubbed “feymen”; here is a country known and recognised for exporting prostitutes; here is a country marked by corruption on every front.\n\n" +
+      "Here is a country where people trained at great expense by the State become, once entrusted with a sliver of responsibility, predators of public wealth or graveyards for their compatriots' files; here is a country where the word “merit” has left the language in favour of “gombo”; here is a country where laxity, nepotism and favouritism have made their bed.\n\n" +
+      "Here is a country where incivility and anomie have reached their peak; where people do what they want, where they want, when they want, how they want; where money has become king; where decisions are never taken until the degree of rot in a situation becomes dangerous for those in power…\n\n" +
+      "An uncompromising essay — with a preface by Prof. Hubert Mono Ndjana and an afterword by Prof. Bertrand Begoumenie — in which the people tell the story of their Republic.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0120 (nouvel ouvrage). Recueil de proverbes Eton.
+    num: "LG-CAT-0120",
+    createIfMissing: true,
+    title: "Minkana mi Iton",
+    author: "Commandant Mvondo Charles",
+    isbn: "9789956078325",
+    isbnText: "978-9956-0-7832-5",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
+    summaryFr:
+      "« Minkana mi Iton — Recueil de proverbes Eton ». Cet ouvrage entend édifier les jeunes générations à leur source, en les invitant à ne pas courir, pieds et mains liés, vers cet inconnu qu'est le modernisme — au risque de perdre leur identité originelle pour adopter des pratiques venues d'ailleurs.\n\n" +
+      "À travers la sagesse des proverbes Eton, l'auteur transmet un héritage culturel et invite au respect des racines. Cet essai n'est que le début d'une saga qu'il tient à faire pérenniser.",
+    summaryEn:
+      "“Minkana mi Iton — A Collection of Eton Proverbs.” This work seeks to edify the younger generations about their roots, urging them not to rush, bound hand and foot, toward the unknown that is modernism — at the risk of losing their original identity by adopting practices from elsewhere.\n\n" +
+      "Through the wisdom of Eton proverbs, the author passes on a cultural heritage and calls for respect of one's roots. This essay is but the beginning of a saga he intends to carry on for generations.",
+  },
+  {
+    // Fiche au seed : LG-CAT-0121 (nouvel ouvrage). Lycée de Meki-Mebodo.
+    num: "LG-CAT-0121",
+    createIfMissing: true,
+    title: "L'Élève fatal",
+    author: "Rosario Nga",
+    isbn: "9789956078516",
+    isbnText: "978-9956-0-7851-6",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Roman", genreEn: "Novel", genreCode: "ROMAN",
+    summaryFr:
+      "Des vies entremêlées, des passions incandescentes et des tragédies poignantes : « L'Élève fatal » est bien plus qu'un simple roman. C'est un miroir tendu vers une société en crise, une fresque bouleversante de destins croisés.\n\n" +
+      "Au cœur du récit, Awùa, un élève au parcours atypique, émerge d'une enfance laborieuse. Son père mourut, criblé de balles en plein lycée, alors qu'il était encore dans les entrailles de sa génitrice, Temga Judith. Acculée, cette mère célibataire se résout à s'unir à un vieil homme polygame, espérant y trouver refuge ; mais ce mariage plonge la famille dans un quotidien d'humiliations et de violences.\n\n" +
+      "Témoin de cette vie brisée, Awùa grandit dans l'amertume. Quand sa mère rompt enfin les chaînes de cette union toxique, elle s'exile avec ses enfants vers Ongola, en quête d'un avenir meilleur, et leur offre, grâce à son petit commerce, ce qu'il y a de meilleur : l'éducation.\n\n" +
+      "Mais dans l'effervescence urbaine, les tentations sont nombreuses. Très vite, Awùa est happé par les mirages de la ville — mauvaises fréquentations, jeux d'argent, convoitise, drogues — jusqu'au drame ultime : il ôte la vie à son surveillant général, sans savoir qu'il s'agissait de son propre oncle. Victime ou coupable ?",
+    summaryEn:
+      "Intertwined lives, blazing passions and poignant tragedies: “The Fatal Student” is far more than a simple novel. It is a mirror held up to a society in crisis, a deeply moving fresco of crossed destinies.\n\n" +
+      "At the heart of the story is Awùa, a student with an atypical path, emerging from a hard childhood. His father was shot dead inside his high school while Awùa was still in the womb of his mother, Temga Judith. Cornered, this single mother resolves to marry an old polygamist, hoping to find refuge; but the marriage plunges the family into a daily life of humiliation and violence.\n\n" +
+      "A witness to this broken life, Awùa grows up in bitterness. When his mother finally breaks free of this toxic union, she goes into exile with her children to Ongola in search of a better future, and — thanks to her small business — gives them the very best: an education.\n\n" +
+      "But amid the bustle of the city, temptations abound. Awùa is soon caught by the city's illusions — bad company, gambling, greed, drugs — until the ultimate tragedy: he takes the life of his senior supervisor, without knowing it was his own uncle. Victim or culprit?",
+  },
 ];
 
 // Domaines nécessaires aux légendes (ajoutés au référentiel si absents).
@@ -656,10 +759,16 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
       }
 
       // ISBN officiel (corrige un provisoire), en respectant « ISBN jamais réutilisé ».
+      // Comme au seed : un ISBN DISPONIBLE en banque (manuscriptId nul) est RATTACHÉ
+      // (update) au lieu d'être recréé — sinon doublon sur isbn13 (crash).
       if (lg.isbn) {
-        const clash = await prisma.isbn.findFirst({ where: { isbn13: lg.isbn, manuscriptId: { not: ms.id } } });
-        if (!clash) {
-          const existing = await prisma.isbn.findFirst({ where: { manuscriptId: ms.id, format: "print" } });
+        const anyWithIsbn = await prisma.isbn.findFirst({ where: { isbn13: lg.isbn } });
+        const existing = await prisma.isbn.findFirst({ where: { manuscriptId: ms.id, format: "print" } });
+        if (anyWithIsbn && anyWithIsbn.manuscriptId && anyWithIsbn.manuscriptId !== ms.id) {
+          // Déjà attribué à un autre ouvrage : on n'y touche pas.
+        } else if (anyWithIsbn && anyWithIsbn.manuscriptId == null) {
+          if (!existing) await prisma.isbn.update({ where: { id: anyWithIsbn.id }, data: { manuscriptId: ms.id, format: "print", status: "published", assignedAt: new Date() } });
+        } else if (!anyWithIsbn) {
           if (!existing) {
             await prisma.isbn.create({ data: { isbn13: lg.isbn, format: "print", manuscriptId: ms.id, status: "published", assignedAt: new Date() } });
           } else if (existing.isbn13 !== lg.isbn) {

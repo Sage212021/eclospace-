@@ -1620,6 +1620,14 @@ async function main() {
       departmentCodes: ["CORR", "MAQ", "INFOG", "SECR", "CQ", "DIRED", "DG"],
     },
     {
+      slug: "2026-12-catalogue-lot-roi-mbella-eleve-fatal",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : 5 ouvrages enrichis (résumés FR + EN) + couvertures",
+      body: "Cinq ouvrages reçoivent leur fiche complète, en français ET en anglais, à partir des couvertures et résumés officiels transmis : « Le Roi Mbella ou la déchéance d'un tyran » (Samuel Eddy Mbog, Roman), « L'Autre Maison, l'épreuve silencieuse » (Hermine Dougwa Ngouoko, Roman), « Les Mains dans le Cambouis » (Jean-Marie Mollo Olinga, Essai, Collection Source), « Minkana mi Iton — Recueil de proverbes Eton » (Cdt Mvondo Charles) et « L'Élève fatal — Victime ou coupable ? » (Rosario Nga, Roman). Chaque fiche porte l'auteur, l'ISBN officiel, le genre et le résumé FR + EN. Pensez à déposer les COUVERTURES (bouton « 🖼️ Ajouter les couvertures » — un ZIP des 5 premières de couverture, prêt à téléverser, vous a été transmis).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-bat-depot-direct-dans-bon-a-tirer",
       version: "2026.12",
       title: "Nouveauté — BAT Final : déposer l'intérieur et la couverture directement dans le bon à tirer",
@@ -4691,6 +4699,12 @@ async function main() {
       { num: "LG-CAT-0115", title: "Les Étrangers", collection: "Collection Canari & les Héritiers", authors: ["Larmahi Zamedjo"], isbn: "9789956079506", year: 2026, genre: "THEATRE" },
       { num: "LG-CAT-0116", title: "Les Racines", collection: "Collection Canari & les Héritiers", authors: ["Djallo Minima"], isbn: "9789956363087", year: 2026, genre: "TEMOIGNAGE" },
       { num: "LG-CAT-0117", title: "Le Glas", collection: "Collection Canari & les Héritiers", authors: ["Constance Koah"], isbn: "9789956079384", year: 2026, genre: "NOUVELLE" },
+      // Ajouts opérateur (08/12/2026) : 4 nouveaux ouvrages transmis avec couverture
+      // et résumé officiels (docx « COUVERTURES & RESUMES 02 »). ISBN définitifs.
+      { num: "LG-CAT-0118", title: "L'Autre Maison, l'épreuve silencieuse", collection: "Collection Canari & les Héritiers", authors: ["Hermine Dougwa Ngouoko"], isbn: "9789956079681", year: 2026, genre: "ROMAN" },
+      { num: "LG-CAT-0119", title: "Les Mains dans le Cambouis", collection: "Collection Source", authors: ["Jean-Marie Mollo Olinga"], isbn: "9789956078486", year: 2026, genre: "ESSAI" },
+      { num: "LG-CAT-0120", title: "Minkana mi Iton", collection: "Collection Canari & les Héritiers", authors: ["Mvondo Charles"], isbn: "9789956078325", year: 2026, genre: "SENSIBILISATION" },
+      { num: "LG-CAT-0121", title: "L'Élève fatal", collection: "Collection Canari & les Héritiers", authors: ["Rosario Nga"], isbn: "9789956078516", year: 2026, genre: "ROMAN" },
     ];
     // Réorganisation idempotente : au re-seed, on repart d'ISBN temporaires pour
     // les manuscrits du catalogue général, afin d'éviter tout conflit d'unicité
@@ -4779,13 +4793,20 @@ async function main() {
           create: { manuscriptId: ms.id, partnerId: p.id, role: "author", displayOrder: order++ },
         });
       }
-      // ISBN du catalogue — posé seulement s'il n'est pas DÉJÀ rattaché à un
-      // AUTRE ouvrage (contrainte « ISBN jamais réutilisé », unicité sur isbn13).
-      // Sans ce garde-fou, un numéro en double (dans la liste ou déjà présent en
-      // base) faisait échouer TOUT le seed → hook postdeploy en erreur.
-      const clash = await prisma.isbn.findFirst({ where: { isbn13: b.isbn, manuscriptId: { not: ms.id } } });
-      if (!clash) {
-        const existing = await prisma.isbn.findFirst({ where: { manuscriptId: ms.id, format: "print" } });
+      // ISBN du catalogue — posé en respectant « ISBN jamais réutilisé » (unicité
+      // sur isbn13). On gère TROIS cas pour ne jamais faire échouer le seed :
+      //  • l'ISBN est déjà attribué à un AUTRE ouvrage → on n'y touche pas ;
+      //  • l'ISBN existe mais DISPONIBLE en banque (manuscriptId nul) → on l'ATTRIBUE
+      //    à cet ouvrage (update) au lieu de le recréer (sinon doublon → crash) ;
+      //  • l'ISBN n'existe pas → on le crée.
+      const anyWithIsbn = await prisma.isbn.findFirst({ where: { isbn13: b.isbn } });
+      const existing = await prisma.isbn.findFirst({ where: { manuscriptId: ms.id, format: "print" } });
+      if (anyWithIsbn && anyWithIsbn.manuscriptId && anyWithIsbn.manuscriptId !== ms.id) {
+        // Déjà attribué ailleurs : on ne réutilise jamais un ISBN.
+      } else if (anyWithIsbn && anyWithIsbn.manuscriptId == null) {
+        // Réservé/disponible en banque → on le rattache à cet ouvrage.
+        if (!existing) await prisma.isbn.update({ where: { id: anyWithIsbn.id }, data: { manuscriptId: ms.id, format: "print", status: "published", assignedAt: new Date() } });
+      } else if (!anyWithIsbn) {
         if (!existing) {
           await prisma.isbn.create({ data: { isbn13: b.isbn, format: "print", manuscriptId: ms.id, status: "published", assignedAt: new Date() } });
         } else if (existing.isbn13 !== b.isbn) {

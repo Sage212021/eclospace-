@@ -2648,7 +2648,10 @@ function RelaunchCircuitModal({
 }) {
   const [integrators, setIntegrators] = useState<{ id: string; name: string }[]>([]);
   const [integratorId, setIntegratorId] = useState("");
-  const [clearDate, setClearDate] = useState(false);
+  // Statut de publication : « published » = déjà paru (on conserve/saisit la vraie
+  // date, elle fait foi) ; « unpublished » = première publication (on retire la date).
+  const [pubStatus, setPubStatus] = useState<"published" | "unpublished">(manuscript.publicationDate ? "published" : "unpublished");
+  const [pubDate, setPubDate] = useState(manuscript.publicationDate ? String(manuscript.publicationDate).slice(0, 10) : "");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
@@ -2663,12 +2666,16 @@ function RelaunchCircuitModal({
       setLocalErr("Indiquez le motif (au moins 3 caractères).");
       return;
     }
+    if (pubStatus === "published" && !pubDate) {
+      setLocalErr("Indiquez la date de publication réelle (ou choisissez « pas encore publié »).");
+      return;
+    }
     setSaving(true);
     try {
       await relaunchManuscriptCircuit(manuscript.id, {
         reason: reason.trim(),
         cover_integrator_id: integratorId || undefined,
-        clear_publication_date: clearDate || undefined,
+        ...(pubStatus === "unpublished" ? { clear_publication_date: true } : { publication_date: pubDate }),
       });
       onDone("Parcours relancé : l'ouvrage repart à l'inscription et traversera toutes les étapes (mise en page comprise).");
     } catch (err) {
@@ -2701,10 +2708,17 @@ function RelaunchCircuitModal({
             </select>
           </FField>
 
-          <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12.5, color: "var(--ink)" }}>
-            <input type="checkbox" checked={clearDate} onChange={(e) => setClearDate(e.target.checked)} style={{ marginTop: 2 }} />
-            <span>Retirer la date de parution (l'ouvrage n'est pas encore publié — enlève une année erronée).</span>
-          </label>
+          <FField label="Statut de publication de cet ouvrage">
+            <select style={FICHE_INPUT} value={pubStatus} onChange={(e) => setPubStatus(e.target.value as "published" | "unpublished")}>
+              <option value="unpublished">Pas encore publié — première publication (retirer la date)</option>
+              <option value="published">Déjà publié — conserver la date réelle (elle fait foi)</option>
+            </select>
+          </FField>
+          {pubStatus === "published" && (
+            <FField label="Date de publication réelle *">
+              <input type="date" style={FICHE_INPUT} value={pubDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPubDate(e.target.value)} />
+            </FField>
+          )}
 
           <FField label="Motif (tracé au journal) *">
             <input style={FICHE_INPUT} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ex. archivage du parcours de production" />

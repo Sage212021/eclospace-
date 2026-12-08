@@ -1100,7 +1100,7 @@ export function setCoverIntegrator(manuscriptId: string, userId: string | null) 
 // Réception et traverse toutes les étapes marquées (D-105).
 export function relaunchManuscriptCircuit(
   manuscriptId: string,
-  payload: { reason: string; cover_integrator_id?: string; owner_id?: string; clear_publication_date?: boolean },
+  payload: { reason: string; cover_integrator_id?: string; owner_id?: string; clear_publication_date?: boolean; publication_date?: string },
 ) {
   return request<{ ok: boolean }>(`/api/v1/manuscripts/${manuscriptId}/relaunch-circuit`, { method: "POST", body: JSON.stringify(payload) });
 }

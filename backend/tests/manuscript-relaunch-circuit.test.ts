@@ -76,6 +76,38 @@ describe("Relancer le parcours complet (archivage, D-105)", () => {
     expect(refStep.actualStart).toBeNull();
   });
 
+  it("ouvrage DÉJÀ publié : conserve/renseigne la vraie date de publication (elle fait foi)", async () => {
+    const m = await makeBackCatalogue({ withRefStep: true });
+    const r = await app.inject({
+      method: "POST", url: `/api/v1/manuscripts/${m.id}/relaunch-circuit`, headers: { cookie: adminCookie },
+      payload: { reason: "archivage ouvrage paru", publication_date: "2024" },
+    });
+    expect(r.statusCode).toBe(200);
+    const after = await prisma.manuscript.findUniqueOrThrow({ where: { id: m.id } });
+    expect(after.publicationDate).not.toBeNull();
+    expect(after.publicationDate!.getUTCFullYear()).toBe(2024);
+  });
+
+  it("refuse une date de publication future (400)", async () => {
+    const m = await makeBackCatalogue();
+    const r = await app.inject({
+      method: "POST", url: `/api/v1/manuscripts/${m.id}/relaunch-circuit`, headers: { cookie: adminCookie },
+      payload: { reason: "test", publication_date: "2999" },
+    });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().code).toBe("future_publication_date");
+  });
+
+  it("refuse « retirer la date » ET une date en même temps (400)", async () => {
+    const m = await makeBackCatalogue();
+    const r = await app.inject({
+      method: "POST", url: `/api/v1/manuscripts/${m.id}/relaunch-circuit`, headers: { cookie: adminCookie },
+      payload: { reason: "test", clear_publication_date: true, publication_date: "2024" },
+    });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().code).toBe("publication_date_conflict");
+  });
+
   it("refuse un infographe qui n'en est pas un (400)", async () => {
     const m = await makeBackCatalogue();
     const r = await app.inject({

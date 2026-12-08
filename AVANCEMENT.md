@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 (suite) — Relancement : respect de la vraie date de publication (D-106)
+- **Précision opérateur** : certains livres réinscrits sont réellement déjà publiés (2024/2025…) → leur vraie date de publication doit rester et faire foi ; seul un livre pas encore publié voit sa date retirée.
+- **Backend** (`relaunch-circuit`) : champ `publication_date` (année ou ISO), exclusif de `clear_publication_date` (409 si les deux), date future/illisible refusée.
+- **Frontend** : sélecteur « Statut de publication » dans le modal — « Déjà publié → date réelle (pré-remplie) » ou « Pas encore publié → retirer la date ».
+- Vérifs : `manuscript-relaunch-circuit` 7/7 (+3). tsc back + build front au vert. Note « Nouveauté » D-105 enrichie.
+
 ### 08/12/2026 — Archivage : relancer le parcours complet d'un ouvrage du fonds (D-105)
 - **Principe opérateur** : tout livre intégré dans EcloSpace (neuf ou déjà publié) doit partir de l'inscription et traverser TOUTES les étapes marquées (mise en page comprise), infographe délégué au départ. Les ouvrages du fonds entraient par la « porte catalogue » qui saute le circuit.
 - **Backend** : `POST /api/v1/manuscripts/:id/relaunch-circuit` (réservé isBackCatalogue, hors contrat signé) : réinitialise les étapes (sans supprimer), valide la Réception, replace à l'étape 2, délègue l'infographe, retire la date de parution erronée si demandé ; isBackCatalogue conservé (exemption des pré-requis éditoriaux). Audit + notif.

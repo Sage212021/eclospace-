@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 08/12/2026 (suite) — Garantie : étape BAT générique pour tous les manuscrits (D-109)
+- **Inquiétude opérateur** : crainte de devoir recoder pour chaque manuscrit à l'étape BAT.
+- **Vérification** : tous les correctifs BAT (D-107/D-108) sont pilotés par l'ÉTAPE + le RÔLE, jamais par un identifiant d'ouvrage → génériques. Les blocages restants = pré-requis amont légitimes et universels (fiche technique, couverture conforme, ISBN/dépôt légal/métadonnées/genre) ; D-104 en explique le détail.
+- **Test de bout en bout** `bat-full-flow-infographe` (1/1) : un manuscrit quelconque traverse tout le BAT (infographe dépose/ouvre/coche/scanne/signe + 1re signature ; DG contre-valide → CONTRACTUALISATION). Aucun recodage par ouvrage. Aucune modif de code (garantie déjà acquise).
+
 ### 08/12/2026 (suite) — BAT Final : dépôt direct des fichiers dans le bon à tirer (D-108)
 - **Incohérence signalée** : pour « Ouvrir le bon à tirer », il fallait d'abord déposer l'intérieur + la couverture dans la rubrique séparée « Documents de l'étape », puis revenir ; sinon message rouge renvoyant ailleurs.
 - **Frontend seul** (`BatSection`) : bouton « ＋ Déposer un fichier » directement dans la fenêtre du bon à tirer (`uploadStepAttachment`, endpoint élargi en D-107) → fichier aussitôt sélectionnable ; message d'absence réécrit. Plus d'aller-retour.

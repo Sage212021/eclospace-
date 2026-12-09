@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 09/12/2026 (suite) — BAT : message « corrections de couverture » plus précis (D-111b)
+- **Constat opérateur** : incompréhension du blocage « corrections de couverture non intégrées » alors que les fichiers de couverture ont été déposés.
+- **Cause** : déposer le fichier corrigé ≠ marquer chaque correction retenue comme « intégrée » (integrationStatus). Le BAT se solde quand chaque anomalie de couverture est « intégrée »/« non applicable ».
+- **Frontend** : message `BAT_CONVERGENCE_GUIDE[corrections_couverture_non_integrees]` réécrit — pointe vers « Mes intégrations & corrections », insiste que déposer le fichier ne suffit pas (il faut cocher chaque correction). Aucune règle changée.
+
 ### 09/12/2026 — BAT Final : message de convergence amont explicite + voyants clarifiés (D-111)
 - **Constat opérateur** : « éléments amont manquants » sans détail ; l'infographe croyait pouvoir cocher les 4 cases (en fait des voyants automatiques).
 - **Backend** : `checkBatConvergence` → `lib/batConvergence.ts` (partagé) ; `bat-validation-state` expose `bat_convergence_missing` + `bat_can_open` + `bat_open`.

@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 09/12/2026 (suite) — BAT : blocage du dépôt du bon à tirer avant intégration des corrections (D-112)
+- **Demande opérateur** : éviter le rétro-pédalage — bloquer le dépôt/ouverture du bon à tirer tant que toutes les corrections (BAT1/BAT2, texte/couverture) ne sont pas cochées « intégrée ».
+- **Frontend** (`BatSection`) : récupère `bat_can_open`/`bat_convergence_missing` ; si non ouvrable, encadré ⛔ listant quoi régler (guide partagé `lib/batConvergenceGuide.ts`) et dépôt/ouverture masqués. Double sécurité : le backend refusait déjà l'ouverture (409).
+- Guide des messages extrait vers `lib/batConvergenceGuide.ts` (réutilisé par l'encadré proactif D-111 et le garde-fou).
+- Vérifs : tsc + build front au vert ; `bat-convergence-state` 2/2 (champs utilisés). Note « Nouveauté » (bat/production).
+
 ### 09/12/2026 (suite) — BAT : message « corrections de couverture » plus précis (D-111b)
 - **Constat opérateur** : incompréhension du blocage « corrections de couverture non intégrées » alors que les fichiers de couverture ont été déposés.
 - **Cause** : déposer le fichier corrigé ≠ marquer chaque correction retenue comme « intégrée » (integrationStatus). Le BAT se solde quand chaque anomalie de couverture est « intégrée »/« non applicable ».

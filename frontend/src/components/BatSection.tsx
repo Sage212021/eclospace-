@@ -11,10 +11,12 @@ import {
   uploadStepAttachment,
   uploadBatSignedScan,
   batSignedScanUrl,
+  getBatValidationState,
   type BatRecord,
   type StepAttachment,
 } from "../api/client";
 import { CollapsibleSection } from "./CollapsibleSection";
+import { BAT_CONVERGENCE_GUIDE } from "../lib/batConvergenceGuide";
 
 interface BatSectionProps {
   manuscriptId: string;
@@ -44,8 +46,16 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
   const [coverId, setCoverId] = useState("");
   const [opening, setOpening] = useState(false);
   const [uploadingHere, setUploadingHere] = useState(false);
+  // Garde-fou (D-112) : tant que la convergence amont n'est pas atteinte (ex.
+  // corrections de couverture non soldées), on EMPÊCHE de commencer le bon à tirer
+  // et on renvoie d'abord vers l'intégration des corrections.
+  const [convergence, setConvergence] = useState<{ can_open: boolean; missing: string[] } | null>(null);
 
   const refresh = () => listBatRecords(manuscriptId).then(setRecords).catch((e) => setError(e.message));
+  const refreshConvergence = () =>
+    getBatValidationState(manuscriptId)
+      .then((s) => setConvergence({ can_open: s.bat_can_open !== false, missing: s.bat_convergence_missing ?? [] }))
+      .catch(() => setConvergence(null));
   const refreshAttachments = () =>
     listStepAttachments(manuscriptId).then((a) => setAttachments(a.filter((x) => x.version_id))).catch(() => setAttachments([]));
 
@@ -69,6 +79,7 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
 
   useEffect(() => {
     refresh();
+    refreshConvergence();
     listStepAttachments(manuscriptId).then((a) => setAttachments(a.filter((x) => x.version_id))).catch(() => setAttachments([]));
   }, [manuscriptId]);
 
@@ -91,11 +102,24 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
 
   const current = records[0];
   const fileLabel = (a: StepAttachment) => `${a.title}${a.file_size ? ` · ${(a.file_size / 1_000_000).toFixed(1)} Mo` : ""}`;
+  // Garde-fou (D-112) : aucun bon à tirer encore ouvert ET convergence amont non
+  // atteinte → on BLOQUE le dépôt/l'ouverture et on renvoie d'abord vers les
+  // intégrations de correction (évite de déposer puis de se retrouver coincé).
+  const blocked = !current && convergence !== null && !convergence.can_open;
 
   return (
     <CollapsibleSection title="BAT Final et contrôle qualité" subtitle="Déposez ici le fichier final (intérieur + couverture), cochez la liste de contrôle, puis le scan signé et la signature — c'est ce qui débloque la validation du BAT." storageKey="fiche:bat" id="bat-final" defaultOpen>
+      {blocked && (
+        <div style={{ background: "var(--alert-soft)", color: "var(--alert)", border: "1px solid var(--alert)", borderRadius: 8, padding: "10px 13px", fontSize: 12.5, marginBottom: 12, lineHeight: 1.55 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>⛔ On ne peut pas encore déposer le bon à tirer — à régler d'abord :</div>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {convergence!.missing.map((k) => <li key={k} style={{ marginBottom: 3 }}>{BAT_CONVERGENCE_GUIDE[k] ?? k}</li>)}
+          </ul>
+          <div style={{ marginTop: 6, fontStyle: "italic" }}>Réglez ces points (surtout : cochez les intégrations de correction), puis revenez : le dépôt et l'ouverture du bon à tirer se débloqueront.</div>
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", marginBottom: 10 }}>
-        {canManage && !current && !showOpen && (
+        {canManage && !current && !showOpen && !blocked && (
           <button onClick={() => { setShowOpen(true); setError(null); }} style={secondaryButtonStyle}>
             Déposer le fichier final (bon à tirer)
           </button>
@@ -103,7 +127,7 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
       </div>
       {error && <p style={{ color: "var(--alert)", fontSize: 12 }}>{error}</p>}
 
-      {canManage && !current && showOpen && (
+      {canManage && !current && showOpen && !blocked && (
         <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 12, marginBottom: 12, display: "grid", gap: 10 }}>
           <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5 }}>
             Le <b>fichier final prêt pour l'impression</b> se compose de l'<b>intérieur (texte)</b> et de la <b>couverture</b>.
@@ -147,7 +171,7 @@ export function BatSection({ manuscriptId, canManage, canValidate }: BatSectionP
         </div>
       )}
 
-      {!current && !showOpen && <p style={{ color: "var(--muted)", fontSize: 13 }}>Aucun bon à tirer ouvert. Déposez le fichier final (intérieur + couverture), cochez la liste de contrôle, puis signez : c'est ce qui autorise la validation du BAT Final.</p>}
+      {!current && !showOpen && !blocked && <p style={{ color: "var(--muted)", fontSize: 13 }}>Aucun bon à tirer ouvert. Déposez le fichier final (intérieur + couverture), cochez la liste de contrôle, puis signez : c'est ce qui autorise la validation du BAT Final.</p>}
 
       {current && (
         <BatCycle

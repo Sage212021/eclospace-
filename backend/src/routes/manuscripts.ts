@@ -1666,16 +1666,32 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
           }
         }
 
-        // VERROU INTÉGRATION (Lot 3) : la VCF (texte) ne peut être déposée que si
-        // toutes les corrections retenues (acceptées/modifiées) sont INTÉGRÉES
-        // (ou écartées « non applicable » avec motif). Empêche une correction
-        // oubliée entre la décision et le fichier livré.
-        if (phase === "integration_finale") {
+        // VERROU INTÉGRATION (Lot 3, généralisé D-113) : un RETOUR d'intégration ne
+        // peut être déposé que si TOUTES les corrections du rapport correspondant
+        // sont SOLDÉES (cochées « intégrée » ou « non applicable » avec motif).
+        //   • 1er retour TEXTE (version intégrée) ↔ 1re correction (correction_1) ;
+        //   • retour TEXTE final (VCF) ↔ corrections du texte (1 + 2) ;
+        //   • 1er retour COUVERTURE (BAT2) ↔ 1re correction de couverture (BAT1) ;
+        //   • retour COUVERTURE final ↔ 2e correction de couverture (BAT2).
+        // Empêche de déposer son retour sans avoir coché les intégrations (demande
+        // opérateur 09/12) — évite les corrections oubliées et le rétro-pédalage.
+        const RETURN_GUARD: Record<string, { job: Record<string, unknown>; label: string }> = {
+          // TEXTE : la version corrigée finale (VCF) reste gardée comme avant.
+          integration_finale: { job: { workType: { in: ["correction_1", "correction_2"] } }, label: "corrections du texte" },
+          // COUVERTURE (demande opérateur 09/12) : l'infographe ne dépose son retour
+          // d'intégration que si les corrections du tour correspondant sont soldées.
+          //   • 1er retour (couverture BAT2) ↔ 1re correction de couverture (BAT1) ;
+          //   • retour final ↔ 2e correction de couverture (BAT2).
+          couverture_integration_1: { job: { workType: "couverture", coverPass: "BAT1" }, label: "1re correction de couverture (BAT1)" },
+          couverture_finale: { job: { workType: "couverture", coverPass: "BAT2" }, label: "2e correction de couverture (BAT2)" },
+        };
+        const guard = RETURN_GUARD[phase];
+        if (guard) {
           const pending = await prisma.correctionAnomaly.count({
-            where: { manuscriptId: id, status: { in: ["acceptee", "modifiee"] }, integrationStatus: { in: ["a_integrer", "a_revoir"] }, job: { workType: { in: ["correction_1", "correction_2"] } } },
+            where: { manuscriptId: id, status: { in: ["acceptee", "modifiee"] }, integrationStatus: { in: ["a_integrer", "a_revoir"] }, job: guard.job as never },
           });
           if (pending > 0) {
-            return reply.code(409).send({ code: "integration_incomplete", message: `Version finale bloquée : ${pending} correction(s) acceptée(s) ne sont pas encore intégrée(s). Cochez-les « intégrée » (ou « non applicable » avec motif) dans « Mes intégrations de correction » avant de déposer la version finale.` });
+            return reply.code(409).send({ code: "integration_incomplete", message: `Dépôt bloqué : ${pending} correction(s) de « ${guard.label} » ne sont pas encore cochée(s) « intégrée » (ou « non applicable » avec motif). Ouvrez « Mes intégrations & corrections », cochez chaque correction de ce tour, puis revenez déposer votre retour.` });
           }
         }
       }

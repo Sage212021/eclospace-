@@ -1628,6 +1628,14 @@ async function main() {
       departmentCodes: ["MKT", "COM", "DG"],
     },
     {
+      slug: "2026-12-bat-bloque-depot-avant-integration",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : on ne peut plus déposer le bon à tirer avant d'avoir coché les intégrations de correction",
+      body: "Pour éviter de déposer puis de se retrouver coincé : à l'étape BAT Final, tant que les corrections (de texte ET de couverture, BAT1 comme BAT2) ne sont pas toutes « soldées » — c'est-à-dire cochées « intégrée » (ou « non applicable ») dans « Mes intégrations & corrections » — le dépôt et l'ouverture du bon à tirer sont BLOQUÉS. Un encadré explique quoi régler d'abord. ⚠️ Déposer le fichier de couverture corrigée ne suffit pas : il faut cocher chaque correction comme faite. Une fois tout coché, le dépôt du bon à tirer se débloque automatiquement. Objectif : zéro rétro-pédalage — on n'avance au bon à tirer qu'une fois les corrections vraiment intégrées.",
+      permissionModules: ["bat", "production"],
+      departmentCodes: ["INFOG", "CQ", "MAQ", "CORR", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-bat-message-amont-explicite",
       version: "2026.12",
       title: "Nouveauté — BAT Final : on vous dit enfin CE QUI manque pour ouvrir le bon à tirer",

@@ -6,8 +6,7 @@ import { prisma } from "../lib/prisma.js";
 import { requirePermission, requireAnyPermission } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { notifyRole } from "../lib/notify.js";
-import { computeIsbnCompleteness } from "../lib/isbnCompleteness.js";
-import { checkMaquetteInfographieConvergence } from "../lib/productionConvergence.js";
+import { checkBatConvergence } from "../lib/batConvergence.js";
 import { storeFile, readStoredFile } from "../lib/storage.js";
 
 // Ch. 14 §14.3 : liste de contrôle paramétrable, valeurs de départ conformes
@@ -28,20 +27,6 @@ const DEFAULT_BAT_CHECKLIST_ITEMS: { label: string; isBlocking: boolean }[] = [
   { label: "Fiche technique complète pour l'imprimeur", isBlocking: true },
 ];
 
-async function checkBatConvergence(manuscriptId: string): Promise<string[]> {
-  const isbnCompleteness = await computeIsbnCompleteness(manuscriptId);
-  const missing = await checkMaquetteInfographieConvergence(manuscriptId);
-  if (!isbnCompleteness.complete) missing.unshift("isbn_metadonnees_incomplet");
-  // VERROU couverture (Lot 3, branche couverture) : le BAT — épreuve finale
-  // combinant intérieur et couverture — ne s'ouvre pas tant que des corrections
-  // de COUVERTURE retenues (acceptées/modifiées) ne sont pas intégrées par
-  // l'infographe (ou écartées « non applicable » avec motif).
-  const coverPending = await prisma.correctionAnomaly.count({
-    where: { manuscriptId, status: { in: ["acceptee", "modifiee"] }, integrationStatus: { in: ["a_integrer", "a_revoir"] }, job: { workType: "couverture" } },
-  });
-  if (coverPending > 0) missing.push("corrections_couverture_non_integrees");
-  return missing;
-}
 
 const openBatSchema = z.object({
   interior_version_id: z.string().uuid(),

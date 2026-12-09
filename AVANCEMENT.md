@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 09/12/2026 — BAT Final : message de convergence amont explicite + voyants clarifiés (D-111)
+- **Constat opérateur** : « éléments amont manquants » sans détail ; l'infographe croyait pouvoir cocher les 4 cases (en fait des voyants automatiques).
+- **Backend** : `checkBatConvergence` → `lib/batConvergence.ts` (partagé) ; `bat-validation-state` expose `bat_convergence_missing` + `bat_can_open` + `bat_open`.
+- **Frontend** : encadré rouge proactif listant CE QUI manque (table `BAT_CONVERGENCE_GUIDE`) ; titre des voyants reformulé « se cochent tout seuls — rien à cliquer ».
+- Vérifs : `bat-convergence-state` 2/2 ; suites BAT/e2e/lot3-bat/validations au vert (14). tsc back + build front au vert. Note « Nouveauté » (bat/production).
+
 ### 08/12/2026 (suite) — Catalogue : 5 ouvrages enrichis (FR + EN) + couvertures (D-110)
 - **Demande opérateur** : docx « COUVERTURES & RESUMES 02 » (5 ouvrages, couverture + résumé).
 - **Seed** : Le Roi Mbella déjà au fonds (LG-CAT-0080, titre complété) + 4 nouveaux (LG-CAT-0118 L'Autre Maison, 0119 Les Mains dans le Cambouis, 0120 Minkana mi Iton, 0121 L'Élève fatal). Légendes FR + EN (+5), les 4 nouveaux en createIfMissing.

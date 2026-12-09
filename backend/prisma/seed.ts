@@ -1628,6 +1628,14 @@ async function main() {
       departmentCodes: ["MKT", "COM", "DG"],
     },
     {
+      slug: "2026-12-integration-couverture-cocher-avant-deposer",
+      version: "2026.12",
+      title: "Nouveauté — Intégration de couverture : cocher les corrections AVANT de déposer son retour",
+      body: "Dans l'étape « intégration de correction » (branche couverture), l'infographe ne peut plus déposer son retour tant qu'il n'a pas coché les corrections du tour correspondant. Concrètement : le « Retour intégration infographie (couverture BAT2) » est bloqué tant que les corrections de la 1re correction de couverture (BAT1) ne sont pas toutes marquées « intégrée » (ou « non applicable » avec motif) ; de même, la « Couverture corrigée finale » est bloquée tant que la 2e correction de couverture (BAT2) n'est pas soldée. Un message clair renvoie vers « Mes intégrations & corrections ». Objectif : s'assurer que chaque correction a vraiment été intégrée avant le dépôt — plus d'oubli ni de rétro-pédalage. (Déposer le fichier ne coche pas les corrections : il faut les cocher une par une.)",
+      permissionModules: ["production", "tasks"],
+      departmentCodes: ["INFOG", "MAQ", "CORR", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-bat-bloque-depot-avant-integration",
       version: "2026.12",
       title: "Nouveauté — BAT Final : on ne peut plus déposer le bon à tirer avant d'avoir coché les intégrations de correction",

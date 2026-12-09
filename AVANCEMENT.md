@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 09/12/2026 (suite) — Intégration couverture : bloquer le retour tant que les corrections ne sont pas cochées (D-113)
+- **Précision opérateur** (après D-112, mal ciblé) : le garde-fou doit être DANS l'étape « intégration de correction » — l'infographe ne dépose son retour que s'il a coché les corrections du tour.
+- **Backend** (`correction-cycle/:phase`) : verrou d'intégration généralisé aux retours couverture — `couverture_integration_1` ↔ anomalies couverture BAT1, `couverture_finale` ↔ BAT2. Refus (409 `integration_incomplete`) tant que des corrections retenues restent non soldées. Texte (`integration_finale`) inchangé ; `integration_1` non gardé (hors demande).
+- Vérifs : `correction-integration-deposit-guard` 2/2 ; `correction-integration` + `lot3-bat` au vert (16). tsc back au vert. Note « Nouveauté ». D-112 conservé en sécurité complémentaire.
+
 ### 09/12/2026 (suite) — BAT : blocage du dépôt du bon à tirer avant intégration des corrections (D-112)
 - **Demande opérateur** : éviter le rétro-pédalage — bloquer le dépôt/ouverture du bon à tirer tant que toutes les corrections (BAT1/BAT2, texte/couverture) ne sont pas cochées « intégrée ».
 - **Frontend** (`BatSection`) : récupère `bat_can_open`/`bat_convergence_missing` ; si non ouvrable, encadré ⛔ listant quoi régler (guide partagé `lib/batConvergenceGuide.ts`) et dépôt/ouverture masqués. Double sécurité : le backend refusait déjà l'ouverture (409).

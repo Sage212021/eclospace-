@@ -6,6 +6,7 @@ import { requirePermission, requireAnyPermission, requireAuth } from "../lib/per
 import { missingRequiredCorrectionPhases, missingRequiredCoverPhases, correctionCycleState } from "../lib/correctionCycle.js";
 import { closeCorrectionCycle, ensureOpenCorrectionCycle } from "../lib/correctionCycleEntity.js";
 import { isDeliverableRequired, hasStepDeliverable, DELIVERABLE_LABELS } from "../lib/stepDeliverables.js";
+import { checkBatConvergence } from "../lib/batConvergence.js";
 import { vc1State } from "../lib/startingProof.js";
 import { isOptionalDecisionStep, stepMode, missingRealizationFields, sanitizeRealizationData, OPTIONAL_STEP_LABELS, type OptionalStepCode } from "../lib/stepRealization.js";
 import { writeAuditLog } from "../lib/audit.js";
@@ -1414,6 +1415,7 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
       let bat: {
         bat_ready: boolean; bat_has_interior: boolean; bat_has_cover: boolean;
         bat_checklist_total: number; bat_checklist_blocking_remaining: number; bat_signed: boolean;
+        bat_convergence_missing: string[]; bat_can_open: boolean; bat_open: boolean;
       } | null = null;
       if (current?.code === "VALIDATION_BAT") {
         const latestBat = await prisma.batRecord.findFirst({
@@ -1424,6 +1426,10 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         const items = latestBat?.checklist?.items ?? [];
         const blockingRemaining = items.filter((i) => i.isBlocking && !i.checkedAt && !i.notApplicable).length;
         const signed = latestBat?.status === "signed";
+        // Un bon à tirer est-il déjà ouvert ? (un BAT actif existe, non annulé)
+        const batOpen = Boolean(latestBat && latestBat.status !== "cancelled");
+        // Convergence AMONT : ce qui doit être prêt AVANT d'ouvrir le bon à tirer.
+        const convergenceMissing = batOpen ? [] : await checkBatConvergence(id);
         bat = {
           bat_has_interior: Boolean(latestBat?.interiorVersionId),
           bat_has_cover: Boolean(latestBat?.coverVersionId),
@@ -1433,6 +1439,9 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
           // Prêt pour la 1re signature = bon à tirer signé (qui suppose déjà fichiers
           // déposés + points bloquants cochés, contrôlés à la signature du BAT).
           bat_ready: signed,
+          bat_convergence_missing: convergenceMissing,
+          bat_can_open: convergenceMissing.length === 0,
+          bat_open: batOpen,
         };
       }
 

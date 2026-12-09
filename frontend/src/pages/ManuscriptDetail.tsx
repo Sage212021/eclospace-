@@ -2334,6 +2334,16 @@ function StepAttachments({
   );
 }
 
+// Convergence amont du BAT : chaque élément manquant pour OUVRIR le bon à tirer,
+// traduit en consigne claire (quoi faire + où), pour l'infographe (D-111).
+const BAT_CONVERGENCE_GUIDE: Record<string, string> = {
+  isbn_metadonnees_incomplet: "ISBN, dépôt légal ou métadonnées incomplets — complétez la rubrique « ISBN, dépôt légal et métadonnées » (ISBN d'impression, dépôt légal, résumé + poids, et le Domaine/genre via « Modifier la fiche »).",
+  fiche_technique_incomplete: "Fiche technique de fabrication incomplète — renseignez le format, les pages, le papier intérieur, le papier couverture et la reliure dans « Fiche technique de fabrication ».",
+  dos_a_recalculer: "Le dos doit être recalculé — rouvrez la « Fiche technique de fabrication » et enregistrez-la (un changement de pages ou de papier impose ce recalcul).",
+  couverture_non_conforme_ou_sans_droits: "1re de couverture non finalisée — déposez la couverture, marquez-la techniquement conforme et renseignez l'origine des droits (rubrique Infographie / couverture).",
+  corrections_couverture_non_integrees: "Corrections de couverture non intégrées — intégrez (ou déclarez « non applicable » avec motif) les corrections de couverture retenues avant d'ouvrir le bon à tirer.",
+};
+
 // Étapes pilotées par le moteur de workflow générique (Ch. 4 §4.2), au-delà
 // de la décision éditoriale. La réécriture (Ch. 4 §4.3) est activée mais
 // facultative (décision opérateur du 04/07/2026) : le responsable de la
@@ -2569,9 +2579,21 @@ function GenericStepValidation({
       {/* État du BON À TIRER avant la 1re signature du BAT Final : fichier final
           (intérieur + couverture) + liste de contrôle + signature du bon à tirer.
           Tant que ce n'est pas prêt, la 1re signature est bloquée (demande 15/10). */}
+      {/* Convergence AMONT : ce qui doit être prêt AVANT de pouvoir ouvrir le bon
+          à tirer. Tant que la liste n'est pas vide, « Ouvrir le bon à tirer » est
+          refusé — on dit donc à l'infographe, en clair, quoi préparer (D-111). */}
+      {isBat && batState && batState.bat_open === false && (batState.bat_convergence_missing?.length ?? 0) > 0 && (
+        <div style={{ background: "var(--alert-soft)", color: "var(--alert)", border: "1px solid var(--alert)", borderRadius: 8, padding: "10px 13px", fontSize: 12.5, marginBottom: 12, lineHeight: 1.55 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠️ Le bon à tirer ne peut pas encore être ouvert — à préparer d'abord :</div>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {batState.bat_convergence_missing!.map((k) => <li key={k} style={{ marginBottom: 3 }}>{BAT_CONVERGENCE_GUIDE[k] ?? k}</li>)}
+          </ul>
+          <div style={{ marginTop: 6, fontStyle: "italic" }}>Une fois ces éléments prêts, revenez ici : « Ouvrir le bon à tirer » deviendra possible.</div>
+        </div>
+      )}
       {isBat && batState && batState.can_pre_validate && batState.bat_signed === false && (
         <div style={{ background: "var(--amber-soft, #F6E7D2)", border: "1px solid #E7C98A", color: "#5a4a10", borderRadius: 8, padding: "10px 13px", fontSize: 12.5, marginBottom: 12, lineHeight: 1.6 }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>À faire avant de valider : préparer le bon à tirer</div>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Suivi de la préparation du bon à tirer <span style={{ fontWeight: 400 }}>(ces voyants se cochent tout seuls — rien à cliquer ici)</span></div>
           <div>{batState.bat_has_interior ? "✅" : "⬜"} Fichier intérieur (texte) déposé</div>
           <div>{batState.bat_has_cover ? "✅" : "⬜"} Fichier couverture déposé</div>
           <div>{(batState.bat_checklist_blocking_remaining ?? 1) === 0 && (batState.bat_checklist_total ?? 0) > 0 ? "✅" : "⬜"} Liste de contrôle cochée{(batState.bat_checklist_total ?? 0) > 0 ? ` (${(batState.bat_checklist_total ?? 0) - (batState.bat_checklist_blocking_remaining ?? 0)}/${batState.bat_checklist_total} points essentiels)` : ""}</div>

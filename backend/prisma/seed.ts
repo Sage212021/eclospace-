@@ -1628,6 +1628,14 @@ async function main() {
       departmentCodes: ["MKT", "COM", "DG"],
     },
     {
+      slug: "2026-12-bat-message-amont-explicite",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : on vous dit enfin CE QUI manque pour ouvrir le bon à tirer",
+      body: "Fini le message mystérieux « éléments amont manquants ». À l'étape BAT Final, tant que le bon à tirer ne peut pas être ouvert, un encadré liste désormais en CLAIR ce qu'il reste à préparer, avec l'endroit où agir : ISBN / dépôt légal / métadonnées (dont le Domaine via « Modifier la fiche »), fiche technique de fabrication (format, pages, papier, reliure), dos à recalculer, 1re de couverture conforme + droits renseignés, corrections de couverture à intégrer. Une fois ces éléments prêts, « Ouvrir le bon à tirer » devient possible. Et les 4 petits voyants « À faire avant de valider » sont désormais clairement indiqués comme automatiques (ils se cochent tout seuls au fil de votre travail — rien à cliquer dessus).",
+      permissionModules: ["bat", "production"],
+      departmentCodes: ["INFOG", "CQ", "MAQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-bat-depot-direct-dans-bon-a-tirer",
       version: "2026.12",
       title: "Nouveauté — BAT Final : déposer l'intérieur et la couverture directement dans le bon à tirer",

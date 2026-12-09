@@ -696,6 +696,10 @@ export interface BatValidationState {
   bat_checklist_total?: number;
   bat_checklist_blocking_remaining?: number;
   bat_signed?: boolean;
+  // Convergence amont : éléments requis AVANT d'ouvrir le bon à tirer.
+  bat_convergence_missing?: string[];
+  bat_can_open?: boolean;
+  bat_open?: boolean;
 }
 export function getBatValidationState(manuscriptId: string) {
   return request<BatValidationState>(`/api/v1/manuscripts/${manuscriptId}/bat-validation-state`);

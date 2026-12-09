@@ -2341,7 +2341,7 @@ const BAT_CONVERGENCE_GUIDE: Record<string, string> = {
   fiche_technique_incomplete: "Fiche technique de fabrication incomplète — renseignez le format, les pages, le papier intérieur, le papier couverture et la reliure dans « Fiche technique de fabrication ».",
   dos_a_recalculer: "Le dos doit être recalculé — rouvrez la « Fiche technique de fabrication » et enregistrez-la (un changement de pages ou de papier impose ce recalcul).",
   couverture_non_conforme_ou_sans_droits: "1re de couverture non finalisée — déposez la couverture, marquez-la techniquement conforme et renseignez l'origine des droits (rubrique Infographie / couverture).",
-  corrections_couverture_non_integrees: "Corrections de couverture non intégrées — intégrez (ou déclarez « non applicable » avec motif) les corrections de couverture retenues avant d'ouvrir le bon à tirer.",
+  corrections_couverture_non_integrees: "Corrections de couverture pas encore « soldées » — ouvrez « Mes intégrations & corrections » (intégration de la couverture de cet ouvrage) et marquez CHAQUE correction retenue comme « intégrée » (ou « non applicable » avec motif), puis clôturez l'intégration. ⚠️ Déposer le fichier de couverture corrigée ne suffit pas : il faut cocher chaque correction comme faite.",
 };
 
 // Étapes pilotées par le moteur de workflow générique (Ch. 4 §4.2), au-delà

@@ -283,10 +283,12 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     const before = await prisma.manuscript.findUnique({ where: { manuscriptNumber: num }, select: { id: true } });
     expect(before).toBeTruthy();
     // On simule une base où l'ouvrage n'a pas été créé : on écarte la fiche
-    // existante de la recherche de la légende (num + ISBN rendus introuvables).
+    // existante de la recherche de la légende (num + ISBN + TITRE rendus
+    // introuvables — le titre aussi, car la légende retrouve désormais la fiche
+    // par le titre via `matchTitle`).
     const stamp = Date.now();
     await prisma.isbn.updateMany({ where: { manuscriptId: before!.id }, data: { isbn13: `TMP-TEST-${stamp}` } });
-    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: `${num}-OLD-${stamp}` } });
+    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: `${num}-OLD-${stamp}`, title: `__ABSENT__${stamp}` } });
 
     const stats = await applyCatalogueLegends(prisma);
     expect(stats.created).toBeGreaterThanOrEqual(1);
@@ -313,12 +315,64 @@ describe("catalogue — légendes bilingues (D-068)", () => {
     expect(count).toBe(1);
 
     // Nettoyage : on supprime la fiche recréée et on restaure l'originale
-    // (num + ISBN), pour ne laisser aucun doublon dans la base de test partagée.
+    // (num + ISBN + titre), pour ne laisser aucun doublon dans la base de test partagée.
     const created = await prisma.manuscript.findUniqueOrThrow({ where: { manuscriptNumber: num }, select: { id: true } });
     await prisma.isbn.deleteMany({ where: { manuscriptId: created.id } });
     await prisma.workContributor.deleteMany({ where: { manuscriptId: created.id } });
     await prisma.manuscript.delete({ where: { id: created.id } });
-    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: num } });
+    await prisma.manuscript.update({ where: { id: before!.id }, data: { manuscriptNumber: num, title: "Le Glas" } });
     await prisma.isbn.updateMany({ where: { manuscriptId: before!.id }, data: { isbn13: "9789956079384" } });
+  }, 60000);
+
+  // D-114 (signalé le 10/12/2026) : un manuscrit de PRODUCTION préexistant (réf.
+  // MS-…, ISBN provisoire, sans résumé) portant le MÊME TITRE qu'une légende
+  // `createIfMissing` doit RECEVOIR la légende (résumé FR/EN, auteur, ISBN officiel
+  // affiché) grâce à `matchTitle` — pour que son partage porte enfin le résumé.
+  // L'ISBN officiel déjà détenu par la fiche de fonds ne doit NI être réutilisé NI
+  // faire planter l'application (garde « ISBN jamais réutilisé »). Reproduit « Les
+  // Mains dans le Cambouis » (MS-2026-0145) partagé sans légende.
+  it("matchTitle : la légende se pose sur le vrai manuscrit de production (même titre)", async () => {
+    const status = await prisma.workflowStatus.findFirstOrThrow({ orderBy: { stepOrder: "asc" } });
+    const adminId = (await prisma.user.findFirstOrThrow({ where: { username: "admin" } })).id;
+    const ref = "MS-2026-0145";
+    await prisma.isbn.deleteMany({ where: { manuscript: { manuscriptNumber: ref } } });
+    await prisma.manuscript.deleteMany({ where: { manuscriptNumber: ref } });
+    const prod = await prisma.manuscript.create({
+      data: {
+        manuscriptNumber: ref,
+        title: "les mains dans le cambouis", // titre saisi par l'opérateur (casse quelconque)
+        language: "fr",
+        statusId: status.id,
+        ownerId: adminId,
+        receivedAt: new Date(),
+        createdBy: adminId,
+        updatedBy: adminId,
+        isbns: { create: { isbn13: `PROV-${ref}`, format: "print", status: "assigned", assignedAt: new Date() } },
+      },
+    });
+    expect(prod.summary).toBeNull();
+
+    await applyCatalogueLegends(prisma);
+
+    const after = await prisma.manuscript.findUniqueOrThrow({
+      where: { manuscriptNumber: ref },
+      include: { isbns: true },
+    });
+    // La légende s'est posée sur LE manuscrit de production (pas sur un doublon).
+    expect(after.title).toBe("Les Mains dans le Cambouis");
+    expect(after.legendAuthor).toBe("Jean-Marie Mollo Olinga");
+    expect(after.legendIsbn).toBe("978-9956-0-7848-6");
+    expect((after.summary ?? "").length).toBeGreaterThan(0);
+    expect((after.summaryEn ?? "").length).toBeGreaterThan(0);
+    // « ISBN jamais réutilisé » : l'ISBN officiel reste sur la fiche de fonds ;
+    // le manuscrit de production conserve son ISBN provisoire (pas de crash).
+    const official = await prisma.isbn.findFirst({ where: { isbn13: "9789956078486" } });
+    expect(official).toBeTruthy();
+    expect(official!.manuscriptId).not.toBe(after.id);
+    expect(after.isbns.some((i) => i.isbn13 === `PROV-${ref}`)).toBe(true);
+
+    // Nettoyage (base de test partagée).
+    await prisma.isbn.deleteMany({ where: { manuscriptId: after.id } });
+    await prisma.manuscript.delete({ where: { id: after.id } });
   }, 60000);
 });

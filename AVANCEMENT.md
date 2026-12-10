@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 10/12/2026 — Catalogue : le résumé suit l'ouvrage au partage (rattachement par le titre) (D-114)
+- **Signalement opérateur** : partage de « Les Mains dans le Cambouis » → carte vide (Auteur « — », ISBN provisoire PROV-MS-2026-0145, sans résumé), alors que la légende (auteur, ISBN officiel, résumé FR+EN) avait bien été transmise dans le docx D-110.
+- **Diagnostic** : l'ouvrage existait DÉJÀ en production sous une fiche distincte (réf. MS-2026-0145, ISBN provisoire) ; la légende, cherchée par `num`/ISBN seulement, visait une autre fiche (fonds LG-CAT-0119) → elle ne se posait pas sur la fiche partagée. La carte de partage affiche bien le résumé quand il est présent — il était juste sur la mauvaise fiche.
+- **Correctif** (`catalogueLegends.ts`) : `matchTitle: true` ajouté aux 8 entrées du dernier lot (LG-CAT-0114…0121) → la légende retrouve l'ouvrage par son titre normalisé ; `matchNums: ["MS-2026-0145"]` pour « Les Mains dans le Cambouis ». La garde « ISBN jamais réutilisé » évite tout crash (l'ISBN officiel reste sur la fiche de fonds, `legendIsbn` affiche l'officiel). **Pas de fusion automatique** (réservée à l'opérateur ; `POST /manuscripts/:id/merge` tracé + réversible si doublon).
+- Vérifs : `catalogue-legend` 27/27 (nouveau cas production même-titre + test « Le Glas » ajusté). tsc back au vert. Note « Nouveauté » (communication ; MKT/COM/DG).
+- **À confirmer par l'opérateur** : combien de fiches « Les Mains dans le Cambouis » apparaissent au catalogue (1 ou 2 ?) et laquelle porte la couverture — pour décider d'une fusion éventuelle.
+
 ### 09/12/2026 (suite) — Intégration couverture : bloquer le retour tant que les corrections ne sont pas cochées (D-113)
 - **Précision opérateur** (après D-112, mal ciblé) : le garde-fou doit être DANS l'étape « intégration de correction » — l'infographe ne dépose son retour que s'il a coché les corrections du tour.
 - **Backend** (`correction-cycle/:phase`) : verrou d'intégration généralisé aux retours couverture — `couverture_integration_1` ↔ anomalies couverture BAT1, `couverture_finale` ↔ BAT2. Refus (409 `integration_incomplete`) tant que des corrections retenues restent non soldées. Texte (`integration_finale`) inchangé ; `integration_1` non gardé (hors demande).

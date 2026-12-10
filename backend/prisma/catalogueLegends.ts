@@ -345,6 +345,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0114 (nouvel ouvrage). Préface de James Elong Lobe.
     num: "LG-CAT-0114",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Les amis de l'inhumanité, suivi du clairaudient",
     author: "Christian Mouandjo Ebongue",
     isbn: "9789956079575",
@@ -368,6 +369,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0115 (nouvel ouvrage). Pièce théâtrale.
     num: "LG-CAT-0115",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Les Étrangers",
     author: "Larmahi Zamedjo",
     isbn: "9789956079506",
@@ -392,6 +394,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // historique (Association Culturelle Guiziga — A.C.GUI).
     num: "LG-CAT-0116",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Les Racines",
     author: "Djallo Minima",
     isbn: "9789956363087",
@@ -416,6 +419,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // « Bibliothèque interdite ».
     num: "LG-CAT-0117",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Le Glas",
     author: "Constance Koah",
     isbn: "9789956079384",
@@ -511,6 +515,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0118 (nouvel ouvrage).
     num: "LG-CAT-0118",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "L'Autre Maison, l'épreuve silencieuse",
     author: "Hermine Dougwa Ngouoko",
     isbn: "9789956079681",
@@ -531,6 +536,8 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Ndjana, postface du Pr Bertrand Begoumenie.
     num: "LG-CAT-0119",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
+    matchNums: ["MS-2026-0145"], // référence exacte du manuscrit de production signalé par l'opérateur
     title: "Les Mains dans le Cambouis",
     author: "Jean-Marie Mollo Olinga",
     isbn: "9789956078486",
@@ -552,6 +559,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0120 (nouvel ouvrage). Recueil de proverbes Eton.
     num: "LG-CAT-0120",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "Minkana mi Iton",
     author: "Commandant Mvondo Charles",
     isbn: "9789956078325",
@@ -569,6 +577,7 @@ export const catalogueLegends: CatalogueLegend[] = [
     // Fiche au seed : LG-CAT-0121 (nouvel ouvrage). Lycée de Meki-Mebodo.
     num: "LG-CAT-0121",
     createIfMissing: true,
+    matchTitle: true, // retrouve la fiche existante du fonds (réf. MS-… / ISBN provisoire) par le titre
     title: "L'Élève fatal",
     author: "Rosario Nga",
     isbn: "9789956078516",

@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-catalogue-partage-legende-par-titre",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : le résumé suit toujours l'ouvrage au partage (rattachement par le titre)",
+      body: "Quand vous partagez un ouvrage du catalogue, sa carte emporte désormais le RÉSUMÉ, l'AUTEUR et l'ISBN officiel même si le livre avait déjà été saisi en production sous une fiche différente. Explication simple : pour certains nouveaux ouvrages, la fiche créée au moment de la saisie (référence « MS-… », ISBN encore provisoire) n'était pas la même que la fiche portant la légende ; du coup, en partageant, la carte sortait vide (« Auteur : — », ISBN provisoire, sans résumé). Désormais la légende retrouve l'ouvrage PAR SON TITRE et s'y pose automatiquement — le partage porte la légende complète. Concerne les derniers ouvrages ajoutés, dont « Les Mains dans le Cambouis » (Jean-Marie Mollo Olinga). Si un même titre apparaît EN DOUBLE dans le catalogue, signalez-le : on fusionne les deux fiches en une seule (l'opération est tracée et réversible).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-travaux-production-filtre-colonne",
       version: "2026.12",
       title: "Nouveauté — Mes travaux de production : cliquez un chiffre pour voir les ouvrages de cette colonne",

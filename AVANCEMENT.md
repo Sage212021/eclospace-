@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 11/12/2026 — Proforma : la TVA choisie s'affiche enfin sur le document (D-115)
+- **Signalement M. Moustapha** : « la TVA ne s'affiche pas » — sur une proforma de bon de commande, le document montrait toujours « TVA 0 % » même après avoir sélectionné 19,25 % à l'écran.
+- **Cause** : `BillingOrdersSection.proforma()` reprenait `o.tax_rate` (taux du brouillon = 0) au lieu du taux choisi `getTax(o)` (override écran), contrairement à l'aperçu et à « Établir la facture ».
+- **Correctif** (frontend seul) : `proforma()` utilise `tv = getTax(o)`, recalcule TVA (`HT × tv`) et Total TTC (`HT × (1 + tv/100)`), pose `taxRate = tv` par ligne. Le PDF affiche alors « TVA 19,25 % » + montant exact. Aucune régression à TVA 0 % (livres). tsc front au vert.
+- **Point finance signalé à la DAF** (non modifié sans validation) : si une retenue à la source coexiste avec une TVA, le N.A.P vaut aujourd'hui `HT − retenue` (règle posée en contexte exonéré) ; avec TVA il devrait valoir `TTC − retenue`. Touche le cœur financier immuable (encours/plafond) → à valider avant changement.
+- Note « Nouveauté » (finance/commercial ; FIN/COM/MKT/DG).
+
 ### 10/12/2026 — Catalogue : le résumé suit l'ouvrage au partage (rattachement par le titre) (D-114)
 - **Signalement opérateur** : partage de « Les Mains dans le Cambouis » → carte vide (Auteur « — », ISBN provisoire PROV-MS-2026-0145, sans résumé), alors que la légende (auteur, ISBN officiel, résumé FR+EN) avait bien été transmise dans le docx D-110.
 - **Diagnostic** : l'ouvrage existait DÉJÀ en production sous une fiche distincte (réf. MS-2026-0145, ISBN provisoire) ; la légende, cherchée par `num`/ISBN seulement, visait une autre fiche (fonds LG-CAT-0119) → elle ne se posait pas sur la fiche partagée. La carte de partage affiche bien le résumé quand il est présent — il était juste sur la mauvaise fiche.

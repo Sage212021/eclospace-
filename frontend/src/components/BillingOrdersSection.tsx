@@ -322,7 +322,13 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
   // Proforma : document préparatoire NON fiscal, imprimé à la volée depuis la
   // commande (ne consomme pas la numérotation légale des factures).
   function proforma(o: BillingOrder) {
-    const tax = Math.round((o.amount_ht * o.tax_rate) / 100 * 100) / 100;
+    // TVA : on reprend le taux CHOISI à l'écran (sélecteur TVA / override DAF) et
+    // non le seul taux du brouillon — sinon la proforma afficherait « TVA 0 % »
+    // alors que l'utilisateur vient de régler 19,25 %. Même logique que l'aperçu
+    // et que « Établir la facture » (getTax). Le TTC se recalcule sur le HT.
+    const tv = getTax(o);
+    const tax = Math.round((o.amount_ht * tv) / 100 * 100) / 100;
+    const grossTtc = Math.round(o.amount_ht * (1 + tv / 100) * 100) / 100;
     const d = getRemise(o.id);
     const factor = 1 - d / 100;
     // Reprend TOUTES les lignes saisies (ouvrages / éléments « Autre ») pour que
@@ -336,10 +342,10 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
             description: l.description,
             quantity: l.quantity,
             unitPrice: String(l.unit_price_ht),
-            taxRate: String(o.tax_rate),
+            taxRate: String(tv),
             lineTotal: String(l.line_total),
           }))
-        : [{ id: "1", description: o.label, quantity: 1, unitPrice: String(o.amount_ht), taxRate: String(o.tax_rate), lineTotal: String(o.amount_ht) }];
+        : [{ id: "1", description: o.label, quantity: 1, unitPrice: String(o.amount_ht), taxRate: String(tv), lineTotal: String(o.amount_ht) }];
     const doc: InvoiceDetail = {
       id: "proforma",
       invoiceNumber: `PRO-${o.reference}`,
@@ -349,7 +355,7 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
       totalHt: String(Math.round(o.amount_ht * factor * 100) / 100),
       totalTax: String(Math.round(tax * factor * 100) / 100),
       discountPct: String(d),
-      totalTtc: String(Math.round(o.amount_ttc * factor * 100) / 100),
+      totalTtc: String(Math.round(grossTtc * factor * 100) / 100),
       withholdingRatePct: String(getWithholding(o.id)),
       dueDate: null,
       createdAt: new Date().toISOString(),

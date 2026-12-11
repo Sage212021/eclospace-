@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-proforma-tva-choisie-saffiche",
+      version: "2026.12",
+      title: "Nouveauté — Proforma : la TVA que vous réglez s'affiche bien sur le document",
+      body: "Sur un bon de commande, quand vous choisissez la TVA à l'écran (le sélecteur « TVA 0 % / 19,25 % » ou le champ libre), la facture PROFORMA (bouton « Proforma (PDF) ») reprend maintenant CE taux-là. Avant, la proforma affichait toujours « TVA 0 % » même si vous veniez de sélectionner 19,25 % — elle reprenait par erreur le taux du brouillon, pas celui que vous veniez de choisir. Désormais le taux, le montant de TVA et le Total TTC de la proforma correspondent exactement à ce qui est affiché à l'écran et à ce qui figurera sur la facture définitive. (Rappel : pour les livres, la TVA reste 0 % — c'est normal ; le 19,25 % concerne les prestations/articles taxables.)",
+      permissionModules: ["finance", "commercial"],
+      departmentCodes: ["FIN", "COM", "MKT", "DG"],
+    },
+    {
       slug: "2026-12-catalogue-partage-legende-par-titre",
       version: "2026.12",
       title: "Nouveauté — Catalogue : le résumé suit toujours l'ouvrage au partage (rattachement par le titre)",

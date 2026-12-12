@@ -9,7 +9,7 @@ import { buildCorrectionMethodText } from "./correctionProfile.js";
 import { segmentForReview, runAnomalySweep, SEGMENT_CHARS } from "./correctionSweep.js";
 import { withThinking } from "./aiThinking.js";
 import { sanitizeEditorialReport } from "./reportSanitizer.js";
-import { parseAnomaliesJson, ANOMALY_EXTRACTION_SYSTEM, anomalyExtractionUser } from "./correctionAnomalies.js";
+import { parseAnomaliesJson, ANOMALY_EXTRACTION_SYSTEM, anomalyExtractionUser, splitReportForExtraction, mergeAnomalyLists, reportLooksLikeItHasAnomalies, type ParsedAnomaly } from "./correctionAnomalies.js";
 
 // Moteur de relecture assistée (Lot IA-1). Orchestration : préparer le manuscrit,
 // appeler Claude AU NOM du relecteur d'Éclosion, générer le rapport .docx, le
@@ -1505,7 +1505,11 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // Persiste le rapport livré SUR LE JOB tout de suite (même en cours) : si le
     // processus d'arrière-plan est recyclé avant la conclusion, le balayage saura
     // que le lancement a bien livré et le marquera « terminé » (et non bloqué).
-    await prisma.aiReadingJob.update({ where: { id: jobId }, data: { producedDocumentIds: producedIds, progressAt: new Date() } }).catch(() => {});
+    // Le TEXTE du rapport est lui aussi enregistré dès maintenant : sans lui, une
+    // relecture conclue par le balayage (conteneur recyclé pendant la longue
+    // génération du manuscrit corrigé) n'avait plus de rapport exploitable et
+    // ses anomalies ne pouvaient jamais être récupérées (cas du texte BAT1).
+    await prisma.aiReadingJob.update({ where: { id: jobId }, data: { producedDocumentIds: producedIds, progressAt: new Date(), reportText } }).catch(() => {});
     // Comparaison avant/après (réécriture) : on conserve le texte source analysé
     // et le texte réécrit proposé pour l'afficher côte à côte.
     let comparisonSource: string | null = null;
@@ -1522,41 +1526,19 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // n'invalide JAMAIS le job ni le rapport (le rapport reste le livrable).
     if (reportText && (params.workType === "correction_1" || params.workType === "correction_2" || params.workType === "couverture")) {
       try {
-        const ex = await client.messages.create({
-          model: modelId,
-          // Sortie large : un rapport de correction texte peut lister des
-          // DIZAINES d'anomalies (contrairement à la couverture). Une limite
-          // trop basse tronquait le JSON → aucune fiche. Le parseur tolère en
-          // plus la troncature (récupère les fiches complètes).
-          max_tokens: REPORT_MAX_TOKENS,
-          system: ANOMALY_EXTRACTION_SYSTEM,
-          messages: [{ role: "user", content: anomalyExtractionUser(reportText) }],
-        });
-        totalInput += ex.usage.input_tokens;
-        totalOutput += ex.usage.output_tokens;
-        const exText = ex.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
-        const anomalies = parseAnomaliesJson(exText);
-        if (anomalies.length) {
-          await prisma.correctionAnomaly.createMany({
-            data: anomalies.map((a, i) => ({
-              jobId: job.id,
-              manuscriptId: manuscript.id,
-              number: i + 1,
-              severity: a.severity,
-              face: a.face,
-              location: a.location,
-              element: a.element,
-              observation: a.observation,
-              proposal: a.proposal,
-              justification: a.justification,
-            })),
-          });
-        }
+        // Extraction PAR TRANCHES (un rapport de texte peut lister des dizaines
+        // d'anomalies : en un seul bloc, le JSON dépassait la limite de sortie).
+        const ex = await extractAnomaliesFromReport(client, modelId, reportText);
+        totalInput += ex.inputTokens;
+        totalOutput += ex.outputTokens;
+        if (ex.anomalies.length) await saveAnomalies(job.id, manuscript.id, ex.anomalies);
         // Battement : l'extraction a pu prendre du temps, on rafraîchit le
         // horodatage d'avancement pour ne pas être déclaré « interrompu ».
         await prisma.aiReadingJob.update({ where: { id: jobId }, data: { progressAt: new Date() } }).catch(() => {});
-      } catch {
-        /* extraction best-effort : on garde le rapport, sans fiches d'anomalies */
+      } catch (e) {
+        // Best-effort : le rapport reste le livrable. L'échec est JOURNALISÉ, et
+        // la réparation automatique (ouverture du panneau des anomalies) retentera.
+        console.error(`[anomalies] extraction échouée pour le job ${jobId} :`, e instanceof Error ? e.message : e);
       }
     }
 
@@ -1725,38 +1707,157 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
   }
 }
 
+// — Fiches d'anomalies : extraction, sauvegarde, rattrapage automatique —
+
+type AnthropicClient = InstanceType<typeof Anthropic>;
+
+// Convertit un rapport rédigé en fiches, TRANCHE PAR TRANCHE (chaque tranche
+// a son propre appel, avec un nouvel essai en cas d'échec réseau), puis
+// fusionne sans doublon. Lève une erreur explicite si AUCUNE tranche n'a pu
+// être lue alors que le rapport contient manifestement des anomalies.
+export async function extractAnomaliesFromReport(
+  client: AnthropicClient,
+  model: string,
+  reportText: string,
+): Promise<{ anomalies: ParsedAnomaly[]; inputTokens: number; outputTokens: number; failedChunks: number; chunks: number }> {
+  const chunks = splitReportForExtraction(reportText);
+  const lists: ParsedAnomaly[][] = [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let failedChunks = 0;
+  let lastError: unknown = null;
+  for (const chunk of chunks) {
+    let done = false;
+    for (let attempt = 1; attempt <= 2 && !done; attempt++) {
+      try {
+        const ex = await client.messages.create({
+          model,
+          max_tokens: REPORT_MAX_TOKENS,
+          system: ANOMALY_EXTRACTION_SYSTEM,
+          messages: [{ role: "user", content: anomalyExtractionUser(chunk) }],
+        });
+        inputTokens += ex.usage.input_tokens;
+        outputTokens += ex.usage.output_tokens;
+        const exText = ex.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
+        lists.push(parseAnomaliesJson(exText));
+        done = true;
+      } catch (e) {
+        lastError = e;
+        if (attempt === 1) await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    if (!done) failedChunks += 1;
+  }
+  const anomalies = mergeAnomalyLists(lists);
+  if (!anomalies.length && failedChunks > 0 && reportLooksLikeItHasAnomalies(reportText)) {
+    const why = lastError instanceof Error ? lastError.message : String(lastError ?? "inconnue");
+    throw new AiRunError("extraction_failed", `Lecture des anomalies du rapport impossible (${failedChunks}/${chunks.length} partie(s) en échec) : ${why}`);
+  }
+  return { anomalies, inputTokens, outputTokens, failedChunks, chunks: chunks.length };
+}
+
+async function saveAnomalies(jobId: string, manuscriptId: string, anomalies: ParsedAnomaly[]): Promise<void> {
+  await prisma.correctionAnomaly.createMany({
+    data: anomalies.map((a, i) => ({
+      jobId, manuscriptId, number: i + 1,
+      severity: a.severity, face: a.face, location: a.location, element: a.element,
+      observation: a.observation, proposal: a.proposal, justification: a.justification,
+    })),
+  });
+}
+
+// Retrouve le texte du rapport d'une relecture terminée : sur le job s'il a été
+// enregistré, sinon dans le RAPPORT .docx livré (GED) — cas des relectures
+// conclues par le balayage avant l'enregistrement du texte. Le texte retrouvé
+// est remis sur le job pour les fois suivantes.
+async function recoverReportText(job: { id: string; reportText: string | null; producedDocumentIds: unknown }): Promise<string | null> {
+  if (job.reportText && job.reportText.trim()) return job.reportText;
+  const ids = Array.isArray(job.producedDocumentIds) ? (job.producedDocumentIds as string[]) : [];
+  if (!ids.length) return null;
+  const version = await prisma.documentVersion.findFirst({ where: { documentId: ids[0] }, orderBy: { versionNumber: "desc" } });
+  if (!version) return null;
+  const { readStoredFileOrNull } = await import("./storage.js");
+  const buffer = await readStoredFileOrNull(version.filePath);
+  if (!buffer) return null;
+  const text = (await docxToTextRobust(buffer)).trim();
+  if (!text) return null;
+  await prisma.aiReadingJob.update({ where: { id: job.id }, data: { reportText: text } }).catch(() => {});
+  return text;
+}
+
+export type AnomalyRepairOutcome = { created: number; skipped: boolean; reason?: "deja_faites" | "type_non_concerne" | "rapport_introuvable" | "aucune_anomalie" };
+
 // (Re)construit les fiches d'anomalies d'un job DÉJÀ terminé à partir de son
-// rapport (utile pour les relectures lancées avant le Lot 3). Idempotent et NON
-// destructif : si le job a déjà des anomalies, on ne réextrait pas (on ne perd
-// jamais les décisions humaines déjà prises).
-export async function extractAnomaliesForJob(jobId: string): Promise<{ created: number; skipped: boolean }> {
+// rapport. Idempotent et NON destructif : si le job a déjà des anomalies, on ne
+// réextrait pas (on ne perd jamais les décisions humaines déjà prises).
+export async function extractAnomaliesForJob(jobId: string): Promise<AnomalyRepairOutcome> {
   const job = await prisma.aiReadingJob.findUnique({ where: { id: jobId } });
   if (!job) throw new AiRunError("not_found", "Relecture introuvable.");
-  if (!job.reportText || !(job.workType === "correction_1" || job.workType === "correction_2" || job.workType === "couverture")) {
-    return { created: 0, skipped: true };
+  if (!(job.workType === "correction_1" || job.workType === "correction_2" || job.workType === "couverture")) {
+    return { created: 0, skipped: true, reason: "type_non_concerne" };
   }
   const existing = await prisma.correctionAnomaly.count({ where: { jobId } });
-  if (existing > 0) return { created: existing, skipped: true };
+  if (existing > 0) return { created: existing, skipped: true, reason: "deja_faites" };
+  const reportText = await recoverReportText(job);
+  if (!reportText) return { created: 0, skipped: true, reason: "rapport_introuvable" };
 
   const cfg = await loadConfig();
   const apiKey = readApiKey(cfg);
   if (!cfg.enabled || !apiKey) throw new AiRunError("ai_disabled", "L'IA éditoriale est désactivée ou sans clé.");
   const client = new Anthropic({ apiKey });
-  const ex = await client.messages.create({
-    model: job.model,
-    max_tokens: REPORT_MAX_TOKENS,
-    system: ANOMALY_EXTRACTION_SYSTEM,
-    messages: [{ role: "user", content: anomalyExtractionUser(job.reportText) }],
+  const ex = await extractAnomaliesFromReport(client, job.model, reportText);
+  if (!ex.anomalies.length) return { created: 0, skipped: false, reason: "aucune_anomalie" };
+  // Re-vérification juste avant l'écriture : un autre rattrapage a pu passer
+  // pendant l'extraction (pas de doublons).
+  if ((await prisma.correctionAnomaly.count({ where: { jobId } })) > 0) return { created: 0, skipped: true, reason: "deja_faites" };
+  await saveAnomalies(jobId, job.manuscriptId, ex.anomalies);
+  return { created: ex.anomalies.length, skipped: false };
+}
+
+// RATTRAPAGE AUTOMATIQUE : relance, en arrière-plan, l'extraction des
+// relectures terminées (texte ET couverture) qui n'ont encore AUCUNE fiche.
+// Appelé à l'ouverture du panneau des anomalies et après la conclusion d'une
+// relecture par le balayage — l'opérateur n'a plus à cliquer. Un même job
+// n'est pas retenté plus d'une fois toutes les 10 minutes (coût maîtrisé).
+const REPAIR_COOLDOWN_MS = 10 * 60 * 1000;
+const repairAttempts = new Map<string, number>();
+const repairRunning = new Set<string>();
+
+export function isAnomalyRepairRunning(jobId: string): boolean {
+  return repairRunning.has(jobId);
+}
+
+export function queueAnomalyRepair(jobId: string): boolean {
+  const now = Date.now();
+  if (repairRunning.has(jobId)) return true;
+  const last = repairAttempts.get(jobId);
+  if (last && now - last < REPAIR_COOLDOWN_MS) return false;
+  repairAttempts.set(jobId, now);
+  repairRunning.add(jobId);
+  void extractAnomaliesForJob(jobId)
+    .then((r) => {
+      // Rien à extraire (rapport sans anomalie) ou rapport introuvable : inutile
+      // de retenter à chaque ouverture du panneau (coût), jusqu'au redémarrage.
+      if (r.reason === "aucune_anomalie" || r.reason === "rapport_introuvable") repairAttempts.set(jobId, Number.POSITIVE_INFINITY);
+    })
+    .catch((e) => console.error(`[anomalies] rattrapage échoué pour le job ${jobId} :`, e instanceof Error ? e.message : e))
+    .finally(() => repairRunning.delete(jobId));
+  return true;
+}
+
+// Renvoie les jobs terminés SANS fiche d'un ouvrage et lance leur rattrapage.
+// Résultat : nombre de relectures en cours de récupération.
+export async function autoRepairMissingAnomalies(manuscriptId: string): Promise<number> {
+  const jobs = await prisma.aiReadingJob.findMany({
+    where: {
+      manuscriptId,
+      status: "termine",
+      workType: { in: ["correction_1", "correction_2", "couverture"] },
+      anomalies: { none: {} },
+    },
+    select: { id: true },
   });
-  const exText = ex.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
-  const anomalies = parseAnomaliesJson(exText);
-  if (!anomalies.length) return { created: 0, skipped: false };
-  await prisma.correctionAnomaly.createMany({
-    data: anomalies.map((a, i) => ({
-      jobId, manuscriptId: job.manuscriptId, number: i + 1,
-      severity: a.severity, face: a.face, location: a.location, element: a.element,
-      observation: a.observation, proposal: a.proposal, justification: a.justification,
-    })),
-  });
-  return { created: anomalies.length, skipped: false };
+  let running = 0;
+  for (const j of jobs) if (queueAnomalyRepair(j.id)) running += 1;
+  return running;
 }

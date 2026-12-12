@@ -1455,7 +1455,7 @@ export interface CorrectionAnomaly {
 export interface AnomalySummary { total: number; a_traiter: number; acceptee: number; modifiee: number; rejetee: number; a_verifier: number; }
 export interface AnomalyIntegration { a_integrer: number; integree: number; a_revoir: number; non_applicable: number; }
 export function getCorrectionAnomalies(manuscriptId: string) {
-  return request<{ summary: AnomalySummary; integration: AnomalyIntegration; anomalies: CorrectionAnomaly[] }>(`/api/v1/manuscripts/${manuscriptId}/correction-anomalies`);
+  return request<{ summary: AnomalySummary; integration: AnomalyIntegration; anomalies: CorrectionAnomaly[]; repairing?: number }>(`/api/v1/manuscripts/${manuscriptId}/correction-anomalies`);
 }
 export function decideCorrectionAnomaly(id: string, input: { status: string; resolution_note?: string | null }) {
   return request<{ ok: boolean }>(`/api/v1/correction-anomalies/${id}`, { method: "PATCH", body: JSON.stringify(input) });
@@ -1486,7 +1486,7 @@ export function extractAnomalies(jobId: string) {
 // Rattrapage : (re)génère les anomalies manquantes de toutes les relectures
 // terminées d'un ouvrage (corrections livrées sans anomalies). Idempotent.
 export function backfillCorrectionAnomalies(manuscriptId: string) {
-  return request<{ jobs: number; repaired: number; created: number }>(`/api/v1/manuscripts/${manuscriptId}/correction-anomalies/backfill`, { method: "POST" });
+  return request<{ jobs: number; repaired: number; created: number; problems?: string[] }>(`/api/v1/manuscripts/${manuscriptId}/correction-anomalies/backfill`, { method: "POST" });
 }
 // Paramétrage éditable des grilles de correction (admin éditorial).
 export interface CorrectionControlPointView { id: string; label: string; defaultSeverity: string; displayOrder: number; isActive: boolean; }

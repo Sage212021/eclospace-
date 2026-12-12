@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCorrectionAnomalies, decideCorrectionAnomaly, integrateCorrectionAnomaly, backfillCorrectionAnomalies, type CorrectionAnomaly, type AnomalySummary } from "../api/client";
 
 // Lot 3 en DEUX temps.
@@ -55,11 +55,25 @@ export function CorrectionAnomaliesPanel({
   const [backfilling, setBackfilling] = useState(false);
   const [backfillMsg, setBackfillMsg] = useState<string | null>(null);
 
+  // Récupération AUTOMATIQUE côté serveur : si des relectures terminées n'ont
+  // pas encore leurs fiches (souvent le texte BAT1/BAT2), le serveur les
+  // récupère en arrière-plan ; l'écran se rafraîchit seul jusqu'à leur arrivée.
+  const [repairing, setRepairing] = useState(0);
+  const pollRef = useRef(0);
   const load = () =>
     getCorrectionAnomalies(manuscriptId)
-      .then((r) => { setAnomalies(r.anomalies); setSummary(r.summary); })
+      .then((r) => { setAnomalies(r.anomalies); setSummary(r.summary); setRepairing(r.repairing ?? 0); })
       .catch((e) => setErr(e instanceof Error ? e.message : "Chargement impossible."));
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [manuscriptId]);
+  useEffect(() => { pollRef.current = 0; load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [manuscriptId]);
+  useEffect(() => {
+    if (repairing <= 0 || pollRef.current >= 12) return; // ~4 min au plus
+    const t = window.setTimeout(() => { pollRef.current += 1; load(); }, 20000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repairing, anomalies.length]);
+  const repairingNote = repairing > 0
+    ? <div style={{ fontSize: 12.5, color: "var(--eclosion-dark, #9A7A12)", margin: "6px 0", fontWeight: 600 }}>⏳ Récupération automatique des anomalies en cours ({repairing} relecture{repairing > 1 ? "s" : ""}) — la liste se met à jour toute seule.</div>
+    : null;
 
   // Rattrapage des anomalies manquantes : utile pour les corrections de TEXTE
   // livrées avant le correctif (où l'extraction, placée après la génération du
@@ -69,11 +83,10 @@ export function CorrectionAnomaliesPanel({
     try {
       const r = await backfillCorrectionAnomalies(manuscriptId);
       await load();
-      setBackfillMsg(
-        r.created > 0
-          ? `${r.created} anomalie(s) récupérée(s) sur ${r.repaired} relecture(s).`
-          : "Aucune anomalie à récupérer : les relectures terminées ont déjà leurs fiches (ou leur rapport n'en contenait aucune).",
-      );
+      const head = r.created > 0
+        ? `${r.created} anomalie(s) récupérée(s) sur ${r.repaired} relecture(s).`
+        : (r.problems && r.problems.length ? "Aucune nouvelle anomalie récupérée." : "Aucune anomalie à récupérer : les relectures terminées ont déjà leurs fiches.");
+      setBackfillMsg([head, ...(r.problems ?? [])].join(" · "));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Récupération impossible.");
     } finally { setBackfilling(false); }
@@ -161,6 +174,7 @@ export function CorrectionAnomaliesPanel({
         <p style={{ fontSize: 12, color: "var(--muted)", margin: "4px 0 10px" }}>
           Appliquez chaque correction retenue dans le fichier, puis cochez-la. « À revoir » la renvoie au correcteur ; « Non applicable » l'écarte (motif requis). La version finale ne peut être déposée qu'une fois tout intégré.
         </p>
+        {repairingNote}
         {err && <div style={{ background: "var(--alert-soft, #F6E2DE)", color: "var(--alert, #B23A2E)", borderRadius: 6, padding: "7px 11px", fontSize: 12.5, marginBottom: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
           {chips.map((c) => (
@@ -233,6 +247,7 @@ export function CorrectionAnomaliesPanel({
     return (
       <section style={box}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>Anomalies à traiter</div>
+        {repairingNote}
         <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "6px 0 10px" }}>Aucune anomalie enregistrée pour l'instant. Lancez une relecture IA ci-dessus : ses anomalies s'afficheront ici, à valider une par une.</p>
         {canDecide && (
           <>
@@ -274,6 +289,7 @@ export function CorrectionAnomaliesPanel({
         applique ensuite la correction dans le fichier. Sévérité : C1 bloquant · C2 important · C3 mineur · S suggestion.
         Les anomalies sont regroupées par source — <strong>Texte BAT1/BAT2</strong> et <strong>Couverture BAT1/BAT2</strong> : cliquez un bandeau pour déplier/replier et traiter ce groupe.
       </p>
+      {repairingNote}
       {backfillMsg && <div style={{ fontSize: 12, color: "var(--ink)", marginBottom: 8 }}>{backfillMsg}</div>}
       {err && <div style={{ background: "var(--alert-soft, #F6E2DE)", color: "var(--alert, #B23A2E)", borderRadius: 6, padding: "7px 11px", fontSize: 12.5, marginBottom: 10 }}>{err}</div>}
 

@@ -136,3 +136,61 @@ export function anomalyExtractionUser(reportText: string): string {
   // détaillé, citations) peut être long ; on évite de couper le tableau.
   return `RAPPORT À CONVERTIR EN LISTE D'ANOMALIES (JSON strict) :\n\n${reportText.slice(0, 120000)}`;
 }
+
+// — Extraction PAR TRANCHES (correctif du 12/12/2026) —
+// Un rapport de correction de TEXTE peut lister des dizaines d'anomalies, avec
+// la phrase entière citée pour chacune : converti en JSON d'un seul bloc, il
+// dépassait la limite de sortie du modèle et la plupart des fiches étaient
+// perdues (voire toutes). On découpe donc le rapport en tranches, chacune
+// convertie séparément, puis on fusionne sans doublon. La couverture (rapport
+// court) tient en une seule tranche : comportement inchangé.
+export const ANOMALY_REPORT_CHUNK_CHARS = 24000;
+
+export function splitReportForExtraction(text: string, max = ANOMALY_REPORT_CHUNK_CHARS): string[] {
+  const clean = (text ?? "").trim();
+  if (!clean) return [];
+  if (clean.length <= max) return [clean];
+  const chunks: string[] = [];
+  let current = "";
+  const push = () => { if (current.trim()) chunks.push(current.trim()); current = ""; };
+  for (const line of clean.split("\n")) {
+    // Une ligne seule plus longue qu'une tranche : coupe franche (rare).
+    if (line.length > max) {
+      push();
+      for (let i = 0; i < line.length; i += max) chunks.push(line.slice(i, i + max));
+      continue;
+    }
+    if (current.length + line.length + 1 > max) push();
+    current += (current ? "\n" : "") + line;
+  }
+  push();
+  return chunks;
+}
+
+function anomalyKey(a: ParsedAnomaly): string {
+  const n = (s: string | null) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return `${n(a.location)}|${n(a.element)}|${n(a.proposal)}`;
+}
+
+// Fusionne les fiches de plusieurs tranches dans l'ordre, sans doublon (une
+// anomalie citée à la frontière de deux tranches n'apparaît qu'une fois).
+export function mergeAnomalyLists(lists: ParsedAnomaly[][], cap = 400): ParsedAnomaly[] {
+  const seen = new Set<string>();
+  const out: ParsedAnomaly[] = [];
+  for (const list of lists) {
+    for (const a of list) {
+      const k = anomalyKey(a);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(a);
+      if (out.length >= cap) return out;
+    }
+  }
+  return out;
+}
+
+// Le rapport contient-il manifestement des anomalies ? (repère « C1/C2/C3 »,
+// tableau d'annotations…) Sert à distinguer « rien à extraire » d'un échec.
+export function reportLooksLikeItHasAnomalies(reportText: string): boolean {
+  return /\bC[123]\b|sévérité|severite|anomalie/i.test(reportText ?? "");
+}

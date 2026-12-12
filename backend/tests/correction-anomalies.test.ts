@@ -147,3 +147,36 @@ describe("Anomalies de correction — décisions tracées (Lot 3)", () => {
     expect(after.find((a) => a.status === "modifiee")?.resolutionNote).toBe("préférer « la » pomme");
   });
 });
+
+// Correctif du 12/12/2026 : les anomalies du TEXTE (rapport long) n'étaient pas
+// extraites — conversion en un seul bloc trop longue. Extraction par tranches.
+import { splitReportForExtraction, mergeAnomalyLists, reportLooksLikeItHasAnomalies } from "../src/lib/correctionAnomalies.js";
+
+describe("extraction par tranches d'un rapport long", () => {
+  it("garde un rapport court en une seule tranche (couverture : inchangé)", () => {
+    expect(splitReportForExtraction("Rapport court\nC2 : espace manquant", 1000)).toHaveLength(1);
+    expect(splitReportForExtraction("", 1000)).toEqual([]);
+  });
+  it("découpe un rapport long sur les fins de ligne, sans rien perdre", () => {
+    const lines = Array.from({ length: 300 }, (_, i) => `- [orthographe · C2] « phrase ${i} » → correction ${i} | Localisation : chapitre ${i}`);
+    const text = lines.join("\n");
+    const chunks = splitReportForExtraction(text, 2000);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(2000);
+    expect(chunks.join("\n")).toBe(text);
+  });
+  it("coupe franchement une ligne plus longue qu'une tranche", () => {
+    const chunks = splitReportForExtraction("x".repeat(2500), 1000);
+    expect(chunks.map((c) => c.length)).toEqual([1000, 1000, 500]);
+  });
+  it("fusionne les fiches de plusieurs tranches sans doublon, dans l'ordre", () => {
+    const a = { severity: "C2", face: null, location: "p.3", element: "des pomme", observation: "accord", proposal: "des pommes", justification: null };
+    const b = { ...a, location: "p.7", element: "il mange", proposal: "il mangeait" };
+    const merged = mergeAnomalyLists([[a, b], [{ ...b, element: "  Il  mange " }, { ...a, location: "p.9" }]]);
+    expect(merged.map((m) => m.location)).toEqual(["p.3", "p.7", "p.9"]);
+  });
+  it("reconnaît un rapport qui contient des anomalies", () => {
+    expect(reportLooksLikeItHasAnomalies("| 1 | C2 | p.4 | accord |")).toBe(true);
+    expect(reportLooksLikeItHasAnomalies("Rien à signaler.")).toBe(false);
+  });
+});

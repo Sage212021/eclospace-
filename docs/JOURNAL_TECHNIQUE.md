@@ -1219,3 +1219,8 @@ Demande opérateur : des ~100 ouvrages importés au catalogue ont des fiches inc
   - `POST /api/v1/maintenance/step-consistency/realign` (`manuscript_ids?`) : pour chaque ouvrage, **réinitialise** les étapes-fantômes en avance (responsable/dates remis à zéro) et **annule** (suppression logique) leurs tâches non terminées. La position officielle (la moins avancée) est conservée ; l'historique validé n'est jamais touché. Tracé à l'audit.
 - **Frontend** : carte « Cohérence des dossiers » dans Paramètres (admin) — liste les dossiers incohérents (n°, titre, position officielle, étapes-fantômes + responsable) avec « Réaligner » par dossier et « Tout réaligner ».
 - Tests : `maintenance-consistency.test.ts` (3 : détection, non-pollution de « Mes corrections », réalignement). Suite complète **853/853** ; tsc (front+back) + build au vert. Décision **D-026**.
+
+## 12/12/2026 — Extraction des anomalies par tranches + rattrapage automatique
+- Le rapport de correction TEXTE est converti en fiches par tranches (≤ 24 000 caractères, coupe sur fin de ligne) puis fusionné sans doublon : évite la troncature de la sortie JSON (limite de tokens) qui faisait perdre les fiches du texte, alors que la couverture (rapport court) passait.
+- `reportText` est enregistré sur le job dès que le rapport est prêt (avant la génération du manuscrit corrigé) ; repli de lecture du rapport .docx livré pour les jobs anciens.
+- Rattrapage automatique en arrière-plan à l'ouverture du panneau et à la conclusion par balayage, borné (1 essai / 10 min / job, en mémoire du processus) pour maîtriser le coût. Choix volontairement sans migration de schéma.

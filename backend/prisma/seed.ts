@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-anomalies-texte-recuperation-automatique",
+      version: "2026.12",
+      title: "Nouveauté — Anomalies : celles du TEXTE s'affichent maintenant automatiquement, comme celles de la couverture",
+      body: "Vous l'aviez remarqué : après une correction BAT1/BAT2, seules les anomalies de la COUVERTURE apparaissaient dans « Anomalies à traiter », pas celles du TEXTE — même si les deux rapports étaient bien déposés. C'est corrigé. Explication simple : le rapport du texte est long (des dizaines d'anomalies) ; quand il était converti en fiches d'un seul coup, la conversion dépassait la limite et ne donnait rien ; et si le serveur redémarrait pendant la fabrication du manuscrit corrigé, le texte du rapport n'était même pas gardé. Désormais : (1) le rapport est converti en fiches par MORCEAUX, sans rien perdre ; (2) le texte du rapport est enregistré dès qu'il est prêt ; (3) si une relecture terminée n'a pas encore ses fiches, Éclospace les récupère TOUT SEUL dès que vous ouvrez le panneau (message « ⏳ Récupération automatique en cours », la liste se met à jour toute seule en une à deux minutes). Pour les relectures déjà faites (comme ce matin), ouvrez simplement le panneau des anomalies : elles arrivent. Le bouton « 🔧 Récupérer les anomalies manquantes » reste disponible et dit maintenant clairement pourquoi, s'il ne trouve rien.",
+      permissionModules: ["tasks", "manuscripts", "production"],
+      departmentCodes: ["CORR", "DIRED", "INFOG", "MAQ", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-proforma-tva-choisie-saffiche",
       version: "2026.12",
       title: "Nouveauté — Proforma : la TVA que vous réglez s'affiche bien sur le document",

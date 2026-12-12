@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAnyRole, requirePermission, requireAnyPermission } from "../lib/permissions.js";
-import { startAiReading, executeAiReading, AiRunError, extractAnomaliesForJob } from "../lib/aiRunner.js";
+import { startAiReading, executeAiReading, AiRunError, extractAnomaliesForJob, autoRepairMissingAnomalies, queueAnomalyRepair, isAnomalyRepairRunning } from "../lib/aiRunner.js";
 import { SUPPORTS } from "../lib/correctionProfile.js";
 import { isAnomalyStatus } from "../lib/correctionAnomalies.js";
 import { GUIDE_CATEGORY, proposeRewriteForObservation } from "../lib/improvementGuide.js";
@@ -111,6 +111,9 @@ async function sweepStaleAiJobs(manuscriptId?: string): Promise<void> {
       await prisma.aiReadingJob
         .updateMany({ where: { id: j.id, status: { in: ["en_cours", "en_attente"] } }, data: { status: "termine", finishedAt: nowDate, reportVersion: 1, progressLabel: null } })
         .catch(() => {});
+      // La conclusion par balayage saute souvent l'extraction des anomalies
+      // (conteneur recyclé) : on la relance aussitôt en arrière-plan.
+      queueAnomalyRepair(j.id);
     } else if (!delivered && lastActivity < hardCutoff) {
       await prisma.aiReadingJob
         .updateMany({ where: { id: j.id, status: { in: ["en_cours", "en_attente"] } }, data: { status: "erreur", finishedAt: nowDate, errorMessage: `Lancement interrompu (aucune réponse après ${AI_JOB_STALE_MINUTES} min — souvent un redémarrage du serveur). Relancez si besoin.` } })
@@ -514,6 +517,10 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
         orderBy: [{ createdAt: "desc" }, { number: "asc" }],
         include: { job: { select: { id: true, workType: true, launchedAt: true, coverPass: true } } },
       });
+      // RATTRAPAGE AUTOMATIQUE : toute relecture terminée (texte ou couverture)
+      // encore sans fiche est récupérée en arrière-plan, sans clic. L'écran
+      // affiche « récupération en cours » et se rafraîchit tout seul.
+      const repairing = jobFilter ? 0 : await autoRepairMissingAnomalies(id).catch(() => 0);
       const peopleIds = [...new Set(anomalies.flatMap((a) => [a.decidedById, a.integratedById]).filter((v): v is string => Boolean(v)))];
       const users = peopleIds.length ? await prisma.user.findMany({ where: { id: { in: peopleIds } }, select: { id: true, username: true } }) : [];
       const nameById = new Map(users.map((u) => [u.id, u.username]));
@@ -528,6 +535,7 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
       return reply.send({
         summary,
         integration,
+        repairing,
         anomalies: anomalies.map((a) => ({
           id: a.id, job_id: a.jobId, work_type: a.job.workType, cover_pass: a.job.coverPass, job_launched_at: a.job.launchedAt,
           number: a.number, severity: a.severity, face: a.face, location: a.location,
@@ -554,20 +562,27 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
       const { id } = request.params as { id: string };
       const jobs = await prisma.aiReadingJob.findMany({
         where: { manuscriptId: id, status: "termine", workType: { in: ["correction_1", "correction_2", "couverture"] } },
-        select: { id: true },
+        select: { id: true, workType: true },
         orderBy: { launchedAt: "asc" },
       });
       let repaired = 0;
       let created = 0;
+      // Motifs EXPLICITES (jamais « une erreur est survenue ») : l'écran dit
+      // pourquoi une relecture n'a rien donné.
+      const problems: string[] = [];
       for (const j of jobs) {
+        const label = j.workType === "couverture" ? "Couverture" : j.workType === "correction_2" ? "Texte BAT2" : "Texte BAT1";
+        if (isAnomalyRepairRunning(j.id)) { problems.push(`${label} : récupération automatique déjà en cours, patientez une minute.`); continue; }
         try {
           const r = await extractAnomaliesForJob(j.id);
           if (!r.skipped && r.created > 0) { repaired += 1; created += r.created; }
-        } catch {
-          /* best-effort : un job qui échoue ne bloque pas les autres */
+          else if (r.reason === "rapport_introuvable") problems.push(`${label} : rapport introuvable dans les documents — relancez cette relecture.`);
+          else if (r.reason === "aucune_anomalie") problems.push(`${label} : le rapport ne contient aucune anomalie exploitable.`);
+        } catch (e) {
+          problems.push(`${label} : ${e instanceof Error ? e.message : "lecture du rapport impossible"}`);
         }
       }
-      return reply.send({ jobs: jobs.length, repaired, created });
+      return reply.send({ jobs: jobs.length, repaired, created, problems });
     },
   );
 

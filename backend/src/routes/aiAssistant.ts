@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAnyRole } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
-import { runConversationReply, extractUploadAttachment, type UploadAttachment } from "../lib/aiAssistant.js";
+import { runConversationReply, extractUploadAttachment, type UploadAttachment, recoverOrphanSageReplies } from "../lib/aiAssistant.js";
 import { buildSageDocx } from "../lib/sageDocx.js";
 import { runLearningAnalysis } from "../lib/aiLearning.js";
 import { runCatalogueAudit } from "../lib/catalogueAudit.js";
@@ -49,6 +49,8 @@ export default async function aiAssistantRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const conv = await prisma.aiConversation.findFirst({ where: { id, ownerId: request.user!.id, archivedAt: null }, select: { id: true, title: true } });
     if (!conv) return reply.code(404).send({ code: "not_found", message: "Conversation introuvable." });
+    // Réponse restée « en attente » après un redémarrage du serveur : reprise auto.
+    await recoverOrphanSageReplies(id).catch(() => 0);
     const messages = await prisma.aiConversationMessage.findMany({ where: { conversationId: id, deletedAt: null }, orderBy: { createdAt: "asc" } });
     return reply.send({ id: conv.id, title: conv.title, messages: messages.map(messageView) });
   });
@@ -104,8 +106,9 @@ export default async function aiAssistantRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const conv = await prisma.aiConversation.findFirst({ where: { id, ownerId: request.user!.id, archivedAt: null }, select: { id: true } });
     if (!conv) return reply.code(404).send({ code: "not_found", message: "Conversation introuvable." });
+    await recoverOrphanSageReplies(id).catch(() => 0);
     const already = await prisma.aiConversationMessage.findFirst({ where: { conversationId: id, status: "pending" }, select: { id: true } });
-    if (already) return reply.code(409).send({ code: "already_running", message: "SAGE est en train de répondre. Patientez un instant." });
+    if (already) return reply.code(409).send({ code: "already_running", message: "SAGE termine encore la réponse précédente (elle s'affiche au fur et à mesure). Patientez un instant avant d'envoyer un nouveau message." });
 
     // Texte + pièce jointe éventuelle.
     let content = "";

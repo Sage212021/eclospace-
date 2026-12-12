@@ -9,6 +9,7 @@ import { buildCorrectionMethodText } from "./correctionProfile.js";
 import { segmentForReview, runAnomalySweep, SEGMENT_CHARS } from "./correctionSweep.js";
 import { withThinking } from "./aiThinking.js";
 import { sanitizeEditorialReport } from "./reportSanitizer.js";
+import { continueUntilComplete } from "./longAnswer.js";
 import { parseAnomaliesJson, ANOMALY_EXTRACTION_SYSTEM, anomalyExtractionUser, splitReportForExtraction, mergeAnomalyLists, reportLooksLikeItHasAnomalies, type ParsedAnomaly } from "./correctionAnomalies.js";
 
 // Moteur de relecture assistée (Lot IA-1). Orchestration : préparer le manuscrit,
@@ -1392,30 +1393,16 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // n'est donc possible : c'est la même rédaction qui continue. On finit ainsi
     // les rubriques coupées (dont M) proprement. Bornage à 4 relances.
     const sectionKeys = sections.map((s) => s.key);
-    let stop: string | null = first.stop_reason;
-    for (let i = 0; i < 4 && stop === "max_tokens"; i++) {
-      try {
-        await throwIfCancelled(jobId); // arrêt coopératif entre deux relances
-        const cont = await client.messages.create({
-          model: modelId,
-          max_tokens: REPORT_MAX_TOKENS,
-          system: systemPrompt,
-          messages: [
-            { role: "user", content },
-            { role: "assistant", content: reportText },
-          ],
-        });
-        totalInput += cont.usage.input_tokens;
-        totalOutput += cont.usage.output_tokens;
-        stop = cont.stop_reason;
-        const contText = textOf(cont.content);
-        if (!contText) break;
-        reportText += contText; // poursuite directe (pas de séparateur : même texte)
-      } catch (e) {
-        if (e instanceof AiCancelledError) throw e; // l'arrêt doit stopper tout le job
-        break; // une relance qui échoue (hors arrêt) ne doit pas faire échouer tout le job
-      }
-    }
+    // Poursuite via le module commun (préfixe si le modèle l'accepte, sinon
+    // relance explicite — les modèles récents refusent le préfixe, ce qui
+    // coupait net les rapports longs). L'arrêt demandé reste prioritaire.
+    const continued = await continueUntilComplete(client as never, {
+      model: modelId, system: systemPrompt, messages: [{ role: "user", content }],
+      text: reportText, stop: first.stop_reason, maxTokens: REPORT_MAX_TOKENS, limit: 4,
+      beforeCall: () => throwIfCancelled(jobId),
+      onUsage: (i, o) => { totalInput += i; totalOutput += o; },
+    });
+    reportText = continued.text;
     // MÉMOIRE : le message d'entrée (manuscrit complet, voire PDF/images en
     // base64) n'est plus utile après la rédaction du rapport — on le libère
     // avant la phase lourde (manuscrit corrigé) pour réduire le pic de RAM.

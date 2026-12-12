@@ -2,6 +2,7 @@ import { buildApp } from "./app.js";
 import { attachPresence } from "./lib/presence.js";
 import { runSubscriptionWatch } from "./lib/digitalServicesWatch.js";
 import { runEditorialDeadlineWatch } from "./lib/editorialDeadlineWatch.js";
+import { runEditorialRelances } from "./lib/editorialRelances.js";
 import { runDirectionBrief } from "./lib/sageDirection.js";
 import { syncAutoUsage } from "./lib/digitalServicesUsageSync.js";
 
@@ -35,6 +36,16 @@ buildApp()
     };
     tick();
     setInterval(tick, WATCH_INTERVAL_MS).unref();
+
+    // RELANCES AUTOMATIQUES du circuit éditorial par la MESSAGERIE (étapes en
+    // retard, relais de correction « à vous », point quotidien du DG) : toutes
+    // les heures, pour qu'un livrable déposé soit signalé au suivant sans
+    // attendre. Anti-doublon intégré (une relance par fenêtre). Premier passage
+    // 2 minutes après le démarrage (le temps que le seed/les migrations passent).
+    const RELANCE_INTERVAL_MS = 60 * 60 * 1000;
+    const relanceTick = () => { void runEditorialRelances().catch((e) => console.error("[editorial-relances] erreur:", e)); };
+    setTimeout(relanceTick, 2 * 60 * 1000).unref();
+    setInterval(relanceTick, RELANCE_INTERVAL_MS).unref();
   })
   .catch((error) => {
     console.error(error);

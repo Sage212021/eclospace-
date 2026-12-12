@@ -1,3 +1,4 @@
+import { continueUntilComplete } from "./longAnswer.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { loadConfig, readApiKey, resolveModelId } from "./aiConfig.js";
@@ -455,10 +456,33 @@ const DOCUMENT_COMPLETENESS = [
 // Exécution (longue) en arrière-plan : remplit le message « assistant » en
 // attente à partir de l'historique de la conversation. Ne lève JAMAIS : toute
 // erreur est consignée sur le message.
+// Réponses en cours de rédaction DANS CE PROCESSUS. Une réponse « en attente »
+// absente de cet ensemble depuis longtemps est orpheline (serveur redémarré
+// pendant la rédaction) : elle est reprise automatiquement (voir plus bas).
+const runningReplies = new Set<string>();
+
+// Enregistre le texte déjà rédigé AU FIL DE L'EAU (la réponse reste « en
+// attente ») : l'écran l'affiche progressivement, et un redémarrage du serveur
+// ne fait plus perdre ce qui est écrit. Écritures espacées (≥ 5 s).
+function progressSaver(assistantMessageId: string) {
+  let last = 0;
+  return async (text: string, force = false) => {
+    const now = Date.now();
+    if (!force && now - last < 5000) return;
+    last = now;
+    await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { content: text } }).catch(() => {});
+  };
+}
+
 export async function runConversationReply(assistantMessageId: string): Promise<void> {
+  if (runningReplies.has(assistantMessageId)) return;
+  runningReplies.add(assistantMessageId);
   try {
     const assistant = await prisma.aiConversationMessage.findUnique({ where: { id: assistantMessageId } });
     if (!assistant || assistant.status !== "pending") return;
+    // REPRISE d'une réponse interrompue qui avait déjà commencé à s'écrire : on
+    // POURSUIT le texte enregistré au lieu de tout recommencer.
+    const resumeFrom = assistant.content && assistant.content.trim() ? assistant.content : "";
 
     const cfg = await loadConfig();
     const apiKey = readApiKey(cfg);
@@ -568,6 +592,16 @@ export async function runConversationReply(assistantMessageId: string): Promise<
         .map((b) => b.text ?? "")
         .join("\n");
 
+    const saveProgress = progressSaver(assistantMessageId);
+    if (resumeFrom) {
+      const done = await continueUntilComplete(client as never, {
+        model: modelId, system, messages: convo, text: resumeFrom, stop: "max_tokens", maybeComplete: true,
+        maxTokens: SAGE_MAX_TOKENS, limit: CONTINUATION_LIMIT, onProgress: (t) => saveProgress(t),
+      });
+      await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { content: done.text.trim() || resumeFrom, status: "done", model: modelId } });
+      return;
+    }
+
     let finalText = "";
     let answered = false;
     // Dernier texte de « narration » produit AVANT un appel d'outil : on le garde
@@ -591,24 +625,12 @@ export async function runConversationReply(assistantMessageId: string): Promise<
         // C'est ce qui permet à un contrat de 15 articles d'aller jusqu'au bout
         // au lieu de s'arrêter vers l'article 4. Bornage à CONTINUATION_LIMIT.
         finalText = textOfBlocks(resp.content).trim();
-        let stop: string | null = resp.stop_reason ?? null;
-        for (let c = 0; c < CONTINUATION_LIMIT && stop === "max_tokens"; c++) {
-          let cont: { content: unknown[]; stop_reason?: string | null };
-          try {
-            cont = await client.messages.create({
-              model: modelId,
-              max_tokens: SAGE_MAX_TOKENS,
-              system,
-              messages: [...convo, { role: "assistant", content: finalText }] as never,
-            });
-          } catch {
-            break; // une continuation qui échoue ne doit pas perdre le texte déjà produit
-          }
-          stop = cont.stop_reason ?? null;
-          const more = textOfBlocks(cont.content);
-          if (!more) break;
-          finalText += more;
-        }
+        await saveProgress(finalText, true);
+        const done = await continueUntilComplete(client as never, {
+          model: modelId, system, messages: convo, text: finalText, stop: resp.stop_reason ?? null,
+          maxTokens: SAGE_MAX_TOKENS, limit: CONTINUATION_LIMIT, onProgress: (t) => saveProgress(t),
+        });
+        finalText = done.text.trim();
         answered = true;
         break;
       }
@@ -631,20 +653,11 @@ export async function runConversationReply(assistantMessageId: string): Promise<
     if (!answered || !finalText.trim()) {
       try {
         const last = await client.messages.create({ model: modelId, max_tokens: SAGE_MAX_TOKENS, system, messages: convo as never });
-        let t = textOfBlocks(last.content).trim();
-        let stop: string | null = last.stop_reason ?? null;
-        for (let c = 0; c < CONTINUATION_LIMIT && stop === "max_tokens"; c++) {
-          let cont: { content: unknown[]; stop_reason?: string | null };
-          try {
-            cont = await client.messages.create({ model: modelId, max_tokens: SAGE_MAX_TOKENS, system, messages: [...convo, { role: "assistant", content: t }] as never });
-          } catch {
-            break;
-          }
-          stop = cont.stop_reason ?? null;
-          const more = textOfBlocks(cont.content);
-          if (!more) break;
-          t += more;
-        }
+        const done = await continueUntilComplete(client as never, {
+          model: modelId, system, messages: convo, text: textOfBlocks(last.content).trim(), stop: last.stop_reason ?? null,
+          maxTokens: SAGE_MAX_TOKENS, limit: CONTINUATION_LIMIT, onProgress: (t) => saveProgress(t),
+        });
+        const t = done.text;
         if (t.trim()) finalText = t.trim();
       } catch {
         /* le dernier appel a échoué : on retombe sur la narration déjà produite */
@@ -662,6 +675,36 @@ export async function runConversationReply(assistantMessageId: string): Promise<
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Échec de la réponse de SAGE.";
-    await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    // Si une partie du texte a déjà été rédigée, on la GARDE (réponse livrée,
+    // même incomplète) plutôt que de tout perdre derrière un message d'erreur.
+    const partial = await prisma.aiConversationMessage.findUnique({ where: { id: assistantMessageId }, select: { content: true } }).catch(() => null);
+    if (partial?.content?.trim()) {
+      await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "done" } }).catch(() => {});
+    } else {
+      await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    }
+  } finally {
+    runningReplies.delete(assistantMessageId);
   }
+}
+
+// REPRISE AUTOMATIQUE des réponses orphelines : une réponse restée « en
+// attente » qui n'est plus rédigée par ce processus depuis plus de 20 minutes
+// (serveur redémarré pendant la rédaction, ex. déploiement) est relancée —
+// poursuivie si du texte existe déjà, recommencée sinon. Sans cela, la
+// conversation restait bloquée (« SAGE est en train de répondre ») et rien ne
+// s'affichait jamais.
+const ORPHAN_AFTER_MS = 20 * 60 * 1000;
+export async function recoverOrphanSageReplies(conversationId: string): Promise<number> {
+  const pending = await prisma.aiConversationMessage.findMany({
+    where: { conversationId, role: "assistant", status: "pending", deletedAt: null, createdAt: { lt: new Date(Date.now() - ORPHAN_AFTER_MS) } },
+    select: { id: true },
+  });
+  let resumed = 0;
+  for (const m of pending) {
+    if (runningReplies.has(m.id)) continue;
+    void runConversationReply(m.id);
+    resumed += 1;
+  }
+  return resumed;
 }

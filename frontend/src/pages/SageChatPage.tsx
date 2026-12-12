@@ -406,7 +406,17 @@ export function SageChatPage() {
                   <div style={{ maxWidth: "88%", background: m.role === "user" ? "var(--eclosion-soft, #f6efd8)" : "var(--ivory, #FAF8F2)", border: "1px solid var(--line)", borderRadius: 10, padding: "9px 12px", fontSize: 13.5 }}>
                     <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--muted)", marginBottom: 3 }}>{m.role === "user" ? "Vous" : "SAGE"}</div>
                     {m.status === "pending" ? (
-                      <span style={{ color: "var(--muted)", fontStyle: "italic" }}>SAGE réfléchit…</span>
+                      m.content && m.content.trim() ? (
+                        // Rédaction LONGUE en cours : le texte déjà écrit s'affiche au fur et à mesure.
+                        <div>
+                          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{m.content}</div>
+                          <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)", fontStyle: "italic" }}>
+                            ✍️ SAGE poursuit la rédaction… ({m.content.trim().split(/\s+/).length.toLocaleString("fr-FR")} mots à ce stade) — le téléchargement sera proposé dès la fin.
+                          </div>
+                        </div>
+                      ) : (
+                        <span style={{ color: "var(--muted)", fontStyle: "italic" }}>SAGE réfléchit…</span>
+                      )
                     ) : m.status === "erreur" ? (
                       <span style={{ color: "var(--alert)" }}>⚠ {m.error_message || "La réponse a échoué."}</span>
                     ) : (

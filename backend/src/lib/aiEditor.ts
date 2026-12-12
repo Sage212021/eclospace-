@@ -3,6 +3,7 @@ import { prisma } from "./prisma.js";
 import { loadConfig, readApiKey, resolveModelId } from "./aiConfig.js";
 import { resolveAiSourceVersion, extractPdfText, capManuscriptText, MANUSCRIT_CHAR_BUDGET } from "./aiRunner.js";
 import { readStoredFile } from "./storage.js";
+import { continueUntilComplete } from "./longAnswer.js";
 
 // ─────────────────────────────────────────────────────────────────────────
 // SAGE — éditeur professionnel virtuel des Éditions Éclosion (Lot A : lecture +
@@ -368,6 +369,10 @@ const REWRITE_DELIM = "---EXPLICATION---";
 // pour livrer le texte complet, jamais un extrait tronqué.
 const REWRITE_MAX_TOKENS = 8192;
 const REWRITE_CONTINUATION_LIMIT = 8;
+// Réponses de SAGE Éditeur (note de lecture, traduction, préparation de copie,
+// dialogue) : 8 192 jetons par appel + poursuite automatique jusqu'à la fin.
+const EDITOR_MAX_TOKENS = 8192;
+const EDITOR_CONTINUATION_LIMIT = 8;
 
 export async function runRewrite(rewriteId: string): Promise<void> {
   try {
@@ -413,23 +418,11 @@ export async function runRewrite(rewriteId: string): Promise<void> {
     // le poursuit exactement là où il s'est arrêté (même rédaction, aucun
     // séparateur). Garantit une réécriture INTÉGRALE, pas un extrait.
     let full = textOf(first.content);
-    let stop: string | null = first.stop_reason ?? null;
-    for (let i = 0; i < REWRITE_CONTINUATION_LIMIT && stop === "max_tokens"; i++) {
-      try {
-        const cont = await client.messages.create({
-          model: modelId,
-          max_tokens: REWRITE_MAX_TOKENS,
-          system: AGENT_SYSTEM,
-          messages: [{ role: "user", content: userContent }, { role: "assistant", content: full }],
-        });
-        stop = cont.stop_reason ?? null;
-        const more = textOf(cont.content);
-        if (!more) break;
-        full += more;
-      } catch {
-        break; // une continuation qui échoue ne doit pas perdre le texte déjà produit
-      }
-    }
+    const cont = await continueUntilComplete(client as never, {
+      model: modelId, system: AGENT_SYSTEM, messages: [{ role: "user", content: userContent }],
+      text: full, stop: first.stop_reason ?? null, maxTokens: REWRITE_MAX_TOKENS, limit: REWRITE_CONTINUATION_LIMIT,
+    });
+    full = cont.text;
     const text = full.trim();
     const idx = text.indexOf(REWRITE_DELIM);
     const proposed = (idx >= 0 ? text.slice(0, idx) : text).trim();
@@ -525,11 +518,14 @@ async function controlDeliverable(
   let out = text;
   try {
     const resp = await client.messages.create({
-      model: modelId, max_tokens: 4096, system: AGENT_SYSTEM,
+      model: modelId, max_tokens: EDITOR_MAX_TOKENS, system: AGENT_SYSTEM,
       messages: [{ role: "user", content: `${instruction}\n\n=== DOCUMENT À CORRIGER ===\n${text}` }],
-    });
+    }) as { content?: Array<{ type: string; text?: string }>; stop_reason?: string | null };
     const fixed = (resp.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n").trim();
-    if (fixed) out = fixed;
+    // Un document LONG ne doit jamais être remplacé par une version réparée
+    // COUPÉE (limite de longueur) : on ne garde la réparation que si elle est
+    // complète et de longueur comparable ; sinon on garde l'original (nettoyé).
+    if (fixed && resp.stop_reason !== "max_tokens" && fixed.length >= text.length * 0.8) out = fixed;
   } catch {
     // Une réparation qui échoue ne doit pas perdre le document initial.
   }
@@ -538,7 +534,34 @@ async function controlDeliverable(
 
 // Exécution (longue) en arrière-plan : remplit le message « assistant » en
 // attente. Ne lève JAMAIS : toute erreur est consignée sur le message.
+const runningEditorAnswers = new Set<string>();
+export function isEditorAnswerRunning(id: string): boolean {
+  return runningEditorAnswers.has(id);
+}
+
+// Réponses restées « en attente » sans activité depuis 15 min (serveur
+// redémarré pendant la rédaction) : on GARDE le texte déjà écrit (livré tel
+// quel) ou, à défaut, on le signale clairement. Sans cela, l'ouvrage restait
+// bloqué (« déjà en cours ») et rien ne s'affichait jamais.
+export async function releaseStaleEditorAnswers(manuscriptId: string): Promise<void> {
+  const stale = await prisma.aiEditorialMessage.findMany({
+    where: { manuscriptId, role: "assistant", status: "pending", deletedAt: null, updatedAt: { lt: new Date(Date.now() - 15 * 60 * 1000) } },
+    select: { id: true, content: true },
+  });
+  for (const m of stale) {
+    if (runningEditorAnswers.has(m.id)) continue;
+    await prisma.aiEditorialMessage.update({
+      where: { id: m.id },
+      data: m.content.trim()
+        ? { status: "done" }
+        : { status: "erreur", errorMessage: "Rédaction interrompue (redémarrage du serveur) avant d'avoir produit du texte. Relancez la demande." },
+    }).catch(() => {});
+  }
+}
+
 export async function runEditorAnswer(assistantMessageId: string): Promise<void> {
+  if (runningEditorAnswers.has(assistantMessageId)) return;
+  runningEditorAnswers.add(assistantMessageId);
   try {
     const assistant = await prisma.aiEditorialMessage.findUnique({ where: { id: assistantMessageId } });
     if (!assistant || assistant.status !== "pending") return;
@@ -718,7 +741,7 @@ export async function runEditorAnswer(assistantMessageId: string): Promise<void>
     // ré-empilant le contenu partiel (aucun outil client à exécuter ici).
     let webEnabled = true;
     const callModel = async (): Promise<{ content: unknown[]; stop_reason?: string | null }> => {
-      const base = { model: modelId, max_tokens: 4096, system: AGENT_SYSTEM, messages: convo as never };
+      const base = { model: modelId, max_tokens: EDITOR_MAX_TOKENS, system: AGENT_SYSTEM, messages: convo as never };
       try {
         return await client.messages.create(webEnabled ? { ...base, tools: [WEB_SEARCH_TOOL] as never } : base);
       } catch (err) {
@@ -727,11 +750,29 @@ export async function runEditorAnswer(assistantMessageId: string): Promise<void>
       }
     };
     let text = "";
+    let lastStop: string | null = null;
     for (let step = 0; step < 6; step++) {
       const resp = await callModel();
       if (resp.stop_reason === "pause_turn") { convo.push({ role: "assistant", content: resp.content }); continue; }
       text = textOfBlocks(resp.content).trim();
+      lastStop = resp.stop_reason ?? null;
       break;
+    }
+    // TEXTE LONG (traduction, note de lecture, exposé…) : coupé par la limite de
+    // longueur d'un appel → on POURSUIT jusqu'à la fin, en enregistrant le texte
+    // au fil de l'eau (un redémarrage ne fait plus tout perdre).
+    if (text && lastStop === "max_tokens") {
+      let lastSave = 0;
+      const done = await continueUntilComplete(client as never, {
+        model: modelId, system: AGENT_SYSTEM, messages: convo, text, stop: lastStop,
+        maxTokens: EDITOR_MAX_TOKENS, limit: EDITOR_CONTINUATION_LIMIT,
+        onProgress: async (t) => {
+          if (Date.now() - lastSave < 5000) return;
+          lastSave = Date.now();
+          await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { content: t } }).catch(() => {});
+        },
+      });
+      text = done.text.trim();
     }
     // CONTRÔLE QUALITÉ avant remise : seulement pour les livrables remis/publiés.
     if (DELIVERABLE_KINDS.has(assistant.kind)) {
@@ -743,6 +784,13 @@ export async function runEditorAnswer(assistantMessageId: string): Promise<void>
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Échec de la réponse de l'éditeur IA.";
-    await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    const partial = await prisma.aiEditorialMessage.findUnique({ where: { id: assistantMessageId }, select: { content: true } }).catch(() => null);
+    if (partial?.content?.trim()) {
+      await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "done" } }).catch(() => {});
+    } else {
+      await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    }
+  } finally {
+    runningEditorAnswers.delete(assistantMessageId);
   }
 }

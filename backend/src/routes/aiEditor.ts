@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAnyRole } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
-import { runEditorAnswer, runRewrite, REWRITE_MODES, assembleChapterText } from "../lib/aiEditor.js";
+import { runEditorAnswer, runRewrite, REWRITE_MODES, assembleChapterText, releaseStaleEditorAnswers } from "../lib/aiEditor.js";
 import { extractUploadAttachment, type UploadAttachment } from "../lib/aiAssistant.js";
 import { buildSageDocx } from "../lib/sageDocx.js";
 
@@ -97,6 +97,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
 
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {});
     // Sources déjà présentes dans l'ERP.
     const [manuscriptDoc, evalReport, messages, passageCount, chapterGroups, rewrites] = await Promise.all([
       prisma.document.findFirst({ where: { entityType: "manuscript", entityId: manuscriptId, category: "manuscrit", deletedAt: null }, select: { id: true } }),
@@ -137,6 +138,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!manuscriptDoc) {
       return reply.code(409).send({ code: "no_manuscript_file", message: "Aucun manuscrit n'est déposé pour cet ouvrage : déposez-le d'abord dans la fiche." });
     }
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une analyse est déjà en cours pour cet ouvrage. Patientez quelques instants." });
 
@@ -177,6 +179,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
 
     const manuscript = await prisma.manuscript.findFirst({ where: { id: manuscriptId, deletedAt: null }, select: { id: true } });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une réponse est déjà en cours pour cet ouvrage. Patientez quelques instants." });
 
@@ -199,6 +202,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
     const manuscriptDoc = await prisma.document.findFirst({ where: { entityType: "manuscript", entityId: manuscriptId, category: "manuscrit", deletedAt: null }, select: { id: true } });
     if (!manuscriptDoc) return reply.code(409).send({ code: "no_manuscript_file", message: "Aucun manuscrit n'est déposé pour cet ouvrage." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une analyse est déjà en cours pour cet ouvrage." });
     const assistant = await prisma.aiEditorialMessage.create({ data: { manuscriptId, kind: "coherence", role: "assistant", status: "pending", content: "", createdBy: request.user!.id } });
@@ -216,6 +220,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ code: "validation_error", message: "Décrivez la modification envisagée.", details: parsed.error.issues });
     const manuscript = await prisma.manuscript.findFirst({ where: { id: manuscriptId, deletedAt: null }, select: { id: true } });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une analyse est déjà en cours pour cet ouvrage." });
     const userMessage = await prisma.aiEditorialMessage.create({ data: { manuscriptId, kind: "impact", role: "user", status: "done", content: parsed.data.change, createdBy: request.user!.id } });
@@ -233,6 +238,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
     const manuscriptDoc = await prisma.document.findFirst({ where: { entityType: "manuscript", entityId: manuscriptId, category: "manuscrit", deletedAt: null }, select: { id: true } });
     if (!manuscriptDoc) return reply.code(409).send({ code: "no_manuscript_file", message: "Aucun manuscrit n'est déposé pour cet ouvrage." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une analyse est déjà en cours pour cet ouvrage." });
     const assistant = await prisma.aiEditorialMessage.create({ data: { manuscriptId, kind: "documentaire", role: "assistant", status: "pending", content: "", createdBy: request.user!.id } });
@@ -252,6 +258,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
       if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
       const manuscriptDoc = await prisma.document.findFirst({ where: { entityType: "manuscript", entityId: manuscriptId, category: "manuscrit", deletedAt: null }, select: { id: true } });
       if (!manuscriptDoc) return reply.code(409).send({ code: "no_manuscript_file", message: "Aucun manuscrit n'est déposé pour cet ouvrage : déposez-le d'abord dans la fiche." });
+      await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
       const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
       if (already) return reply.code(409).send({ code: "already_running", message: "Une production est déjà en cours pour cet ouvrage. Patientez quelques instants." });
       const assistant = await prisma.aiEditorialMessage.create({ data: { manuscriptId, kind, role: "assistant", status: "pending", content: "", createdBy: request.user!.id } });
@@ -271,6 +278,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
       if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
       const manuscriptDoc = await prisma.document.findFirst({ where: { entityType: "manuscript", entityId: manuscriptId, category: "manuscrit", deletedAt: null }, select: { id: true } });
       if (!manuscriptDoc) return reply.code(409).send({ code: "no_manuscript_file", message: "Aucun manuscrit n'est déposé pour cet ouvrage : déposez-le d'abord dans la fiche." });
+      await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
       const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
       if (already) return reply.code(409).send({ code: "already_running", message: "Une analyse est déjà en cours pour cet ouvrage. Patientez quelques instants." });
       const assistant = await prisma.aiEditorialMessage.create({ data: { manuscriptId, kind, role: "assistant", status: "pending", content: "", createdBy: request.user!.id } });
@@ -294,6 +302,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ code: "validation_error", message: "Indiquez un chapitre ou collez un texte à préparer.", details: parsed.error.issues });
     const manuscript = await prisma.manuscript.findFirst({ where: { id: manuscriptId, deletedAt: null }, select: { id: true } });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une préparation est déjà en cours pour cet ouvrage. Patientez quelques instants." });
 
@@ -322,6 +331,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ code: "validation_error", message: "Indiquez le passage et la langue cible.", details: parsed.error.issues });
     const manuscript = await prisma.manuscript.findFirst({ where: { id: manuscriptId, deletedAt: null }, select: { id: true } });
     if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Ouvrage introuvable dans Eclospace." });
+    await releaseStaleEditorAnswers(manuscriptId).catch(() => {}); // réponse orpheline (serveur redémarré) → libérée
     const already = await prisma.aiEditorialMessage.findFirst({ where: { manuscriptId, status: "pending" }, select: { id: true } });
     if (already) return reply.code(409).send({ code: "already_running", message: "Une traduction est déjà en cours pour cet ouvrage." });
     const langLabel = parsed.data.target_lang === "en" ? "anglais" : "français";

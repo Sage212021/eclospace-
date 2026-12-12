@@ -1596,6 +1596,21 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-sage-documents-longs-jusqu-au-bout",
+      version: "2026.12",
+      title: "Nouveauté — SAGE et SAGE Éditeur rédigent les longs documents jusqu'au bout (conférence, exposé, rapport, traduction)",
+      body: "Quand vous demandiez à SAGE un long document (une conférence, un exposé, un rapport détaillé) ou à SAGE Éditeur une longue traduction ou une note de lecture, la rédaction « tournait » puis sortait coupée, voire vide au téléchargement. C'est corrigé. Explication simple : un long texte s'écrit en plusieurs morceaux ; la reprise du morceau suivant était refusée par les modèles récents, et l'échec passait inaperçu. Désormais : (1) la rédaction se poursuit morceau après morceau jusqu'à la conclusion ; (2) le texte s'affiche AU FUR ET À MESURE (« ✍️ SAGE poursuit la rédaction… N mots ») ; (3) ce qui est écrit est enregistré en continu — si le serveur redémarre, SAGE reprend là où il s'était arrêté au lieu de tout perdre, et la conversation n'est plus bloquée. Les boutons « Télécharger en PDF / Word » apparaissent quand le document est complet.",
+      permissionModules: ["manuscripts", "direction"],
+      departmentCodes: ["DIRED", "CORR", "SECR", "COMLEC", "DG"],
+    },
+    {
+      slug: "2026-12-relances-automatiques-messagerie-circuit",
+      version: "2026.12",
+      title: "Nouveauté — Relances automatiques dans la messagerie : retards et « c'est à vous » dans le circuit éditorial",
+      body: "Eclospace relance désormais tout seul, dans votre MESSAGERIE (expéditeur « Eclospace »), avec une notification sur le téléphone : • quand une étape dont vous êtes responsable arrive à échéance (3 jours avant, la veille) puis, si elle est en retard, tous les 2 jours jusqu'à ce qu'elle soit faite ; • dans la correction, dès qu'un livrable est déposé, la personne suivante reçoit « 📌 À vous » avec ce qu'elle doit faire (ex. : la 1re correction est déposée → l'éditeur intègre et dépose la version intégrée ; la version intégrée est déposée → le correcteur fait la 2e relecture ; même chose pour la couverture avec l'infographe), puis une relance tous les 3 jours tant que ce n'est pas fait ; • les tâches en retard sont relancées tous les 2 jours. La Direction générale reçoit chaque jour un « Point des retards ». Le système vérifie tout cela toutes les heures, même quand personne n'est connecté. Pour arrêter une relance : faites le travail (dépôt, validation) ou faites replanifier l'échéance.",
+      audienceAll: true,
+    },
+    {
       slug: "2026-12-anomalies-texte-recuperation-automatique",
       version: "2026.12",
       title: "Nouveauté — Anomalies : celles du TEXTE s'affichent maintenant automatiquement, comme celles de la couverture",

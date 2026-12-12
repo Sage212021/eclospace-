@@ -1224,3 +1224,8 @@ Demande opérateur : des ~100 ouvrages importés au catalogue ont des fiches inc
 - Le rapport de correction TEXTE est converti en fiches par tranches (≤ 24 000 caractères, coupe sur fin de ligne) puis fusionné sans doublon : évite la troncature de la sortie JSON (limite de tokens) qui faisait perdre les fiches du texte, alors que la couverture (rapport court) passait.
 - `reportText` est enregistré sur le job dès que le rapport est prêt (avant la génération du manuscrit corrigé) ; repli de lecture du rapport .docx livré pour les jobs anciens.
 - Rattrapage automatique en arrière-plan à l'ouverture du panneau et à la conclusion par balayage, borné (1 essai / 10 min / job, en mémoire du processus) pour maîtriser le coût. Choix volontairement sans migration de schéma.
+
+## 12/12/2026 — Documents longs (poursuite sans préfixe) et relances par messagerie
+- Les modèles récents refusent le « préfixe assistant » : la poursuite d'une réponse coupée passe désormais par `lib/longAnswer.ts`, qui tente le préfixe puis bascule sur une relance explicite, raccorde sans répétition et enregistre le texte au fil de l'eau. Choix sans streaming (appels de 8 192 jetons) pour rester simple et compatible avec la garde « 10 minutes » du SDK en mode non-streaming.
+- Réponses orphelines après redémarrage : détection en mémoire du processus (ensemble des réponses en cours) + ancienneté (20 min SAGE sur `createdAt` faute de colonne `updated_at`, 15 min SAGE Éditeur sur `updatedAt`). Aucune migration.
+- Relances : tâche horaire séparée de la veille de 12 h, anti-doublon par « fenêtre » dans `editorial_deadline_alerts` (réutilisation du registre existant, sans migration).

@@ -1,3 +1,4 @@
+import { friendlyAiErrorText } from "../lib/aiErrors.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
@@ -53,7 +54,7 @@ function messageView(m: {
   const atts = Array.isArray(m.attachments) ? (m.attachments as Array<Record<string, unknown>>) : [];
   const attachment = atts.find((a) => a && a.kind === "upload");
   return {
-    id: m.id, kind: m.kind, role: m.role, content: m.content, status: m.status, error_message: m.errorMessage,
+    id: m.id, kind: m.kind, role: m.role, content: m.content, status: m.status, error_message: friendlyAiErrorText(m.errorMessage),
     created_at: m.createdAt, created_by: m.createdBy,
     attachment: attachment ? { name: String(attachment.name ?? "pièce jointe"), lu: Boolean(attachment.lu) } : null,
   };
@@ -122,7 +123,7 @@ export default async function aiEditorRoutes(fastify: FastifyInstance) {
       messages: messages.map(messageView),
       rewrites: rewrites.map((r) => ({
         id: r.id, mode: r.mode, instruction: r.instruction, source_text: r.sourceText, proposed_text: r.proposedText,
-        explanation: r.explanation, status: r.status, error_message: r.errorMessage, created_at: r.createdAt, decided_at: r.decidedAt,
+        explanation: r.explanation, status: r.status, error_message: friendlyAiErrorText(r.errorMessage), created_at: r.createdAt, decided_at: r.decidedAt,
       })),
     });
   });

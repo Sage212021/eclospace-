@@ -1,3 +1,4 @@
+import { friendlyAiError } from "./aiErrors.js";
 import zlib from "node:zlib";
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, AlignmentType, TableLayoutType, PageOrientation } from "docx";
 import Anthropic from "@anthropic-ai/sdk";
@@ -1684,11 +1685,9 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // le bouton Stopper / le balayage — on ne touche à rien, le runner s'arrête
     // simplement (plus d'appels IA, plus de crédit consommé).
     if (e instanceof AiCancelledError) return;
-    let message = e instanceof Error ? e.message : "Échec de la relecture IA.";
-    // Message clair pour la limite PDF de l'API (100 pages) : orienter vers .docx.
-    if (/100 PDF pages/i.test(message)) {
-      message = "Le manuscrit PDF dépasse 100 pages, refusé par l'IA. Déposez le manuscrit au format Word (.docx) : il sera analysé intégralement.";
-    }
+    // Message court et sobre (crédit épuisé, surcharge, PDF > 100 pages…) au
+    // lieu de la réponse brute du fournisseur (JSON, code HTTP).
+    const message = friendlyAiError(e instanceof Error ? e.message : "Échec de la relecture.").message;
     // Idem : ne pas écraser un job déjà arrêté (annulé) par l'opérateur.
     await prisma.aiReadingJob.updateMany({ where: { id: jobId, status: "en_cours" }, data: { status: "erreur", finishedAt: new Date(), errorMessage: message } }).catch(() => {});
   }

@@ -1,3 +1,4 @@
+import AiSoftError from "../components/AiSoftError";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { jsPDF } from "jspdf";
 import { downloadSageAnswerPdf } from "../lib/sageAnswerPdf";
@@ -774,7 +775,7 @@ const primaryBtnStyle: React.CSSProperties = {
 
 function MessageBody({ m }: { m: AiEditorMessage }) {
   if (m.status === "pending") return <span style={{ color: "var(--muted)", fontStyle: "italic" }}>Analyse en cours…</span>;
-  if (m.status === "erreur") return <span style={{ color: "var(--alert)" }}>⚠ {m.error_message || "L'analyse a échoué."}</span>;
+  if (m.status === "erreur") return <AiSoftError inline message={m.error_message} fallback="L'analyse n'a pas abouti — réessayez." />;
   return <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{m.content}</div>;
 }
 
@@ -831,7 +832,7 @@ function RewriteCard({ r, busy, onDecide, manuscriptTitle }: { r: AiEditorRewrit
       </div>
       {r.instruction && <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>Consigne : {r.instruction}</div>}
       {r.status === "erreur" ? (
-        <div style={{ color: "var(--alert)", fontSize: 12.5 }}>⚠ {r.error_message || "La réécriture a échoué."}</div>
+        <AiSoftError message={r.error_message} fallback="La réécriture n'a pas abouti — réessayez." />
       ) : r.status === "pending" ? (
         <div style={{ color: "var(--muted)", fontStyle: "italic", fontSize: 12.5 }}>SAGE réécrit le passage…</div>
       ) : (

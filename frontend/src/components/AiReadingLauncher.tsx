@@ -1,3 +1,5 @@
+import AiSoftError from "./AiSoftError";
+import { aiErrorText, isCreditError } from "../lib/aiErrorText";
 import { useEffect, useState } from "react";
 import { runAiEditorial, listAiJobs, cancelAiJob, aiJobReportDownloadUrl, aiJobComparison, aiJobDocuments, aiJobDocumentDownloadUrl, listGenres, type AiJob, type AiJobDocument, type AiWorkType, type Genre } from "../api/client";
 
@@ -15,7 +17,7 @@ const STATUS_COLORS: Record<AiJob["status"], string> = {
   en_attente: "var(--muted)",
   en_cours: "#B87400",
   termine: "#2F7D4A",
-  erreur: "var(--alert, #B23A2E)",
+  erreur: "#B87400", // ambre sobre : « à reprendre », pas une alerte critique
   annule: "var(--muted)",
 };
 
@@ -30,6 +32,22 @@ export interface PresetGroup {
 
 export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hint, askCoverPass, askGrid, presetGroups, bookTypeCode, support }: { manuscriptId: string; workType: AiWorkType; stepCode: string; title: string; hint?: string; askCoverPass?: boolean; askGrid?: boolean; presetGroups?: PresetGroup[]; bookTypeCode?: string | null; support?: string | null }) {
   const [jobs, setJobs] = useState<AiJob[]>([]);
+  // HISTORIQUE ALLÉGÉ : les échecs identiques qui se suivent (ex. crédit épuisé
+  // et relances successives) sont regroupés en UNE ligne « +N tentatives », pour
+  // ne pas saturer l'historique.
+  const { shownJobs, repeats } = (() => {
+    const shown: AiJob[] = [];
+    const rep = new Map<string, number>();
+    for (const j of jobs) {
+      const prev = shown[shown.length - 1];
+      if (prev && prev.status === "erreur" && j.status === "erreur" && aiErrorText(prev.errorMessage) === aiErrorText(j.errorMessage)) {
+        rep.set(prev.id, (rep.get(prev.id) ?? 0) + 1);
+        continue;
+      }
+      shown.push(j);
+    }
+    return { shownJobs: shown, repeats: rep };
+  })();
   const [reco, setReco] = useState("");
   const [coverPass, setCoverPass] = useState<"BAT1" | "BAT2">("BAT1");
   const [busy, setBusy] = useState(false);
@@ -162,7 +180,7 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
             return;
           }
           if (latest && latest.status === "erreur") {
-            setErr(latest.errorMessage || "L'analyse a échoué.");
+            setErr(aiErrorText(latest.errorMessage, "L'analyse n'a pas abouti — réessayez."));
             setNote(null);
             setBusy(false);
             return;
@@ -230,7 +248,7 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
         l'ouvrage. Vous pouvez ajouter une consigne particulière ci-dessous.
       </p>
       {hint && <p style={{ color: "var(--eclosion-dark, #9A7A12)", fontSize: 12, margin: "-4px 0 10px", fontWeight: 600 }}>{hint}</p>}
-      {err && <div style={{ background: "var(--alert-soft, #F6E2DE)", color: "var(--alert, #B23A2E)", borderRadius: 6, padding: "7px 11px", fontSize: 12.5, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ background: "#FBF3E2", color: "#8A5A00", borderRadius: 6, padding: "6px 11px", fontSize: 12.5, marginBottom: 10 }}>{isCreditError(err) ? "💳 " : "ⓘ "}{aiErrorText(err)}</div>}
       {note && <div style={{ background: "var(--eclosion-soft)", color: "var(--eclosion)", borderRadius: 6, padding: "7px 11px", fontSize: 12.5, marginBottom: 10 }}>{note}</div>}
       {askCoverPass && (
         <div style={{ marginBottom: 8, fontSize: 12.5 }}>
@@ -312,7 +330,7 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
         <div style={{ marginTop: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>Historique</div>
           <div style={{ display: "grid", gap: 4 }}>
-            {jobs.map((j) => (
+            {shownJobs.map((j) => (
               <div key={j.id} style={{ display: "flex", gap: 10, alignItems: "baseline", fontSize: 12, flexWrap: "wrap" }}>
                 <span style={{ fontFamily: "var(--font-mono)" }}>{new Date(j.launchedAt).toLocaleString("fr-FR")}</span>
                 <span style={{ fontWeight: 700, color: STATUS_COLORS[j.status] }}>{STATUS_LABELS[j.status]}</span>
@@ -357,7 +375,12 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
                   <span style={{ background: "#F4E9BE", color: "#8A6D00", border: "1px solid #D9B21A", borderRadius: 999, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>IA — à valider</span>
                 )}
                 {j.costEstimate && <span style={{ color: "var(--muted)" }}>≈ {Number(j.costEstimate).toLocaleString("fr-FR")} FCFA</span>}
-                {j.errorMessage && <span style={{ color: "var(--alert, #B23A2E)" }}>{j.errorMessage}</span>}
+                {j.errorMessage && <AiSoftError inline message={j.errorMessage} />}
+                {(repeats.get(j.id) ?? 0) > 0 && (
+                  <span style={{ color: "var(--muted)", fontSize: 11 }}>
+                    (+{repeats.get(j.id)} tentative{(repeats.get(j.id) ?? 0) > 1 ? "s" : ""} identique{(repeats.get(j.id) ?? 0) > 1 ? "s" : ""} regroupée{(repeats.get(j.id) ?? 0) > 1 ? "s" : ""})
+                  </span>
+                )}
                 {j.status === "termine" && j.reportAvailable !== false && (
                   <>
                     <a

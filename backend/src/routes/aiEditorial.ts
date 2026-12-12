@@ -1,3 +1,4 @@
+import { friendlyAiErrorText } from "../lib/aiErrors.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
@@ -396,6 +397,8 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
       // Signale au lanceur qu'un rapport est téléchargeable (1er document produit).
       const withReport = jobs.map((j) => ({
         ...j,
+        // Erreur affichée en phrase courte (jamais le JSON brut du fournisseur).
+        errorMessage: friendlyAiErrorText(j.errorMessage),
         reportAvailable: j.status === "termine" && Array.isArray(j.producedDocumentIds) && (j.producedDocumentIds as unknown[]).length > 0,
       }));
       return reply.send({ jobs: withReport });

@@ -1,3 +1,4 @@
+import { friendlyAiErrorText } from "../lib/aiErrors.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
@@ -27,7 +28,7 @@ function sanitizeAttachments(attachments: unknown): unknown[] | null {
 }
 
 function messageView(m: { id: string; role: string; content: string; status: string; errorMessage: string | null; attachments: unknown; createdAt: Date }) {
-  return { id: m.id, role: m.role, content: m.content, status: m.status, error_message: m.errorMessage, attachments: sanitizeAttachments(m.attachments), created_at: m.createdAt };
+  return { id: m.id, role: m.role, content: m.content, status: m.status, error_message: friendlyAiErrorText(m.errorMessage), attachments: sanitizeAttachments(m.attachments), created_at: m.createdAt };
 }
 
 export default async function aiAssistantRoutes(fastify: FastifyInstance) {
@@ -239,7 +240,7 @@ export default async function aiAssistantRoutes(fastify: FastifyInstance) {
   fastify.get("/api/v1/sage/learning/latest", { preHandler: requireAnyRole(SAGE_ROLES) }, async (request, reply) => {
     const run = await prisma.aiLearningRun.findFirst({ where: { ownerId: request.user!.id }, orderBy: { createdAt: "desc" } });
     if (!run) return reply.send({ run: null });
-    return reply.send({ run: { id: run.id, status: run.status, summary: run.summary, proposal_count: run.proposalCount, error_message: run.errorMessage, created_at: run.createdAt } });
+    return reply.send({ run: { id: run.id, status: run.status, summary: run.summary, proposal_count: run.proposalCount, error_message: friendlyAiErrorText(run.errorMessage), created_at: run.createdAt } });
   });
 
   // Audit INTERNE du catalogue Éclospace (section 15, volet catalogue). Lecture

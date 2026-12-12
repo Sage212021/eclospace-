@@ -1,3 +1,4 @@
+import { friendlyAiError } from "./aiErrors.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { loadConfig, readApiKey, resolveModelId } from "./aiConfig.js";
@@ -433,7 +434,7 @@ export async function runRewrite(rewriteId: string): Promise<void> {
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Échec de la réécriture.";
-    await prisma.aiEditorialRewrite.update({ where: { id: rewriteId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    await prisma.aiEditorialRewrite.update({ where: { id: rewriteId }, data: { status: "erreur", errorMessage: friendlyAiError(message).message } }).catch(() => {});
   }
 }
 
@@ -788,7 +789,7 @@ export async function runEditorAnswer(assistantMessageId: string): Promise<void>
     if (partial?.content?.trim()) {
       await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "done" } }).catch(() => {});
     } else {
-      await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+      await prisma.aiEditorialMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: friendlyAiError(message).message } }).catch(() => {});
     }
   } finally {
     runningEditorAnswers.delete(assistantMessageId);

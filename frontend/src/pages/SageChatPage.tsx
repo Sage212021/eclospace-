@@ -1,3 +1,4 @@
+import AiSoftError from "../components/AiSoftError";
 import { useEffect, useRef, useState } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { downloadSageAnswerPdf } from "../lib/sageAnswerPdf";
@@ -293,7 +294,7 @@ export function SageChatPage() {
                     <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8, whiteSpace: "pre-wrap", lineHeight: 1.5, background: "var(--ivory, #FAF8F2)", border: "1px solid var(--line)", borderRadius: 8, padding: 10 }}>{learning.summary}</div>
                   )}
                   {learning && learning.status === "erreur" && (
-                    <div style={{ fontSize: 12, color: "var(--alert)", marginTop: 8 }}>⚠ {learning.error_message || "L'analyse a échoué."}</div>
+                    <AiSoftError message={learning.error_message} fallback="L'analyse n'a pas abouti — réessayez." />
                   )}
                 </div>
 
@@ -418,7 +419,7 @@ export function SageChatPage() {
                         <span style={{ color: "var(--muted)", fontStyle: "italic" }}>SAGE réfléchit…</span>
                       )
                     ) : m.status === "erreur" ? (
-                      <span style={{ color: "var(--alert)" }}>⚠ {m.error_message || "La réponse a échoué."}</span>
+                      <AiSoftError inline message={m.error_message} fallback="La réponse n'a pas pu être rédigée — réessayez." />
                     ) : (
                       <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{m.content}</div>
                     )}

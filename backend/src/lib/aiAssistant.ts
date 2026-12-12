@@ -1,3 +1,4 @@
+import { friendlyAiError } from "./aiErrors.js";
 import { continueUntilComplete } from "./longAnswer.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
@@ -681,7 +682,7 @@ export async function runConversationReply(assistantMessageId: string): Promise<
     if (partial?.content?.trim()) {
       await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "done" } }).catch(() => {});
     } else {
-      await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+      await prisma.aiConversationMessage.update({ where: { id: assistantMessageId }, data: { status: "erreur", errorMessage: friendlyAiError(message).message } }).catch(() => {});
     }
   } finally {
     runningReplies.delete(assistantMessageId);

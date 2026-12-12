@@ -1,3 +1,4 @@
+import { friendlyAiError } from "./aiErrors.js";
 import { prisma } from "./prisma.js";
 import { loadConfig, readApiKey, resolveModelId } from "./aiConfig.js";
 
@@ -99,6 +100,6 @@ export async function runLearningAnalysis(runId: string): Promise<void> {
     await prisma.aiLearningRun.update({ where: { id: runId }, data: { status: "done", summary, proposalCount: created } });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Échec de l'analyse d'apprentissage.";
-    await prisma.aiLearningRun.update({ where: { id: runId }, data: { status: "erreur", errorMessage: message } }).catch(() => {});
+    await prisma.aiLearningRun.update({ where: { id: runId }, data: { status: "erreur", errorMessage: friendlyAiError(message).message } }).catch(() => {});
   }
 }

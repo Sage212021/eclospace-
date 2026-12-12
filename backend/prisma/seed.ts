@@ -1596,6 +1596,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-erreurs-ia-messages-sobres",
+      version: "2026.12",
+      title: "Nouveauté — Fini les gros messages rouges : les incidents de l'IA s'affichent en une phrase claire",
+      body: "Quand le crédit de l'IA est épuisé (ou que le service est momentanément surchargé), Eclospace affichait la réponse technique brute en rouge, en anglais et avec du code, et chaque nouvel essai ajoutait une ligne dans l'historique. C'est fini : vous voyez maintenant une petite ligne discrète, par exemple « 💳 Crédit API insuffisant — renouvelez le crédit, puis relancez » ou « ⓘ Service momentanément surchargé — réessayez dans quelques minutes ». Dans l'historique des relectures (cycle de correction), les échecs identiques qui se suivent sont REGROUPÉS en une seule ligne (« +3 tentatives identiques regroupées »). Valable pour SAGE, SAGE Éditeur et les relectures, y compris pour les anciens messages.",
+      permissionModules: ["manuscripts", "tasks", "direction"],
+      departmentCodes: ["CORR", "DIRED", "INFOG", "SECR", "COMLEC", "DG"],
+    },
+    {
       slug: "2026-12-sage-documents-longs-jusqu-au-bout",
       version: "2026.12",
       title: "Nouveauté — SAGE et SAGE Éditeur rédigent les longs documents jusqu'au bout (conférence, exposé, rapport, traduction)",

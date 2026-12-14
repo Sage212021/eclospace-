@@ -7,7 +7,7 @@ import { FORMULA_DEFS } from "../src/lib/payrollFormula.js";
 import { DEFAULT_ABSENCE_REASONS } from "../src/lib/absenceReasons.js";
 import { DEFAULT_SALARY_ELEMENTS } from "../src/lib/salaryElements.js";
 import { randomUUID } from "node:crypto";
-import { dispatchReleaseNotes, SYSTEM_SENDER_USERNAME } from "../src/lib/releaseNotes.js";
+import { dispatchReleaseNotes, SYSTEM_SENDER_USERNAME, EDITORIAL_SENDER_USERNAME } from "../src/lib/releaseNotes.js";
 import { applyCatalogueLegends } from "./catalogueLegends.js";
 import { BRANDING_KEY, BRANDING_DEFAULTS } from "../src/lib/branding.js";
 import { DEFAULT_BOOK_TYPES, DEFAULT_PROFILES } from "../src/lib/correctionProfile.js";
@@ -1366,6 +1366,22 @@ async function main() {
     },
   });
 
+  // Compte SYSTÈME « SAGE Éditeur » : expéditeur des RAPPORTS ÉDITORIAUX dans la
+  // messagerie (avancement des manuscrits, relances du circuit, point des retards
+  // du DG — demande opérateur du 14/12/2026). Même profil que « Eclospace » : ne se
+  // connecte jamais (mot de passe aléatoire jeté), protégé, sans rôle ni pôle.
+  await prisma.user.upsert({
+    where: { username: EDITORIAL_SENDER_USERNAME },
+    update: { isProtected: true, status: "active" },
+    create: {
+      username: EDITORIAL_SENDER_USERNAME,
+      email: "sage-editeur@eclospace.local",
+      passwordHash: await argon2.hash(randomUUID()),
+      status: "active",
+      isProtected: true,
+    },
+  });
+
   // TVA (Ch. 18 §18.9) : au Cameroun, les livres sont exonérés — taux par défaut
   // à 0 %. Création seule (update vide) : un changement fait depuis l'écran
   // Finance n'est jamais écrasé lors d'un redéploiement.
@@ -1595,6 +1611,13 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-relances-sage-editeur-point-dg-par-pole",
+      version: "2026.12",
+      title: "Nouveauté — Les rappels du circuit arrivent au nom de « SAGE Éditeur », plus clairs, et le point du DG est par pôle",
+      body: "Les relances automatiques du circuit éditorial (étapes à l'échéance ou en retard, « c'est à vous » de la correction, tâches en retard) sont désormais envoyées dans la messagerie au nom de « SAGE Éditeur » — et non plus « Eclospace », qui reste réservé aux nouveautés comme celle-ci. Les messages sont aussi plus explicites : ils disent l'ouvrage concerné, depuis combien de jours vous êtes attendu, et EXACTEMENT ce qu'il faut faire (ex. « intégrer les corrections et déposer la version intégrée »). Enfin, le « Point des retards » de la Direction générale est maintenant REGROUPÉ PAR PÔLE (Correction, Infographie, Maquette, Finances…), avec pour chaque ligne l'ouvrage, ce qui est attendu et le responsable — fini la longue liste en vrac. Rappel : pour recevoir ces alertes sur votre téléphone même application fermée, activez les notifications (Messagerie → « 🔔 Activer sur ce téléphone »).",
+      audienceAll: true,
+    },
     {
       slug: "2026-12-erreurs-ia-messages-sobres",
       version: "2026.12",

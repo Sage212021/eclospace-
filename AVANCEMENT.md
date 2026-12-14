@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 14/12/2026 (suite) — Relances « SAGE Éditeur » + point DG par pôle ; diagnostic push DG (D-117)
+- **Retour opérateur** sur les relances (livrées le 12/12) : expéditeur « SAGE Éditeur » (pas « Eclospace », réservé aux nouveautés), messages plus explicites, point du DG par pôle ; et « le DG ne reçoit pas les notifications push ».
+- **Fait** : compte système expéditeur `SAGE Éditeur` (seed). `editorialRelances.ts` : relances + point DG envoyés en son nom ; chaque relance porte l'ouvrage + l'action attendue ; `directionDigest` regroupé **par pôle** (via Employee→Department). Un message par tâche conservé, mais enrichi.
+- **Push DG (point 5)** : aucun bug de code — messages (chat), tâches et factures à valider déclenchent déjà le push. Le DG ne reçoit rien car le push n'est pas **activé** : clés VAPID à poser sur Scalingo + activation sur son téléphone. Signalé à l'opérateur (config), pas de code.
+- Vérifs : `editorial-relances-sender-pole` 2/2 + `long-answer-relances` 5/5. tsc back au vert. Note « Nouveauté » (audienceAll).
+- **En attente opérateur** : confirmer que les clés VAPID sont bien sur Scalingo (sinon personne n'a de push).
+
 ### 14/12/2026 — Catalogue : 5 fiches bilingues + couvertures (2e envoi docx) (D-116)
 - **Docx « COUVERTURES & RESUMES 02 » (2e envoi)** : 5 ouvrages — ARRHE-GENS (Alain Ndouck), 3 manuels « Latinitas » (latin, coord. Ottou Fouda), essai CEMAC (Batuo John Ndah).
 - **Découverte** : 4 des 5 existaient DÉJÀ (manuels scolaires MS-CAT-0001/0002/0009 « LATINISTAS… » + essai LG-CAT-0005), mêmes ISBN → les recréer = doublons. Corrigé AVANT livraison.

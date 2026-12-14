@@ -1627,6 +1627,14 @@ async function main() {
       departmentCodes: ["CORR", "DIRED", "INFOG", "MAQ", "CQ", "DG"],
     },
     {
+      slug: "2026-12-catalogue-lot-latinitas-cemac-arrhegens",
+      version: "2026.12",
+      title: "Nouveauté — Catalogue : 5 ouvrages enrichis (résumés FR + EN) + couvertures",
+      body: "Cinq ouvrages du 2e envoi « COUVERTURES & RESUMES 02 » reçoivent leur fiche complète, en français ET en anglais : « ARRHE-GENS » (Alain Ndouck, ouvrage dramatique, Collection Canari), les trois manuels scolaires de latin « Latinitas » — sous-cycle d'orientation (4e & 3e), sous-cycle d'observation (6e & 5e) et second cycle (2nde, 1re, Tle), coordonnés par Clovis Élisée Ottou Fouda — et l'essai « Comprendre le Règlement n° 02/18/CEMAC/UMAC/CM du 21 décembre 2018 » (Batuo John Ndah, Collection Source). IMPORTANT : quatre de ces ouvrages ÉTAIENT DÉJÀ au catalogue (les 3 manuels Latinitas et l'essai CEMAC) — on ne les a donc PAS recréés, on a seulement complété leur fiche (résumé FR + EN, auteur, ISBN officiel, prix, et titre corrigé « Latinitas » au lieu de « LATINISTAS »). Seul « ARRHE-GENS » était réellement nouveau. Pensez à déposer les COUVERTURES (bouton « 🖼️ Ajouter les couvertures » — un ZIP des 5 premières de couverture, prêt à téléverser, vous a été transmis).",
+      permissionModules: ["communication"],
+      departmentCodes: ["MKT", "COM", "DG"],
+    },
+    {
       slug: "2026-12-proforma-tva-choisie-saffiche",
       version: "2026.12",
       title: "Nouveauté — Proforma : la TVA que vous réglez s'affiche bien sur le document",
@@ -4776,6 +4784,12 @@ async function main() {
       { num: "LG-CAT-0119", title: "Les Mains dans le Cambouis", collection: "Collection Source", authors: ["Jean-Marie Mollo Olinga"], isbn: "9789956078486", year: 2026, genre: "ESSAI" },
       { num: "LG-CAT-0120", title: "Minkana mi Iton", collection: "Collection Canari & les Héritiers", authors: ["Mvondo Charles"], isbn: "9789956078325", year: 2026, genre: "SENSIBILISATION" },
       { num: "LG-CAT-0121", title: "L'Élève fatal", collection: "Collection Canari & les Héritiers", authors: ["Rosario Nga"], isbn: "9789956078516", year: 2026, genre: "ROMAN" },
+      // Ajout opérateur (14/12/2026) : ARRHE-GENS, seul ouvrage NEUF du 2e envoi
+      // (docx « COUVERTURES & RESUMES 02 »). Les 3 manuels « Latinitas » et l'essai
+      // « CEMAC » du même envoi EXISTENT DÉJÀ (scolaires MS-CAT-0001/0002/0009 et
+      // LG-CAT-0005) : on ne les RECRÉE PAS ici (doublon), on leur attache seulement
+      // la légende FR/EN via catalogueLegends.ts (rattachement par ISBN/numéro).
+      { num: "LG-CAT-0122", title: "ARRHE-GENS", collection: "Collection Canari & les Héritiers", authors: ["Alain Ndouck"], isbn: "9789956078554", year: 2026, genre: "SENSIBILISATION" },
     ];
     // Réorganisation idempotente : au re-seed, on repart d'ISBN temporaires pour
     // les manuscrits du catalogue général, afin d'éviter tout conflit d'unicité

@@ -2,7 +2,7 @@ import { prisma } from "./prisma.js";
 import { getOrCreateConversation } from "./chat.js";
 import { sendWebPushToUsers } from "./pushWeb.js";
 import { notifyUsers } from "./notify.js";
-import { SYSTEM_SENDER_USERNAME } from "./releaseNotes.js";
+import { EDITORIAL_SENDER_USERNAME } from "./releaseNotes.js";
 import { CORRECTION_PHASES, COVER_CORRECTION_PHASES, parseCorrectionPhaseKey } from "./correctionCycle.js";
 
 // RELANCES AUTOMATIQUES DU CIRCUIT ÉDITORIAL PAR LA MESSAGERIE (12/12/2026,
@@ -54,7 +54,13 @@ export function deadlineReminder(due: Date, now: Date): { slot: string; overdueD
   return null;
 }
 
-type Relance = { userId: string; manuscriptId: string; refId: string; kind: string; key: string; title: string; body: string; overdue: boolean };
+type Relance = {
+  userId: string; manuscriptId: string; refId: string; kind: string; key: string;
+  title: string; body: string; overdue: boolean;
+  // Pour le POINT DU DG (regroupé par pôle) : libellé court de l'ouvrage et de ce
+  // qui est attendu, afin d'une ligne claire et non vague.
+  book: string; what: string;
+};
 
 async function activeUserIds(ids: (string | null | undefined)[]): Promise<Set<string>> {
   const clean = [...new Set(ids.filter((v): v is string => Boolean(v)))];
@@ -72,7 +78,7 @@ async function sendOnce(sysId: string, r: Relance): Promise<boolean> {
   await prisma.chatMessage.create({ data: { conversationId: conv.id, senderId: sysId, body: `${r.title}\n\n${r.body}` } });
   await prisma.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } });
   await notifyUsers({ userIds: [r.userId], type: "echeance", priority: r.overdue ? "high" : "medium", title: r.title, body: r.body, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
-  void sendWebPushToUsers([r.userId], { type: "echeance", priority: r.overdue ? "high" : "medium", title: SYSTEM_SENDER_USERNAME, body: r.title, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
+  void sendWebPushToUsers([r.userId], { type: "echeance", priority: r.overdue ? "high" : "medium", title: EDITORIAL_SENDER_USERNAME, body: r.title, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
   return true;
 }
 
@@ -103,6 +109,10 @@ async function stepRelances(now: Date): Promise<Relance[]> {
       userId: s.responsibleId, manuscriptId: s.manuscriptId, refId: s.id, kind: "relance_etape",
       key: `relance:etape:${s.id}:${isoDay(s.plannedEnd)}:${r.slot}`,
       overdue: r.overdueDays > 0,
+      book,
+      what: r.overdueDays > 0
+        ? `étape « ${s.status.label} » en retard de ${r.overdueDays} j (due le ${frDay(s.plannedEnd)}) — à finaliser et valider`
+        : `étape « ${s.status.label} » à livrer ${r.daysLeft <= 0 ? "aujourd'hui" : r.daysLeft === 1 ? "demain" : `dans ${r.daysLeft} j`} (le ${frDay(s.plannedEnd)})`,
       title: r.overdueDays > 0 ? `⏰ Relance — ${book} est en retard` : `📅 Rappel — échéance proche pour ${book}`,
       body: r.overdueDays > 0
         ? `L'étape « ${s.status.label} » de l'ouvrage ${book} devait être terminée le ${frDay(s.plannedEnd)} : retard de ${r.overdueDays} jour${r.overdueDays > 1 ? "s" : ""}. Veuillez la finaliser et la valider dans Eclospace, ou faire replanifier l'échéance si un blocage vous en empêche.`
@@ -134,6 +144,8 @@ async function taskRelances(now: Date): Promise<Relance[]> {
     out.push({
       userId: t.assigneeId, manuscriptId: t.manuscriptId, refId: t.id, kind: "relance_tache",
       key: `relance:tache:${t.id}:${isoDay(t.plannedEnd)}:${r.slot}`, overdue: true,
+      book,
+      what: `tâche « ${t.title} » en retard de ${r.overdueDays} j (due le ${frDay(t.plannedEnd)}) — à terminer`,
       title: `⏰ Relance — tâche en retard sur ${book}`,
       body: `La tâche « ${t.title} » (ouvrage ${book}) était due le ${frDay(t.plannedEnd)} : retard de ${r.overdueDays} jours. Veuillez la terminer et la marquer comme faite, ou signaler le blocage pour la faire replanifier.`,
     });
@@ -209,6 +221,8 @@ async function correctionRelayRelances(now: Date): Promise<Relance[]> {
         userId, manuscriptId: s.manuscriptId, refId: s.id, kind: "relance_circuit",
         key: `relance:circuit:${s.manuscriptId}:${next.key}:${isoDay(since)}:w${win}`,
         overdue: !first,
+        book,
+        what: `correction (${branchLabel}) — ${actions[next.key] ?? next.label}${first ? "" : ` · en attente depuis ${waited} j`}`,
         title: first ? `📌 À vous — ${book} (${branchLabel})` : `⏰ Relance — ${book} vous attend depuis ${waited} jours (${branchLabel})`,
         body: `${prevTxt}C'est maintenant à vous : veuillez ${actions[next.key] ?? `déposer « ${next.label} »`}, dans Eclospace (Mes corrections / Mes intégrations de correction).` +
           (first ? "" : ` En attente depuis ${waited} jours : le calendrier de l'ouvrage en dépend.`),
@@ -228,16 +242,35 @@ async function directionDigest(sysId: string, overdue: Relance[], now: Date): Pr
     where: { revokedAt: null, role: { code: { in: ADMIN_ROLES } }, user: { deletedAt: null, status: "active" } },
     select: { userId: true },
   });
-  const books = new Map<string, string[]>();
-  const names = await prisma.user.findMany({ where: { id: { in: [...new Set(overdue.map((o) => o.userId))] } }, select: { id: true, username: true, employee: { select: { firstName: true, lastName: true } } } }).catch(() => [] as { id: string; username: string; employee: { firstName: string; lastName: string } | null }[]);
-  const nameOf = new Map(names.map((u) => [u.id, u.employee ? `${u.employee.firstName} ${u.employee.lastName}` : u.username]));
+  // Responsables → nom + PÔLE (via la fiche employé). Le point du DG est regroupé
+  // PAR PÔLE (demande opérateur du 14/12/2026) : correction, infographie, maquette,
+  // finances… Les responsables sans pôle rattaché sont réunis sous « Autre ».
+  const names = await prisma.user.findMany({
+    where: { id: { in: [...new Set(overdue.map((o) => o.userId))] } },
+    select: { id: true, username: true, employee: { select: { firstName: true, lastName: true, department: { select: { name: true } } } } },
+  }).catch(() => [] as { id: string; username: string; employee: { firstName: string; lastName: string; department: { name: string } | null } | null }[]);
+  const nameOf = new Map(names.map((u) => [u.id, u.employee ? `${u.employee.firstName} ${u.employee.lastName}`.trim() : u.username]));
+  const poleOf = new Map(names.map((u) => [u.id, u.employee?.department?.name ?? "Autre pôle / non rattaché"]));
+  const byPole = new Map<string, string[]>();
   for (const o of overdue) {
-    const line = `• ${o.title.replace(/^⏰ Relance — /, "")} → ${nameOf.get(o.userId) ?? "responsable"}`;
-    const list = books.get(o.manuscriptId) ?? [];
+    const pole = poleOf.get(o.userId) ?? "Autre pôle / non rattaché";
+    const line = `• ${o.book} — ${o.what} → ${nameOf.get(o.userId) ?? "responsable"}`;
+    const list = byPole.get(pole) ?? [];
     list.push(line);
-    books.set(o.manuscriptId, list);
+    byPole.set(pole, list);
   }
-  const body = `🗓️ Point des retards du ${frDay(now)} — ${overdue.length} dossier${overdue.length > 1 ? "s" : ""} en retard ou en attente (les responsables sont relancés automatiquement dans la messagerie) :\n\n${[...books.values()].flat().slice(0, 40).join("\n")}` + (overdue.length > 40 ? `\n… et ${overdue.length - 40} autre(s).` : "");
+  const poles = [...byPole.entries()].sort((a, b) => b[1].length - a[1].length);
+  const MAX = 60;
+  let shown = 0;
+  const blocks: string[] = [];
+  for (const [pole, lines] of poles) {
+    if (shown >= MAX) break;
+    const take = lines.slice(0, MAX - shown);
+    shown += take.length;
+    blocks.push(`━━ ${pole} (${lines.length}) ━━\n${take.join("\n")}`);
+  }
+  const extra = overdue.length - shown;
+  const body = `🗓️ Point des retards du ${frDay(now)} — ${overdue.length} dossier${overdue.length > 1 ? "s" : ""} en retard ou en attente, par pôle.\nLes responsables sont relancés automatiquement dans la messagerie (SAGE Éditeur).\n\n${blocks.join("\n\n")}` + (extra > 0 ? `\n\n… et ${extra} autre(s) non détaillé(s).` : "");
   let sent = 0;
   for (const a of new Set(admins.map((x) => x.userId))) {
     const key = `relance:digest:${a}:${isoDay(now)}`;
@@ -253,7 +286,7 @@ async function directionDigest(sysId: string, overdue: Relance[], now: Date): Pr
 }
 
 export async function runEditorialRelances(now: Date = new Date()): Promise<{ sent: number; digest: number }> {
-  const sys = await prisma.user.findUnique({ where: { username: SYSTEM_SENDER_USERNAME }, select: { id: true } });
+  const sys = await prisma.user.findUnique({ where: { username: EDITORIAL_SENDER_USERNAME }, select: { id: true } });
   if (!sys) return { sent: 0, digest: 0 };
   const all: Relance[] = [];
   for (const source of [stepRelances, taskRelances, correctionRelayRelances]) {

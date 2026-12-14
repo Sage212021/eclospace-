@@ -21,6 +21,14 @@ import { sendWebPushToUsers } from "./pushWeb.js";
 // s'affiche tel quel comme correspondant dans la messagerie.
 export const SYSTEM_SENDER_USERNAME = "Eclospace";
 
+// Compte système expéditeur des RAPPORTS ÉDITORIAUX (avancement des manuscrits,
+// relances du circuit, point des retards du DG) — demande opérateur du 14/12/2026 :
+// « Eclospace pour les nouveautés ; SAGE Éditeur pour les messages de rapport sur
+// l'avancement de chaque manuscrit et les informations sur le travail éditorial ».
+// Créé au seed, ne se connecte jamais. Distinct du panneau IA « Échanger avec SAGE
+// Éditeur » (qui passe par aiAssistant, pas par la messagerie).
+export const EDITORIAL_SENDER_USERNAME = "SAGE Éditeur";
+
 type ReleaseNoteRow = {
   id: string;
   title: string;

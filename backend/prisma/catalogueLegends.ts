@@ -595,6 +595,114 @@ export const catalogueLegends: CatalogueLegend[] = [
       "A witness to this broken life, Awùa grows up in bitterness. When his mother finally breaks free of this toxic union, she goes into exile with her children to Ongola in search of a better future, and — thanks to her small business — gives them the very best: an education.\n\n" +
       "But amid the bustle of the city, temptations abound. Awùa is soon caught by the city's illusions — bad company, gambling, greed, drugs — until the ultimate tragedy: he takes the life of his senior supervisor, without knowing it was his own uncle. Victim or culprit?",
   },
+  // ─── Lot opérateur du 14/12/2026 (docx « COUVERTURES & RESUMES 02 » — 2e envoi) ───
+  {
+    // Ouvrage dramatique (pièce). ATTENTION : une fiche de production « ARRH-GENS »
+    // (sans « E », saisie à la main, sans légende) peut déjà exister au catalogue —
+    // doublon à fusionner le cas échéant (titre officiel du docx : « ARRHE-GENS »).
+    num: "LG-CAT-0122",
+    createIfMissing: true,
+    matchTitle: true,
+    title: "ARRHE-GENS",
+    author: "Alain Ndouck",
+    isbn: "9789956078554",
+    isbnText: "978-9956-0-7855-4",
+    collectionFr: "Canari", collectionEn: "Canari",
+    genreFr: "Ouvrage de sensibilisation sociale", genreEn: "Social Awareness Book", genreCode: "SENSIBILISATION",
+    summaryFr:
+      "L'ouvrage dramatique « Arrhe-gens » relève d'observations sociales et civilisationnelles, et traite du lien servile de l'humanité avec l'argent et les possessions matérielles. L'argent et son culte ont perverti les rapports sociaux, déshumanisé de moult manières l'Homme, asservi et avili l'Homme. L'argent n'est plus un simple moyen, c'est l'ultime fin qui finit par dépraver et annihiler ce qui reste de notre humanité.\n\n" +
+      "Il s'en prend aux valeurs fondamentales et morales de la civilisation humaine sous le regard approbateur de presque tous ; il devient l'ultime « valeur » et critère de valorisation : comment en est-on arrivés à un tel point critique avec autant d'indifférence, de résignation et d'approbation ? L'humanité et ses valeurs intrinsèques se meurent, car l'argent et son culte n'arrêtent pas de gagner en épaisseur. Les hommes se permettent désormais les pires abominations pour de l'argent. L'homme ne vit peut-être plus vraiment : il vit pour l'argent — ou plutôt, l'argent vit pour lui. L'humanité s'efface et l'argent occupe tout l'espace.\n\n" +
+      "Doit-on continuer sur cette même trajectoire civilisationnelle, celle du culte de l'argent et des possessions matérielles, du capitalisme outrancier ? Une autre civilisation humaine est-elle possible ? Pourrait-on déloger le roi Argent de son trône, dépouiller le dieu Mammon de son culte ? Pour ce qui est de la société camerounaise, elle est chaque jour de plus en plus détruite par le culte de l'argent.",
+    summaryEn:
+      "The dramatic work « Arrhe-gens » stems from social and civilisational observations, and examines humanity's servile bond with money and material possessions. Money and its cult have perverted social relations, dehumanised humankind in countless ways, enslaved and debased it. Money is no longer a mere means: it has become the ultimate end that ends up depraving and annihilating whatever remains of our humanity.\n\n" +
+      "It attacks the fundamental and moral values of human civilisation under the approving gaze of almost everyone; it becomes the ultimate « value » and measure of worth: how did we reach such a critical point with so much indifference, resignation and approval? Humanity and its intrinsic values are dying, for money and its cult never stop gaining ground. People now allow themselves the worst abominations for money. Man perhaps no longer truly lives: he lives for money — or rather, money lives for him. Humanity fades and money fills every space.\n\n" +
+      "Should we continue along this same civilisational path — that of the cult of money and material possessions, of unbridled capitalism? Is another human civilisation possible? Could we drive King Money from his throne, strip the god Mammon of his cult? As for Cameroonian society, it is destroyed a little more each day by the cult of money.",
+  },
+  {
+    // Manuel scolaire DÉJÀ au catalogue (réf. MS-CAT-0002, « LATINISTAS 4ème-3ème ») :
+    // on y attache la légende FR/EN (numéro + ISBN) et on corrige le titre officiel.
+    num: "MS-CAT-0002",
+    matchIsbns: ["9789956362752"],
+    matchTitle: true,
+    title: "Latinitas — Le latin au sous-cycle d'orientation (4e & 3e)",
+    author: "Clovis Élisée Ottou Fouda (coord.)",
+    isbn: "9789956362752",
+    isbnText: "978-9956-36-275-2",
+    collectionFr: "Les héritiers", collectionEn: "Les héritiers",
+    genreFr: "Livre scolaire", genreEn: "Textbook", genreCode: "MANUEL",
+    priceFcfa: 5000,
+    summaryFr:
+      "Un outil didactique conforme aux exigences de son temps : la pédagogie de l'intégration. La vision institutionnelle de l'école camerounaise est clairement orientée vers les chemins des savoirs et des compétences ; le choix stratégique de l'Approche Par les Compétences (A.P.C.) en est l'illustration parfaite. « Latinitas » 4ème et 3ème, fruit d'une longue parturition, est adapté à la perspective nouvelle de l'enseignement du latin et aux défis sociaux de l'environnement africain, et camerounais en particulier. Destiné aux apprenants comme aux enseignants, il se veut un support de mise en œuvre des programmes d'études en vigueur.\n\n" +
+      "Former des citoyens ouverts au monde et enracinés dans leur culture est rendu possible par la configuration modulaire des programmes : de la vie familiale et socioculturelle à la citoyenneté et la vie économique, en passant par l'environnement, la santé et le bien-être ou les médias et la communication, les jeunes latinisants établissent des ponts historiques entre la Rome antique et leurs milieux de vie. Réparties en chapitres dans chacun des quatre (04) modules, les ressources sont de deux ordres : morphosyntaxique (catégories de mots, déclinaisons, conjugaison, syntaxe, lexicologie) et historico-culturel (récits épiques, héroïques et mythologiques reliés à l'éthos africain).\n\n" +
+      "Avec la pédagogie de l'intégration, l'évaluation épouse de nouveaux horizons : les apprenants sont évalués sur leur maîtrise des ressources morphosyntaxiques et sur leur capacité à analyser, traduire et expliquer des extraits de textes latins d'auteurs recommandés. Des activités d'intégration consolident les acquis et familiarisent les élèves aux exigences de l'évaluation ; les index (lexicologique, civilisationnel, rhétorique) et des sujets types examens complètent l'ouvrage. L'enseignant, facilitateur et accompagnateur, y trouve de quoi rendre ses élèves autonomes et porteurs de compétences multidimensionnelles.",
+    summaryEn:
+      "A teaching tool in keeping with the demands of its time: the pedagogy of integration. The institutional vision of Cameroonian schooling is clearly oriented towards knowledge and skills, and the strategic choice of the Competency-Based Approach (C.B.A.) is its perfect illustration. « Latinitas » for Forms 4 and 3, the fruit of long labour, is adapted to the new perspective of Latin teaching and to the social challenges of the African — and especially Cameroonian — environment. Intended for learners and teachers alike, it serves as a tool for implementing the official syllabuses in force.\n\n" +
+      "Shaping citizens open to the world yet rooted in their culture is made possible by the modular design of the programmes: from family and sociocultural life to citizenship and economic life, through the environment, health and well-being or the media and communication, young Latinists build historical bridges between ancient Rome and their own surroundings. Spread across chapters within each of the four (04) modules, the resources are of two kinds: morphosyntactic (word classes, declensions, conjugation, syntax, lexicology) and historico-cultural (epic, heroic and mythological narratives connected to the African ethos).\n\n" +
+      "With the pedagogy of integration, assessment too opens onto new horizons: learners are assessed on their command of morphosyntactic resources and on their ability to analyse, translate and explain excerpts from recommended Latin authors. Integration activities consolidate what has been learned and familiarise students with the demands of assessment; indexes (lexical, civilisational, rhetorical) and sample examination topics round out the book. The teacher — facilitator and guide — finds here the means to make students autonomous and equipped with multidimensional skills.",
+  },
+  {
+    // Manuel scolaire DÉJÀ au catalogue (réf. MS-CAT-0001, « LATINISTAS 6ème-5ème ») :
+    // on y attache la légende FR/EN (numéro + ISBN) et on corrige le titre officiel.
+    num: "MS-CAT-0001",
+    matchIsbns: ["9789956362769"],
+    matchTitle: true,
+    title: "Latinitas — Le latin au sous-cycle d'observation (5e & 6e)",
+    author: "Clovis Élisée Ottou Fouda (coord.)",
+    isbn: "9789956362769",
+    isbnText: "978-9956-36-276-9",
+    collectionFr: "Les héritiers", collectionEn: "Les héritiers",
+    genreFr: "Livre scolaire", genreEn: "Textbook", genreCode: "MANUEL",
+    priceFcfa: 5000,
+    summaryFr:
+      "Un outil didactique conforme aux exigences de son temps : la pédagogie de l'intégration. La vision institutionnelle de l'école camerounaise est clairement orientée vers les chemins des savoirs et des compétences ; le choix de l'Approche Par les Compétences (A.P.C.) en est l'illustration parfaite. « Latinitas : Le latin au sous-cycle d'observation » (6ème et 5ème), fruit d'une longue parturition, est adapté à la perspective nouvelle de l'enseignement du latin et aux défis sociaux de l'environnement africain, et camerounais en particulier. Ce manuel se veut un support de mise en œuvre des programmes d'études en vigueur.\n\n" +
+      "La configuration modulaire permet de contextualiser les apprentissages : des fondamentaux du latin (morphologie, syntaxe, vocabulaire) et d'une méthodologie méticuleuse de la traduction, en passant par l'histoire et la culture antiques, les jeunes latinisants établissent des ponts historiques entre la Rome antique et leurs milieux de vie. Réparties en chapitres dans chacun des deux (02) modules, les ressources sont de deux ordres : morphosyntaxique (catégories de mots, déclinaisons, conjugaison, syntaxe, lexicologie) et historico-culturel (récits épiques, héroïques et mythologiques reliés, dans une perspective interculturelle, à l'éthos africain et camerounais).\n\n" +
+      "Avec la pédagogie de l'intégration, l'évaluation épouse de nouveaux horizons : en 6ème et en 5ème, les apprenants sont évalués sur leur maîtrise des ressources morphosyntaxiques et, au terme du module un (01), sur l'analyse, la traduction et de brefs extraits de textes. Des activités d'intégration consolident les acquis et préparent aux exigences de l'évaluation. L'enseignant, facilitateur et accompagnateur, y trouve de quoi rendre ses élèves autonomes et porteurs de compétences multidimensionnelles pour une meilleure insertion socio-professionnelle.",
+    summaryEn:
+      "A teaching tool in keeping with the demands of its time: the pedagogy of integration. The institutional vision of Cameroonian schooling is clearly oriented towards knowledge and skills, and the choice of the Competency-Based Approach (C.B.A.) is its perfect illustration. « Latinitas: Latin for the observation sub-cycle » (Forms 6 and 5), the fruit of long labour, is adapted to the new perspective of Latin teaching and to the social challenges of the African — and especially Cameroonian — environment. The book serves as a tool for implementing the official syllabuses in force.\n\n" +
+      "Its modular design makes it possible to contextualise learning: from the fundamentals of Latin (morphology, syntax, vocabulary) and a meticulous methodology of translation, through ancient history and culture, young Latinists build historical bridges between ancient Rome and their own surroundings. Spread across chapters within each of the two (02) modules, the resources are of two kinds: morphosyntactic (word classes, declensions, conjugation, syntax, lexicology) and historico-cultural (epic, heroic and mythological narratives connected, from an intercultural standpoint, to the African and Cameroonian ethos).\n\n" +
+      "With the pedagogy of integration, assessment too opens onto new horizons: in Forms 6 and 5, learners are assessed on their command of morphosyntactic resources and, at the end of module one (01), on analysis, translation and short text excerpts. Integration activities consolidate what has been learned and prepare students for the demands of assessment. The teacher — facilitator and guide — finds here the means to make students autonomous and equipped with multidimensional skills for better socio-professional integration.",
+  },
+  {
+    // Essai DÉJÀ au catalogue (réf. LG-CAT-0005) : on y attache la légende FR/EN
+    // (numéro + ISBN) et on complète le titre officiel (ajout « 2018 », « dans la CEMAC »).
+    num: "LG-CAT-0005",
+    matchIsbns: ["9789956996391"],
+    matchTitle: true,
+    title: "Comprendre le Règlement n° 02/18/CEMAC/UMAC/CM du 21 décembre 2018 — réglementation des changes dans la CEMAC",
+    author: "Batuo John Ndah",
+    isbn: "9789956996391",
+    isbnText: "978-9956-9963-9-1",
+    collectionFr: "Source", collectionEn: "Source",
+    genreFr: "Essai", genreEn: "Essay", genreCode: "ESSAI",
+    summaryFr:
+      "Depuis l'adoption du Règlement n° 02/18/CEMAC/UMAC/CM portant réglementation des changes dans la CEMAC, les débats ne cessent pas au sujet de son applicabilité et des véritables objectifs poursuivis par la Banque Centrale. Les changements méthodologiques et conceptuels, les nouvelles attributions de la Banque Centrale, les ajustements que les agents économiques — au premier rang desquels les établissements de crédit et les entreprises — ont été obligés de faire : toutes ces raisons, et bien d'autres, ont convaincu l'auteur de la nécessité d'écrire un ouvrage permettant de comprendre la philosophie de la politique de change de la CEMAC, le contexte, l'objectif et l'esprit du nouveau Règlement.\n\n" +
+      "Les commentaires des articles permettent au lecteur de quitter la théorie pour la pratique sans véritable transition. Cet ouvrage est un véritable livre de chevet pour l'ensemble des agents économiques, qu'ils soient entreprises, banques, importateurs, exportateurs, travailleurs ou simples consommateurs.",
+    summaryEn:
+      "Since the adoption of Regulation No. 02/18/CEMAC/UMAC/CM governing foreign-exchange operations within CEMAC, debate has never ceased over its applicability and the true objectives pursued by the Central Bank. The methodological and conceptual changes, the Central Bank's new powers, the adjustments that economic actors — first and foremost credit institutions and businesses — have been obliged to make: all these reasons, and many more, convinced the author of the need to write a book that makes it possible to understand the philosophy of CEMAC's exchange policy, as well as the context, aim and spirit of the new Regulation.\n\n" +
+      "The article-by-article commentary lets the reader move from theory to practice with no real transition. This book is a true bedside companion for all economic actors — businesses, banks, importers, exporters, workers or ordinary consumers alike.",
+  },
+  {
+    // Manuel scolaire DÉJÀ au catalogue (réf. MS-CAT-0009, « LATINISTAS 2nde-1ère-Tle ») :
+    // on y attache la légende FR/EN (numéro + ISBN) et on corrige le titre officiel.
+    num: "MS-CAT-0009",
+    matchIsbns: ["9789956362745"],
+    matchTitle: true,
+    title: "Latinitas — Le latin au second cycle (2nde, 1re, Tle)",
+    author: "Clovis Élisée Ottou Fouda (coord.)",
+    isbn: "9789956362745",
+    isbnText: "978-9956-36-274-5",
+    collectionFr: "Les héritiers", collectionEn: "Les héritiers",
+    genreFr: "Livre scolaire", genreEn: "Textbook", genreCode: "MANUEL",
+    priceFcfa: 5000,
+    summaryFr:
+      "Le projet de ce manuel vient, sans grande prétention, combler un vide : l'absence criarde d'un ouvrage accompagnant l'élève du second cycle de l'enseignement secondaire dans son apprentissage du latin, sous l'égide de l'Approche Par les Compétences (A.P.C.). Sa conception puise dans les nouveaux programmes officiels d'études du latin définis par l'autorité pédagogique ministérielle. Quatre modules essentiels organisent l'enseignement-apprentissage, de la Seconde à la Terminale : Vie sociale et économique ; Citoyenneté, vie politique et interculturalité ; Environnement, santé et bien-être ; Médias et communication.\n\n" +
+      "Ces modules donnent à l'apprenant l'occasion de lire des textes authentiques d'auteurs latins et des textes retouchés pour les besoins de l'apprentissage. Deux soucis ont prévalu : d'une part l'accès aux grandes thématiques de la riche culture latine (la Rome antique et la famille romaine, l'organisation sociale et politique, l'histoire, la cosmogonie, la philosophie, certains genres littéraires) ; d'autre part l'enrichissement du vocabulaire et du lexique français nourris par le latin, et l'approfondissement des savoirs linguistiques. Chaque chapitre revisite la morphologie du mot variable et invariable, celle du verbe, ainsi que la syntaxe des phrases simple et complexe.\n\n" +
+      "Un texte liminaire, choisi comme corpus selon un double critère thématique et notionnel, ouvre chaque chapitre et organise un double apprentissage : manipulation des éléments linguistiques et découverte des données culturelles, civilisationnelles et historico-philosophiques. La lecture et la traduction rendent l'apprenant apte à s'approprier les valeurs des textes, au-delà de la traduction et des exercices d'explication, de commentaire ou d'interprétation. Des activités d'intégration consolident les acquis ; au moins un texte en annexe offre à l'enseignant une seconde source d'exploitation et la liberté d'évoluer en autonomie. Que ce bout de savoir participe à la résurgence des Lettres classiques et leur redonne la vitalité nécessaire.",
+    summaryEn:
+      "This textbook sets out, without pretension, to fill a gap: the glaring absence of a work to accompany upper-secondary students in their study of Latin under the Competency-Based Approach (C.B.A.). Its design draws on the new official Latin syllabuses defined by the ministerial pedagogical authority. Four essential modules structure teaching and learning from Form 5 to the final year: Social and economic life; Citizenship, political life and interculturality; Environment, health and well-being; Media and communication.\n\n" +
+      "These modules give learners the chance to read authentic texts by Latin authors as well as texts adapted for learning purposes. Two concerns prevailed: on the one hand, access to the great themes of rich Latin culture (ancient Rome and the Roman family, social and political organisation, history, cosmogony, philosophy, certain literary genres); on the other, the enrichment of French vocabulary nourished by Latin, and the deepening of linguistic knowledge. Each chapter revisits the morphology of variable and invariable words, that of the verb, and the syntax of simple and complex sentences.\n\n" +
+      "An opening text, chosen as a corpus according to a twofold thematic and notional criterion, begins each chapter and organises a twofold apprenticeship: handling linguistic elements and discovering cultural, civilisational and historico-philosophical material. Reading and translation make the learner able to take ownership of the texts' values, beyond translation and exercises of explanation, commentary or interpretation. Integration activities consolidate what has been learned; at least one appended text gives the teacher a second resource and the freedom to work autonomously. May this piece of knowledge contribute to the revival of Classical Letters and restore their necessary vitality.",
+  },
 ];
 
 // Domaines nécessaires aux légendes (ajoutés au référentiel si absents).
@@ -604,6 +712,11 @@ const NEEDED_GENRES = [
   { code: "TEMOIGNAGE", label: "Témoignage & biographie" },
   { code: "NOUVELLE", label: "Nouvelle & récit" },
   { code: "SENSIBILISATION", label: "Ouvrage de sensibilisation sociale" },
+  // Ajoutés le 14/12/2026 pour que le script de légendes autonome puisse créer
+  // seul l'essai CEMAC et les manuels scolaires « Latinitas » (createIfMissing),
+  // même si le seed complet (qui crée aussi ces genres) n'a pas tourné.
+  { code: "ESSAI", label: "Essai" },
+  { code: "MANUEL", label: "Manuel scolaire ou pratique" },
 ];
 
 export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ legends: number; records: number; created: number }> {
@@ -632,7 +745,7 @@ export async function applyCatalogueLegends(prisma: PrismaClient): Promise<{ leg
   // statut « catalogue », propriétaire (admin), collections par libellé. Les
   // libellés d'affichage de la légende (« Canari », « Source ») pointent vers les
   // entités réelles « Collection Canarie » / « Collection Sources ».
-  const collectionLabelAlias: Record<string, string> = { Canari: "Collection Canarie", Source: "Collection Sources" };
+  const collectionLabelAlias: Record<string, string> = { Canari: "Collection Canarie", Source: "Collection Sources", "Les héritiers": "Collection Héritier" };
   let createCtx: { statusId: string; ownerId: string; collByLabel: Map<string, string> } | null = null;
   const ensureCreateCtx = async () => {
     if (createCtx) return createCtx;

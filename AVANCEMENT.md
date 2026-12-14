@@ -615,6 +615,14 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 14/12/2026 — Catalogue : 5 fiches bilingues + couvertures (2e envoi docx) (D-116)
+- **Docx « COUVERTURES & RESUMES 02 » (2e envoi)** : 5 ouvrages — ARRHE-GENS (Alain Ndouck), 3 manuels « Latinitas » (latin, coord. Ottou Fouda), essai CEMAC (Batuo John Ndah).
+- **Découverte** : 4 des 5 existaient DÉJÀ (manuels scolaires MS-CAT-0001/0002/0009 « LATINISTAS… » + essai LG-CAT-0005), mêmes ISBN → les recréer = doublons. Corrigé AVANT livraison.
+- **Correctif** : `generalCatalogue` n'ajoute que le nouveau **LG-CAT-0122 ARRHE-GENS** ; les 4 légendes ciblent les fiches existantes (num réel + `matchIsbns`), enrichissant résumé FR/EN + prix et corrigeant le titre officiel (« Latinitas », pas « LATINISTAS »). Genres MANUEL/ESSAI ajoutés au script de légendes ; alias collection « Les héritiers » → « Collection Héritier ».
+- **Couvertures** : ZIP des 5 1res de couverture (image1/3/5/8/9), appariées et **vérifiées visuellement**. Livré à l'opérateur.
+- Vérifs : `catalogue-legend` 27/27 ; base reconstruite (catalogue 114, légendes 28 rattachées 1:1, 0 doublon). tsc back au vert. Note « Nouveauté » (communication).
+- **À signaler** : ARRHE-GENS (titre officiel) peut doublonner avec une fiche « ARRH-GENS » de production → fusion si besoin.
+
 ### 11/12/2026 — Proforma : la TVA choisie s'affiche enfin sur le document (D-115)
 - **Signalement M. Moustapha** : « la TVA ne s'affiche pas » — sur une proforma de bon de commande, le document montrait toujours « TVA 0 % » même après avoir sélectionné 19,25 % à l'écran.
 - **Cause** : `BillingOrdersSection.proforma()` reprenait `o.tax_rate` (taux du brouillon = 0) au lieu du taux choisi `getTax(o)` (override écran), contrairement à l'aperçu et à « Établir la facture ».

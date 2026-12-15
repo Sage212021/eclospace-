@@ -61,6 +61,7 @@ const NewslettersPage = lazy(() => import("./pages/NewslettersPage").then((m) =>
 const ProductionTrackingPage = lazy(() => import("./pages/ProductionTrackingPage").then((m) => ({ default: m.ProductionTrackingPage })));
 const CommercialPerformancePage = lazy(() => import("./pages/CommercialPerformancePage").then((m) => ({ default: m.CommercialPerformancePage })));
 const AuthorReceiptsPage = lazy(() => import("./pages/AuthorReceiptsPage").then((m) => ({ default: m.AuthorReceiptsPage })));
+const CourrierPage = lazy(() => import("./pages/CourrierPage").then((m) => ({ default: m.CourrierPage })));
 const CommissionsPage = lazy(() => import("./pages/CommissionsPage").then((m) => ({ default: m.CommissionsPage })));
 const AuthorRoyaltiesPage = lazy(() => import("./pages/AuthorRoyaltiesPage").then((m) => ({ default: m.AuthorRoyaltiesPage })));
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
@@ -137,6 +138,7 @@ type PageId =
   | "commercial-performance"
   | "author-receipts"
   | "author-receipts-finance"
+  | "courrier"
   | "commissions"
   | "author-royalties"
   | "chat"
@@ -288,6 +290,14 @@ const NAV_POLES: NavPole[] = [
     ],
   },
   {
+    // Service de courrier (bureau d'ordre) — pôle Secrétariat éditorial (D-123).
+    // Un seul point d'entrée ; l'écran organise ses rubriques en onglets.
+    label: "Courrier",
+    items: [
+      { key: "courrier-service", label: "Service de courrier", permission: "courrier:consultation" },
+    ],
+  },
+  {
     label: "Communication interne",
     items: [
       { key: "cm-messagerie", label: "Messagerie" },
@@ -355,6 +365,7 @@ const LEAF_VIEWS: Record<string, LeafView> = {
   "co-mes-performances": { page: "commercial-performance" },
   "ed-paiements-auteurs": { page: "author-receipts" },
   "jf-encaissements-editoriaux": { page: "author-receipts-finance" },
+  "courrier-service": { page: "courrier" },
   "co-commissions": { page: "commissions" },
   "jf-contrats": { stage: "CONTRACTUALISATION", heading: "Contrats & droits d'auteur" },
   "jf-finance": { page: "finance" },
@@ -1041,6 +1052,7 @@ export function App() {
         {leaf && "page" in leaf && leaf.page === "commercial-performance" && <CommercialPerformancePage canManage={permissions.has("commercial:validation") || permissions.has("commercial:administration")} />}
         {leaf && "page" in leaf && leaf.page === "author-receipts" && <AuthorReceiptsPage canCreate={permissions.has("paiements_auteurs:saisie")} canValidate={permissions.has("paiements_auteurs:validation")} canCancel={permissions.has("paiements_auteurs:validation") || roles.has("DIR_EDITORIAL")} />}
         {leaf && "page" in leaf && leaf.page === "author-receipts-finance" && <AuthorReceiptsPage canCreate={permissions.has("paiements_auteurs:saisie")} canValidate={permissions.has("paiements_auteurs:validation")} canCancel={permissions.has("paiements_auteurs:validation") || roles.has("DIR_EDITORIAL")} financeView />}
+        {leaf && "page" in leaf && leaf.page === "courrier" && <CourrierPage canSaisie={permissions.has("courrier:saisie")} canValidate={permissions.has("courrier:validation")} canAdmin={permissions.has("courrier:administration")} isDG={roles.has("DIR_GENERAL") || roles.has("ADMIN_GENERAL")} />}
         {leaf && "page" in leaf && leaf.page === "commissions" && <CommissionsPage canSetRate={permissions.has("finance:administration")} />}
         {leaf && "page" in leaf && leaf.page === "author-royalties" && <AuthorRoyaltiesPage canConfigure={permissions.has("finance:administration")} canGenerate={permissions.has("royalties:validation")} />}
         </Suspense>

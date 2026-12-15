@@ -6495,3 +6495,302 @@ model DigitalServicePayment {
   @@index([serviceId])
   @@map("digital_service_payments")
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MODULE COURRIER (Bureau d'ordre / Service de courrier) — Lot 1 « Socle »
+// Spéc : docs/07_Module_Courrier.md (cahier des charges V2, D-122). Traçabilité
+// complète du courrier entrant/sortant/interne : enregistrement officiel avec
+// numéro légal immuable, embranchement vers les directions (un seul responsable
+// principal), mouvements/remises horodatés avec identité du déposant, preuves
+// de décharge, circuit de validation/signature, dossiers de correspondance,
+// suppléances datées. Réutilise : Partenaires, Document/DocumentVersion
+// (entity_type="courrier"), AuditLog, notify, Setting, compteurs atomiques.
+// Les références vers User/Department/Partner/Document sont des identifiants
+// simples (comme AuthorReceipt.initiatedBy) : pas de FK posée sur les modèles
+// partagés, aucune modification des autres pôles (consigne V2 §21).
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum CourrierSens {
+  arrivee // reçu de l'extérieur
+  depart  // envoyé par une direction d'Éclosion
+  interne // note/circulaire entre directions
+}
+
+enum CourrierConfidentialite {
+  normal
+  confidentiel
+  secret // visible aux seuls destinataires désignés + DG (contrôle serveur)
+}
+
+enum CourrierPriorite {
+  normale
+  haute
+  urgente
+}
+
+// Valeurs admises contrôlées côté serveur selon le sens (lib/courrier state machine).
+enum CourrierStatut {
+  recu
+  enregistre
+  affecte
+  en_traitement
+  en_attente_contribution
+  reponse_a_preparer
+  traite
+  brouillon
+  soumis
+  a_corriger
+  en_validation
+  a_signer
+  pret_a_expedier
+  expedie
+  decharge
+  clos
+  suspendu
+  annule
+}
+
+enum AffectationRole {
+  principal // destinataire responsable — un seul par courrier
+  consulte
+  informe
+}
+
+enum MouvementType {
+  reception
+  depot
+  envoi
+  embranchement
+  decharge_remise
+  transfert_interne
+}
+
+enum PreuveType {
+  accuse_arrivee
+  decharge_depart
+  recepisse
+  suivi_transporteur
+  confirmation_documentee
+  transfert_interne
+}
+
+enum ContributionStatut {
+  en_attente
+  fournie
+  sans_objet
+}
+
+enum CourrierValidationDecision {
+  approuve
+  retourne
+  refuse
+}
+
+// Compteur atomique par (série, année) — même mécanisme que les factures/reçus.
+// serie ∈ {ARR, DEP, INT, DOS} ; numéro jamais réattribué ; nouvelle séquence/an.
+model CourrierNumberCounter {
+  serie     String
+  annee     Int
+  lastValue Int    @default(0) @map("last_value")
+
+  @@id([serie, annee])
+  @@map("courrier_number_counters")
+}
+
+// Dossier de correspondance (affaire) — regroupe plusieurs courriers (réponses,
+// accusés, transmissions) d'une même affaire. Numéro DOS-AAAA-XXXX.
+model CorrespondanceDossier {
+  id           String    @id @default(uuid())
+  numero       String    @unique // DOS-AAAA-XXXX
+  intitule     String
+  affaire      String?
+  statutGlobal String    @default("ouvert") @map("statut_global") // ouvert | clos
+  ouvertLe     DateTime  @default(now()) @map("ouvert_le")
+  closLe       DateTime? @map("clos_le")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  createdBy String?   @map("created_by")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  updatedBy String?   @map("updated_by")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy String?   @map("deleted_by")
+
+  courriers Courrier[]
+
+  @@map("correspondance_dossiers")
+}
+
+model Courrier {
+  id            String                  @id @default(uuid())
+  // Numéro officiel ARR/DEP/INT-AAAA-XXXX — attribué à l'enregistrement
+  // (arrivée) ou à l'autorisation d'expédition (départ). Null tant que brouillon.
+  numero        String?                 @unique
+  refProvisoire String?                 @map("ref_provisoire") // réf. brouillon avant numéro officiel
+  sens          CourrierSens
+  objet         String
+  confidentialite CourrierConfidentialite @default(normal)
+  priorite      CourrierPriorite        @default(normale)
+  statut        CourrierStatut
+
+  // Correspondant externe : lien optionnel vers le répertoire Partenaires +
+  // instantané libre (une institution/un ministère n'est pas une fiche auteur).
+  correspondantPartnerId String? @map("correspondant_partner_id")
+  correspondantNom       String? @map("correspondant_nom")
+  correspondantStructure String? @map("correspondant_structure")
+  correspondantType      String? @map("correspondant_type") // institution|administration|particulier|entreprise|autre
+  correspondantContact   String? @map("correspondant_contact")
+
+  // Origine interne (direction émettrice) — Department.id (identifiant simple).
+  serviceEmetteurId String? @map("service_emetteur_id")
+
+  dossierId String?                @map("dossier_id")
+  dossier   CorrespondanceDossier? @relation(fields: [dossierId], references: [id])
+
+  canal     String?   // porteur | poste | email | huissier | transporteur
+  recuLe    DateTime? @map("recu_le")
+  deposeLe  DateTime? @map("depose_le")
+  envoyeLe  DateTime? @map("envoye_le")
+  clotureLe DateTime? @map("cloture_le")
+
+  resultatCloture String? @map("resultat_cloture")
+  motif           String? // clôture sans résultat, suspension, annulation
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  createdBy String?   @map("created_by") // initiateur
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  updatedBy String?   @map("updated_by")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy String?   @map("deleted_by")
+
+  affectations CourrierAffectation[]
+  mouvements   CourrierMouvement[]
+  preuves      CourrierPreuve[]
+  validations  CourrierValidation[]
+
+  @@index([sens])
+  @@index([statut])
+  @@index([dossierId])
+  @@index([confidentialite])
+  @@index([correspondantPartnerId])
+  @@map("courriers")
+}
+
+// Embranchement / imputation : un courrier est affecté à des directions et/ou
+// personnes avec un rôle (principal/consulté/informé), une consigne et une
+// échéance. Règle : un seul role=principal actif par courrier (contrôle serveur).
+model CourrierAffectation {
+  id         String   @id @default(uuid())
+  courrierId String   @map("courrier_id")
+  courrier   Courrier @relation(fields: [courrierId], references: [id])
+
+  directionId String?         @map("direction_id") // Department.id
+  userId      String?         @map("user_id")      // destinataire nommé
+  role        AffectationRole
+  consigne    String?
+  echeance    DateTime?
+  contributionStatut ContributionStatut @default(en_attente) @map("contribution_statut")
+
+  affecteLe  DateTime @default(now()) @map("affecte_le")
+  affectePar String?  @map("affecte_par")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy String?   @map("deleted_by")
+
+  @@index([courrierId])
+  @@index([userId])
+  @@index([directionId])
+  @@map("courrier_affectations")
+}
+
+// Mouvement / remise : chaque remise physique est horodatée (date + heure) avec
+// l'agent et, pour un dépôt/retrait, l'identité du déposant (intérieur/extérieur).
+model CourrierMouvement {
+  id         String        @id @default(uuid())
+  courrierId String        @map("courrier_id")
+  courrier   Courrier      @relation(fields: [courrierId], references: [id])
+  type       MouvementType
+  survenuLe  DateTime      @default(now()) @map("survenu_le") // date + heure
+
+  auteurUserId      String? @map("auteur_user_id") // l'agent qui enregistre
+  deposantNom       String? @map("deposant_nom")
+  deposantQualite   String? @map("deposant_qualite")
+  deposantStructure String? @map("deposant_structure")
+  deposantContact   String? @map("deposant_contact")
+
+  destinataire String?
+  modeRemise   String? @map("mode_remise")
+  preuveId     String? @map("preuve_id")
+  reference    String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by")
+
+  @@index([courrierId])
+  @@map("courrier_mouvements")
+}
+
+// Preuve de remise / décharge : scan versionné (Document) OU enregistrement
+// horodaté sans scan. Récépissé postal / n° de suivi transporteur en référence.
+model CourrierPreuve {
+  id         String     @id @default(uuid())
+  courrierId String     @map("courrier_id")
+  courrier   Courrier   @relation(fields: [courrierId], references: [id])
+  type       PreuveType
+  documentId String?    @map("document_id") // Document.id (scan versionné)
+  enregistreeSansScan Boolean @default(false) @map("enregistree_sans_scan")
+  recueLe    DateTime?  @map("recue_le")
+  agentUserId String?   @map("agent_user_id")
+  deposantNom String?   @map("deposant_nom")
+  reference   String?   // récépissé, n° de suivi transporteur
+
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by")
+
+  @@index([courrierId])
+  @@map("courrier_preuves")
+}
+
+// Validation / signature : étape du circuit, décision, version figée, signataire.
+// Règle : toute modification du contenu APRÈS validation invalide la validation
+// (invalideeLe renseigné) et relance le circuit.
+model CourrierValidation {
+  id         String   @id @default(uuid())
+  courrierId String   @map("courrier_id")
+  courrier   Courrier @relation(fields: [courrierId], references: [id])
+  etape      String
+  validateurUserId String? @map("validateur_user_id")
+  decision   CourrierValidationDecision
+  commentaire String?
+  decideLe   DateTime @default(now()) @map("decide_le")
+  versionValideeId String? @map("version_validee_id") // DocumentVersion.id figée
+  signataireUserId String? @map("signataire_user_id")
+  invalideeLe    DateTime? @map("invalidee_le")
+  invalideeMotif String?   @map("invalidee_motif")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([courrierId])
+  @@map("courrier_validations")
+}
+
+// Suppléance / délégation datée. Règle : expire automatiquement à `fin` ; une
+// délégation du périmètre « direction générale » n'est posée que par la DG.
+model CourrierDelegation {
+  id              String    @id @default(uuid())
+  titulaireUserId String    @map("titulaire_user_id")
+  suppleantUserId String    @map("suppleant_user_id")
+  perimetre       String? // catégorie / rôle couvert
+  debut           DateTime
+  fin             DateTime
+  motif           String?
+  revoqueLe       DateTime? @map("revoque_le")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by")
+
+  @@index([titulaireUserId])
+  @@index([suppleantUserId])
+  @@map("courrier_delegations")
+}

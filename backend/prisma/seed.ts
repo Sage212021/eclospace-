@@ -74,7 +74,7 @@ const lot5Modules = ["finance", "royalties"];
 const lot6Modules = ["rh", "rh_confidentiel", "direction", "pilotage", "rapports"];
 // Évolution : modules « Présences & Temps de travail » et « Paie » (D-007),
 // indépendants et désactivables.
-const evolutionModules = ["presences", "paie", "communication", "service_auteurs", "marketing", "paiements_auteurs", "abonnements"];
+const evolutionModules = ["presences", "paie", "communication", "service_auteurs", "marketing", "paiements_auteurs", "abonnements", "courrier"];
 const modules = [...lot0Modules, ...lot1Modules, ...lot2Modules, ...lot3Modules, ...lot4Modules, ...lot5Modules, ...lot6Modules, ...evolutionModules];
 const actions = Object.values(PermissionAction);
 
@@ -486,6 +486,37 @@ async function main() {
   await grant("COMPTABLE", ["royalties:consultation", "royalties:saisie"]);
   await grant("DIR_GENERAL", ["royalties:consultation", "royalties:validation"]);
   await grant("RESP_JURIDIQUE", ["royalties:consultation"]);
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Module COURRIER (Bureau d'ordre / Service de courrier) — Lot 1, D-123.
+  // Table des droits : docs/07_Module_Courrier.md §3.
+  //   • Secrétariat (Assistant éditorial) = guichet unique : tout (y c. numéro
+  //     officiel, affectation, registre).
+  //   • Direction générale : tout, + visibilité des courriers « Secret ».
+  //   • Directeur éditorial : consultation + saisie + validation (selon circuit).
+  //   • Toutes les directions (responsables de pôle) : consultation (leur
+  //     périmètre) + saisie (initier un départ, déposer une arrivée).
+  // ADMIN_GENERAL reçoit déjà TOUTES les permissions (accès total) ci-dessus.
+  // Nuance V2 §3 « admin technique = métadonnées seules » : reportée (le rôle
+  // ADMIN_GENERAL de l'ERP est le super-administrateur) ; la visibilité « Secret »
+  // de niveau DG couvre DIR_GENERAL + ADMIN_GENERAL (lib/courrierAccess).
+  await grant("ASSISTANT_EDITORIAL", ["courrier:consultation", "courrier:saisie", "courrier:validation", "courrier:administration"]);
+  await grant("DIR_GENERAL", ["courrier:consultation", "courrier:saisie", "courrier:validation", "courrier:administration"]);
+  await grant("DIR_EDITORIAL", ["courrier:consultation", "courrier:saisie", "courrier:validation"]);
+  for (const directionRole of [
+    "RESP_FINANCE",
+    "COMPTABLE",
+    "RESP_COMMERCIAL",
+    "RESP_INFOGRAPHIE",
+    "RESP_IMPRESSION",
+    "RESP_QUALITE",
+    "RESP_JURIDIQUE",
+    "RESP_RH",
+    "CHARGE_COMMUNICATION",
+    "CHEF_DEPARTEMENT",
+  ]) {
+    await grant(directionRole, ["courrier:consultation", "courrier:saisie"]);
+  }
 
   // Décision opérateur (16/09/2026) : TOUTE dépense d'ouvrage est validée par
   // deux personnes (DAF puis Direction générale), quel que soit le montant. Le
@@ -1611,6 +1642,14 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-courrier-service-lot1-socle",
+      version: "2026.12",
+      title: "Nouveauté — Le Service de courrier (bureau d'ordre) ouvre : enregistrez, ventilez et tracez tout le courrier",
+      body: "Un nouveau module « Courrier » arrive dans le menu. Il tient le bureau d'ordre de la maison, de bout en bout. CONCRÈTEMENT : toute direction peut INITIER un courrier (une arrivée reçue de l'extérieur, un départ à préparer, ou une demande de la Direction générale). Le Secrétariat l'ENREGISTRE officiellement et lui donne un NUMÉRO légal unique et définitif (ARR pour les arrivées, DEP pour les départs, INT pour l'interne) — deux enregistrements en même temps ne peuvent jamais tomber sur le même numéro. On VENTILE ensuite le courrier vers les directions : un seul responsable PRINCIPAL, plus des personnes « consultées » ou « informées », chacune avec sa consigne et son échéance. Chaque REMISE est horodatée (date + heure) avec le nom et la qualité de celui qui dépose ou retire — intérieur comme extérieur — et on conserve les DÉCHARGES (accusé d'arrivée, décharge de départ, récépissé, suivi transporteur), par scan ou simple enregistrement. Les courriers « Confidentiel » et « Secret » sont protégés au niveau du serveur : qui n'est pas habilité ne voit que la ligne de registre, jamais le contenu. S'ajoutent les DOSSIERS de correspondance (regrouper les courriers d'une même affaire), le RÉPERTOIRE des correspondants, le REGISTRE chronologique imprimable/exportable, un tableau de bord, et les SUPPLÉANCES datées (seule la DG délègue son périmètre ; une délégation expire toute seule à sa date). C'est le « Lot 1 » (socle) : les priorités/relances automatiques, les circuits de signature configurables et la recherche plein texte arrivent ensuite.",
+      permissionModules: ["courrier"],
+      departmentCodes: ["SECR", "DG", "DIRED", "FIN", "COM", "INFOG", "MAQ", "STOCK", "RH", "MKT", "JURID", "IMPR", "CQ"],
+    },
     {
       slug: "2026-12-production-compteur-par-etape-maquette",
       version: "2026.12",

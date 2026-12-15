@@ -8253,3 +8253,125 @@ export interface AuthorReceiptAlert { code: string; severity: "warning" | "info"
 export function getAuthorReceiptAlerts() {
   return request<{ count: number; alerts: AuthorReceiptAlert[] }>("/api/v1/author-receipts/alerts");
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE COURRIER (Bureau d'ordre / Service de courrier) — Lot 1 (D-123).
+// ════════════════════════════════════════════════════════════════════════════
+export type CourrierSens = "arrivee" | "depart" | "interne";
+export type CourrierConfidentialite = "normal" | "confidentiel" | "secret";
+export type CourrierPriorite = "normale" | "haute" | "urgente";
+
+export interface CourrierCorrespondant {
+  partner_id?: string | null;
+  nom?: string | null;
+  structure?: string | null;
+  type?: string | null;
+  contact?: string | null;
+}
+export interface CourrierListItem {
+  id: string;
+  numero: string | null;
+  ref_provisoire: string | null;
+  sens: CourrierSens;
+  priorite: CourrierPriorite;
+  confidentialite: CourrierConfidentialite;
+  statut: string;
+  objet: string;
+  content_visible: boolean;
+  masque?: boolean;
+  dossier: { id: string; numero: string; intitule: string } | null;
+  service_emetteur_id: string | null;
+  canal: string | null;
+  recu_le: string | null;
+  depose_le: string | null;
+  envoye_le: string | null;
+  cloture_le: string | null;
+  created_at: string;
+}
+export interface CourrierDetail extends CourrierListItem {
+  resultat_cloture?: string | null;
+  motif?: string | null;
+  correspondant?: CourrierCorrespondant | null;
+  affectations?: {
+    id: string;
+    direction_id: string | null;
+    user_id: string | null;
+    user_nom: string | null;
+    role: "principal" | "consulte" | "informe";
+    consigne: string | null;
+    echeance: string | null;
+    contribution_statut: string;
+    affecte_le: string;
+  }[];
+  mouvements?: {
+    id: string;
+    type: string;
+    survenu_le: string;
+    agent_nom: string | null;
+    deposant_nom: string | null;
+    deposant_qualite: string | null;
+    deposant_structure: string | null;
+    deposant_contact: string | null;
+    destinataire: string | null;
+    mode_remise: string | null;
+    reference: string | null;
+  }[];
+  preuves?: { id: string; type: string; document_id: string | null; enregistree_sans_scan: boolean; recue_le: string | null; deposant_nom: string | null; reference: string | null }[];
+  validations?: { id: string; etape: string; validateur_nom: string | null; decision: string; commentaire: string | null; decide_le: string; signataire_nom: string | null; invalidee_le: string | null; invalidee_motif: string | null }[];
+}
+export interface CourrierFormContext {
+  my_department_id: string | null;
+  is_bureau: boolean;
+  is_dg: boolean;
+  can_validate: boolean;
+  departments: { id: string; code: string; name: string }[];
+  dossiers: { id: string; numero: string; intitule: string }[];
+  partners: { id: string; nom: string; pen_name: string | null; category: string }[];
+}
+export interface CourrierDashboard {
+  total: number;
+  par_sens: { arrivee: number; depart: number; interne: number };
+  en_cours: number;
+  suspendus: number;
+  clos: number;
+  annules: number;
+  urgents_ouverts: number;
+  arrivees_a_ventiler: number;
+  age_moyen_ouverts_jours: number;
+}
+export interface CourrierDossier { id: string; numero: string; intitule: string; affaire: string | null; statut_global: string; ouvert_le: string; clos_le: string | null; nb_courriers?: number }
+export interface CourrierCorrespondantRow { id: string; nom: string; pen_name?: string | null; category: string; email?: string | null; phone?: string | null }
+export interface CourrierDelegationRow { id: string; titulaire: string; suppleant: string; perimetre: string | null; debut: string; fin: string; motif: string | null; active: boolean; revoque_le: string | null }
+
+export function getCourrierFormContext() { return request<CourrierFormContext>("/api/v1/courrier/form/context"); }
+export function getCourrierDashboard() { return request<CourrierDashboard>("/api/v1/courrier/tableau-de-bord"); }
+export function listCourriers(filters: { sens?: string; statut?: string; dossier_id?: string; rubrique?: string; recherche?: string } = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
+  const qs = p.toString();
+  return request<CourrierListItem[]>(`/api/v1/courrier${qs ? `?${qs}` : ""}`);
+}
+export function getCourrier(id: string) { return request<CourrierDetail>(`/api/v1/courrier/${id}`); }
+export function createCourrier(body: Record<string, unknown>) { return request<CourrierDetail>("/api/v1/courrier", { method: "POST", body: JSON.stringify(body) }); }
+export function createCourrierDemandeDG(body: Record<string, unknown>) { return request<CourrierDetail>("/api/v1/courrier/demande", { method: "POST", body: JSON.stringify(body) }); }
+export function patchCourrier(id: string, body: Record<string, unknown>) { return request<CourrierDetail>(`/api/v1/courrier/${id}`, { method: "PATCH", body: JSON.stringify(body) }); }
+export function enregistrerCourrier(id: string, body: Record<string, unknown> = {}) { return request<CourrierDetail>(`/api/v1/courrier/${id}/enregistrer`, { method: "POST", body: JSON.stringify(body) }); }
+export function affecterCourrier(id: string, cibles: Record<string, unknown>[]) { return request<CourrierDetail>(`/api/v1/courrier/${id}/affectation`, { method: "POST", body: JSON.stringify({ cibles }) }); }
+export function retirerAffectation(id: string, affId: string) { return request<CourrierDetail>(`/api/v1/courrier/${id}/affectation/${affId}`, { method: "DELETE" }); }
+export function ajouterMouvement(id: string, body: Record<string, unknown>) { return request<CourrierDetail>(`/api/v1/courrier/${id}/mouvement`, { method: "POST", body: JSON.stringify(body) }); }
+export function ajouterPreuve(id: string, body: Record<string, unknown>) { return request<CourrierDetail>(`/api/v1/courrier/${id}/preuve`, { method: "POST", body: JSON.stringify(body) }); }
+export function ajouterValidation(id: string, body: Record<string, unknown>) { return request<CourrierDetail>(`/api/v1/courrier/${id}/validation`, { method: "POST", body: JSON.stringify(body) }); }
+export function changerStatutCourrier(id: string, body: Record<string, unknown>) { return request<CourrierDetail>(`/api/v1/courrier/${id}/statut`, { method: "POST", body: JSON.stringify(body) }); }
+export function getCourrierRegistre(filters: { sens?: string; du?: string; au?: string; export?: string } = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
+  const qs = p.toString();
+  return request<CourrierListItem[]>(`/api/v1/courrier/registre${qs ? `?${qs}` : ""}`);
+}
+export function listCourrierDossiers() { return request<CourrierDossier[]>("/api/v1/courrier/dossiers"); }
+export function createCourrierDossier(body: { intitule: string; affaire?: string }) { return request<CourrierDossier>("/api/v1/courrier/dossiers", { method: "POST", body: JSON.stringify(body) }); }
+export function listCourrierCorrespondants(q?: string) { return request<CourrierCorrespondantRow[]>(`/api/v1/courrier/correspondants${q ? `?q=${encodeURIComponent(q)}` : ""}`); }
+export function createCourrierCorrespondant(body: Record<string, unknown>) { return request<CourrierCorrespondantRow>("/api/v1/courrier/correspondants", { method: "POST", body: JSON.stringify(body) }); }
+export function listCourrierDelegations() { return request<CourrierDelegationRow[]>("/api/v1/courrier/delegations"); }
+export function createCourrierDelegation(body: Record<string, unknown>) { return request<{ id: string; active: boolean }>("/api/v1/courrier/delegations", { method: "POST", body: JSON.stringify(body) }); }
+export function revokeCourrierDelegation(id: string) { return request<{ ok: boolean }>(`/api/v1/courrier/delegations/${id}/revoke`, { method: "POST" }); }

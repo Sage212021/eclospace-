@@ -618,7 +618,8 @@
 ### 15/12/2026 (suite) — « Mes travaux de production » par infographe + traçabilité (D-119)
 - **Demande opérateur** : chaque infographe ne voit que SES ouvrages (jusqu'au BAT), les suit en lecture seule jusqu'à Contractualisation/Impression ; ces étapes arrivent au pôle qui traite (éditeur / stock ; DG/DAF/RH) avec tout le lot + « reçu de quel infographe ». Inverse D-100.
 - **Fait** (route `my-production-work`, section chaîne) : `seesAll` pour le pôle qui traite → tout le lot + `detail = "Reçu de [infographe]"` ; sinon l'utilisateur ne voit que SES ouvrages (coverIntegratorId, sinon responsable Infographie), BAT actionnable, Contractualisation/Impression en lecture seule. Confirmé via AskUserQuestion.
-- Vérifs : `my-production-work` 6/6 (test D-100 réécrit), BAT/validations 16/16. tsc back au vert. Note « Nouveauté ».
+- **Précision opérateur (même jour)** : « la suite voit le lot mais n'a accès qu'aux tâches confiées ». → Pour `seesAll`, l'action est par ouvrage : DG, ou étape confiée à moi, ou non assignée. Les ouvrages confiés à un autre sont visibles mais verrouillés (« confié à … »). DG garde l'accès complet.
+- Vérifs : `my-production-work` 7/7 (dont « voit tout, agit sur ses tâches confiées »), BAT/validations 16/16. tsc back au vert. Note « Nouveauté ».
 
 ### 15/12/2026 — Logo Éclosion + charte dans les e-mails ; titre push « Eclospace » (D-118)
 - **Constat opérateur** (capture) : l'alerte arrive par **e-mail Gmail** (pas push), sans logo. Diagnostic : push pas actif (il reçoit l'e-mail à la place) ; e-mail en ancienne charte bleue sans logo ; titre du push passé à « SAGE Éditeur » (D-117).

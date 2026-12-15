@@ -1612,6 +1612,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-facture-retenue-ir-bouton-zero",
+      version: "2026.12",
+      title: "Nouveauté — Facture : un bouton « 0 % » pour la retenue I.R.",
+      body: "Au moment d'établir une facture, la retenue à la source I.R. propose maintenant un raccourci « 0 % » (aucune retenue), à côté des taux usuels 2,2 % / 5,5 % / 11 %. Un clic suffit pour indiquer qu'aucune retenue ne s'applique, sans avoir à effacer le champ à la main.",
+      permissionModules: ["finance", "commercial"],
+      departmentCodes: ["FIN", "COM", "DG"],
+    },
+    {
       slug: "2026-12-production-par-infographe-tracabilite",
       version: "2026.12",
       title: "Nouveauté — « Mes travaux de production » : chaque infographe ne voit QUE ses ouvrages ; les pôles qui traitent voient tout, avec « Reçu de… »",

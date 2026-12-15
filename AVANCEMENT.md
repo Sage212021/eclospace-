@@ -615,6 +615,9 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 15/12/2026 (suite) — Facture : bouton « 0 % » pour la retenue I.R. (D-120)
+- Les raccourcis de la Retenue I.R. (2,2 / 5,5 / 11 %) n'affichaient pas « 0 % ». `WITHHOLDING_RATES` contenait déjà 0 mais le rendu l'excluait (`filter(p > 0)`). Filtre retiré → bouton « 0 % » (actif quand taux 0, infobulle « Aucune retenue »). Frontend seul, tsc au vert. Note « Nouveauté ».
+
 ### 15/12/2026 (suite) — « Mes travaux de production » par infographe + traçabilité (D-119)
 - **Demande opérateur** : chaque infographe ne voit que SES ouvrages (jusqu'au BAT), les suit en lecture seule jusqu'à Contractualisation/Impression ; ces étapes arrivent au pôle qui traite (éditeur / stock ; DG/DAF/RH) avec tout le lot + « reçu de quel infographe ». Inverse D-100.
 - **Fait** (route `my-production-work`, section chaîne) : `seesAll` pour le pôle qui traite → tout le lot + `detail = "Reçu de [infographe]"` ; sinon l'utilisateur ne voit que SES ouvrages (coverIntegratorId, sinon responsable Infographie), BAT actionnable, Contractualisation/Impression en lecture seule. Confirmé via AskUserQuestion.

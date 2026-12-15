@@ -729,8 +729,9 @@ export function BillingOrdersSection({ canCreate, canInvoice, canValidateThresho
                           onChange={(e) => setWithholdings((m) => ({ ...m, [o.id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))}
                           style={{ ...inp, width: 64, padding: "6px 8px", fontFamily: "var(--font-mono)" }} />
                         <span style={{ color: "var(--muted)" }}>%</span>
-                        {WITHHOLDING_RATES.filter((p) => p > 0).map((p) => (
-                          <button key={p} type="button" onClick={() => setWithholdings((m) => ({ ...m, [o.id]: p }))}
+                        {/* Raccourcis, y compris « 0 % » (aucune retenue) — demande opérateur 15/12/2026. */}
+                        {WITHHOLDING_RATES.map((p) => (
+                          <button key={p} type="button" title={p === 0 ? "Aucune retenue (taux zéro)" : `Retenue à la source ${`${p} %`.replace(".", ",")}`} onClick={() => setWithholdings((m) => ({ ...m, [o.id]: p }))}
                             style={{ border: "1px solid var(--line)", background: wr === p ? "var(--eclosion-soft, #f6efd8)" : "#fff", borderRadius: 6, padding: "2px 7px", fontSize: 11, cursor: "pointer" }}>
                             {`${p} %`.replace(".", ",")}
                           </button>

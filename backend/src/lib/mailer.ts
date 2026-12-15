@@ -42,7 +42,8 @@ export interface MailInput {
   // Nom affiché de l'expéditeur (ex. « Éclosion Édition — Service Éditorial »).
   fromName?: string;
   // Pièces jointes (ex. bulletin de paie PDF). Contenu binaire + nom de fichier.
-  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  // `cid` : image inline référencée par `src="cid:..."` dans le HTML (ex. logo).
+  attachments?: { filename: string; content: Buffer; contentType?: string; cid?: string }[];
 }
 
 // Renvoie true si l'e-mail a réellement été envoyé, false s'il a seulement été

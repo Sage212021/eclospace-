@@ -1612,6 +1612,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-production-compteur-par-etape-maquette",
+      version: "2026.12",
+      title: "Nouveauté — « Mes travaux de production » : chaque étape compte enfin ses livrés (fini le 0 à Maquette)",
+      body: "Dans « Mes travaux de production », l'étape Maquette / Mise en page (et plus largement toute étape intermédiaire) affichait 0 en livrés, alors que des ouvrages y étaient bel et bien passés. La raison : on ne comptait un ouvrage qu'à sa DERNIÈRE étape franchie, donc une étape amont comme la Maquette était « avalée » par l'Infographie ou les Références. C'est corrigé : chaque ouvrage compte désormais en « livré » à CHAQUE étape qu'il a réellement franchie. Les compteurs se recalculent tout seuls, y compris pour tous les ouvrages déjà passés — rien à ressaisir.",
+      permissionModules: ["production"],
+      departmentCodes: ["MAQ", "INFOG", "CORR", "SECR", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-facture-retenue-ir-bouton-zero",
       version: "2026.12",
       title: "Nouveauté — Facture : un bouton « 0 % » pour la retenue I.R.",

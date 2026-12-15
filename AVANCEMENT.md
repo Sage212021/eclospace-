@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 15/12/2026 (suite) — Production : compteur « Livrés » par étape, Maquette ne reste plus à 0 (D-121)
+- **Constat opérateur** (capture) : Maquette / Mise en page = 0 partout, alors que tout livre y passe. Doit refléter le nombre réel.
+- **Diagnostic** : donnée OK (étape validée au passage). Bug de comptage : `doneRows` gardait une seule ligne par ouvrage (dernière étape franchie) → l'étape amont Maquette était avalée.
+- **Fait** (`my-production-work`) : dédup passée à (ouvrage × étape), filtre `!activeIds` retiré → chaque étape franchie compte. Aucun recalcul manuel (se recompose au chargement, historique inclus).
+- Vérifs : `my-production-work` 8/8 (+ Maquette amont comptée). tsc back au vert. Note « Nouveauté » (production).
+- **En cours** : conception du module « Service de courrier » (bureau d'ordre) — PDF de conception prêt à livrer à l'opérateur ; attente de son retour avant de rédiger `docs/07` et construire le Lot 1.
+
 ### 15/12/2026 (suite) — Facture : bouton « 0 % » pour la retenue I.R. (D-120)
 - Les raccourcis de la Retenue I.R. (2,2 / 5,5 / 11 %) n'affichaient pas « 0 % ». `WITHHOLDING_RATES` contenait déjà 0 mais le rendu l'excluait (`filter(p > 0)`). Filtre retiré → bouton « 0 % » (actif quand taux 0, infobulle « Aucune retenue »). Frontend seul, tsc au vert. Note « Nouveauté ».
 

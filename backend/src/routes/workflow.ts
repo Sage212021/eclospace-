@@ -1695,13 +1695,16 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         since: i.closed_at,
       }));
 
-    // Un ouvrage ne figure dans « Terminés » que s'il n'a pas d'étape active à moi
-    // (sinon il est déjà dans un bac actif) ; on garde le dernier validé par ouvrage.
-    const activeIds = new Set(active.map((s) => s.manuscript.id));
-    const seenDone = new Set<string>();
+    // « Livrés » PAR ÉTAPE (correctif 15/12/2026) : chaque étape du segment que J'AI
+    // validée compte, afin qu'une étape AMONT (ex. Maquette / Mise en page) ne soit
+    // pas « avalée » par l'étape la plus avancée de l'ouvrage — avant, on ne gardait
+    // que la DERNIÈRE étape franchie par ouvrage, donc Maquette restait à 0 pour tout
+    // livre passé ensuite à l'Infographie/aux Références. Désormais un ouvrage figure
+    // en « livré » à CHAQUE étape qu'il a franchie (dédup par ouvrage × étape), même
+    // s'il est encore actif plus loin.
+    const seenDoneStep = new Set<string>();
     const doneRows = doneSteps
-      .filter((s) => !activeIds.has(s.manuscript.id))
-      .filter((s) => (seenDone.has(s.manuscript.id) ? false : (seenDone.add(s.manuscript.id), true)))
+      .filter((s) => { const k = `${s.manuscript.id}:${s.status.code}`; if (seenDoneStep.has(k)) return false; seenDoneStep.add(k); return true; })
       .map((s) => ({
         kind: "step" as const,
         manuscript_id: s.manuscript.id,

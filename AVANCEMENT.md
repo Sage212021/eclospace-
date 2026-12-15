@@ -615,6 +615,11 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 15/12/2026 (suite) — « Mes travaux de production » par infographe + traçabilité (D-119)
+- **Demande opérateur** : chaque infographe ne voit que SES ouvrages (jusqu'au BAT), les suit en lecture seule jusqu'à Contractualisation/Impression ; ces étapes arrivent au pôle qui traite (éditeur / stock ; DG/DAF/RH) avec tout le lot + « reçu de quel infographe ». Inverse D-100.
+- **Fait** (route `my-production-work`, section chaîne) : `seesAll` pour le pôle qui traite → tout le lot + `detail = "Reçu de [infographe]"` ; sinon l'utilisateur ne voit que SES ouvrages (coverIntegratorId, sinon responsable Infographie), BAT actionnable, Contractualisation/Impression en lecture seule. Confirmé via AskUserQuestion.
+- Vérifs : `my-production-work` 6/6 (test D-100 réécrit), BAT/validations 16/16. tsc back au vert. Note « Nouveauté ».
+
 ### 15/12/2026 — Logo Éclosion + charte dans les e-mails ; titre push « Eclospace » (D-118)
 - **Constat opérateur** (capture) : l'alerte arrive par **e-mail Gmail** (pas push), sans logo. Diagnostic : push pas actif (il reçoit l'e-mail à la place) ; e-mail en ancienne charte bleue sans logo ; titre du push passé à « SAGE Éditeur » (D-117).
 - **Fait** : e-mail de notification → charte « Noir souverain » (or/noir/ivoire, plus de bleu #16233d) + **logo Éclosion embarqué en CID** (dégradé gracieux si absent). Titre du **push** remis à « Eclospace » (logo + marque) ; expéditeur messagerie reste « SAGE Éditeur ».

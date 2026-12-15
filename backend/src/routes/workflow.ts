@@ -1780,11 +1780,17 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     const canBat = isDirectionGenerale(u) || u.permissions.has("bat:saisie");
     const canContract = isDirectionGenerale(u) || CONTRACTUALISATION_DELEGATE_ROLES.some((r) => u.roles.includes(r));
     const canImpression = isDirectionGenerale(u) || u.roles.includes("RESP_FINANCE") || u.permissions.has("stock:saisie") || u.permissions.has("printing:saisie");
-    // Fin de chaîne visible par TOUS (parcours complet d'un ouvrage), action selon le rôle.
+    // Fin de chaîne — SCOPING PAR INFOGRAPHE (demande opérateur 15/12/2026, affine
+    // D-100). `seesAll` = le pôle qui TRAITE l'étape voit TOUT le lot avec la
+    // traçabilité « Reçu de [infographe] ». Sinon, chaque infographe ne voit que
+    // SES ouvrages (ceux qu'il a produits) et les suit jusqu'au bout en LECTURE
+    // SEULE. BAT reste l'étape propre de l'infographe (il signe SES ouvrages).
+    //   • Contractualisation → directeur éditorial (DG/RH/DAF en délégation).
+    //   • Impression → responsable stock & magasin (DG/DAF ; RH en consultation).
     const chainConfigs = [
-      { code: "VALIDATION_BAT", canAct: canBat, target: "manuscript" as const },
-      { code: "CONTRACTUALISATION", canAct: canContract, target: "contrats" as const },
-      { code: "IMPRESSION", canAct: canImpression, target: "stock" as const },
+      { code: "VALIDATION_BAT", seesAll: false, canAct: canBat, target: "manuscript" as const },
+      { code: "CONTRACTUALISATION", seesAll: canContract, canAct: canContract, target: "contrats" as const },
+      { code: "IMPRESSION", seesAll: canImpression || u.roles.includes("RESP_RH"), canAct: canImpression, target: "stock" as const },
     ];
     const CHAIN_CODES = new Set(chainConfigs.map((c) => c.code));
     const chainRows: Array<{
@@ -1794,35 +1800,65 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
       open_target: "manuscript" | "integration" | "contrats" | "stock";
       progression: { done: number; total: number }; since: string | null;
     }> = [];
+    // Infographe d'un ouvrage = coverIntegratorId, sinon responsable de l'étape
+    // Infographie (même règle que partout). Sert au SCOPING et à la TRAÇABILITÉ.
+    const infographeOf = async (ids: string[]): Promise<Map<string, string>> => {
+      const map = new Map<string, string>();
+      if (!ids.length) return map;
+      const ms = await prisma.manuscript.findMany({ where: { id: { in: ids } }, select: { id: true, coverIntegratorId: true } });
+      const need: string[] = [];
+      for (const m of ms) { if (m.coverIntegratorId) map.set(m.id, m.coverIntegratorId); else need.push(m.id); }
+      if (need.length) {
+        const steps = await prisma.manuscriptStep.findMany({ where: { manuscriptId: { in: need }, status: { code: "INFOGRAPHIE" }, responsibleId: { not: null } }, orderBy: { createdAt: "desc" }, select: { manuscriptId: true, responsibleId: true } });
+        for (const s of steps) if (s.responsibleId && !map.has(s.manuscriptId)) map.set(s.manuscriptId, s.responsibleId);
+      }
+      return map;
+    };
+    const nameOfUsers = async (ids: string[]): Promise<Map<string, string>> => {
+      const uniq = [...new Set(ids.filter(Boolean))];
+      if (!uniq.length) return new Map();
+      const us = await prisma.user.findMany({ where: { id: { in: uniq } }, select: { id: true, username: true, employee: { select: { firstName: true, lastName: true } } } });
+      return new Map(us.map((x) => [x.id, x.employee ? `${x.employee.firstName} ${x.employee.lastName}`.trim() : x.username]));
+    };
     for (const cfg of chainConfigs) {
-      // En cours : ouvrages actuellement à cette étape (toute la maison).
       const current = await prisma.manuscript.findMany({
         where: { deletedAt: null, status: { code: cfg.code } },
         select: { id: true, manuscriptNumber: true, title: true, status: { select: { code: true, label: true } } },
         orderBy: { updatedAt: "desc" },
       });
-      for (const m of current) {
-        chainRows.push({
-          kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
-          step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
-          blocked_reason: null, detail: cfg.canAct ? null : "Consultation seule (réservé au pôle responsable).",
-          locked: !cfg.canAct, open_target: cfg.target, progression: progressionFor(m.id), since: null,
-        });
-      }
-      // Livrés : étape validée et ouvrage passé à la suite (étape franchie).
-      const done = await prisma.manuscriptStep.findMany({
+      const doneChain = await prisma.manuscriptStep.findMany({
         where: { validatedAt: { not: null }, status: { code: cfg.code }, manuscript: { deletedAt: null, status: { code: { not: cfg.code } } } },
         include: { status: { select: { label: true } }, manuscript: { select: { id: true, manuscriptNumber: true, title: true } } },
         orderBy: { validatedAt: "desc" }, take: 200,
       });
+      const info = await infographeOf([...current.map((m) => m.id), ...doneChain.map((s) => s.manuscript.id)]);
+      const names = cfg.seesAll ? await nameOfUsers([...info.values()]) : new Map<string, string>();
+      const followOnly = !cfg.seesAll && cfg.code !== "VALIDATION_BAT"; // infographe : suivi en lecture seule
+      // En cours.
+      for (const m of current) {
+        const infoId = info.get(m.id) ?? null;
+        if (!cfg.seesAll && infoId !== me) continue; // non-habilité : seulement MES ouvrages
+        const trace = cfg.seesAll && infoId ? `Reçu de ${names.get(infoId) ?? "infographe"}` : null;
+        chainRows.push({
+          kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
+          step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
+          blocked_reason: null,
+          detail: trace ?? (followOnly ? "Consultation — suivi de votre ouvrage" : (cfg.canAct ? null : "Consultation seule (réservé au pôle responsable).")),
+          locked: followOnly || !cfg.canAct, open_target: cfg.target, progression: progressionFor(m.id), since: null,
+        });
+      }
+      // Livrés : étape validée et ouvrage passé à la suite (étape franchie).
       const seen = new Set<string>();
-      for (const s of done) {
+      for (const s of doneChain) {
         if (seen.has(s.manuscript.id)) continue;
         seen.add(s.manuscript.id);
+        const infoId = info.get(s.manuscript.id) ?? null;
+        if (!cfg.seesAll && infoId !== me) continue;
+        const trace = cfg.seesAll && infoId ? `Reçu de ${names.get(infoId) ?? "infographe"}` : null;
         chainRows.push({
           kind: "step", manuscript_id: s.manuscript.id, manuscript_number: s.manuscript.manuscriptNumber, title: s.manuscript.title,
           step_code: cfg.code, step_label: s.status.label, bucket: "termine", started: true,
-          blocked_reason: null, detail: null, locked: !cfg.canAct, open_target: cfg.target,
+          blocked_reason: null, detail: trace, locked: followOnly || !cfg.canAct, open_target: cfg.target,
           progression: progressionFor(s.manuscript.id), since: (s.validatedAt ?? new Date()).toISOString(),
         });
       }

@@ -1832,20 +1832,45 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         orderBy: { validatedAt: "desc" }, take: 200,
       });
       const info = await infographeOf([...current.map((m) => m.id), ...doneChain.map((s) => s.manuscript.id)]);
-      const names = cfg.seesAll ? await nameOfUsers([...info.values()]) : new Map<string, string>();
       const followOnly = !cfg.seesAll && cfg.code !== "VALIDATION_BAT"; // infographe : suivi en lecture seule
+      // Responsable (ouvrage CONFIÉ à qui) de l'étape en cours : le pôle qui TRAITE
+      // voit tout le lot, mais n'AGIT que sur SES tâches confiées (demande opérateur
+      // 15/12/2026) ; les autres restent en consultation. Le DG garde l'accès complet.
+      const isDG = isDirectionGenerale(u);
+      const stepResp = new Map<string, string | null>();
+      if (cfg.seesAll && current.length) {
+        const steps = await prisma.manuscriptStep.findMany({ where: { manuscriptId: { in: current.map((m) => m.id) }, status: { code: cfg.code } }, orderBy: { createdAt: "desc" }, select: { manuscriptId: true, responsibleId: true } });
+        for (const s of steps) if (!stepResp.has(s.manuscriptId)) stepResp.set(s.manuscriptId, s.responsibleId);
+      }
+      const names = cfg.seesAll
+        ? await nameOfUsers([...info.values(), ...[...stepResp.values()].filter((v): v is string => Boolean(v))])
+        : new Map<string, string>();
       // En cours.
       for (const m of current) {
         const infoId = info.get(m.id) ?? null;
-        if (!cfg.seesAll && infoId !== me) continue; // non-habilité : seulement MES ouvrages
         const trace = cfg.seesAll && infoId ? `Reçu de ${names.get(infoId) ?? "infographe"}` : null;
-        chainRows.push({
-          kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
-          step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
-          blocked_reason: null,
-          detail: trace ?? (followOnly ? "Consultation — suivi de votre ouvrage" : (cfg.canAct ? null : "Consultation seule (réservé au pôle responsable).")),
-          locked: followOnly || !cfg.canAct, open_target: cfg.target, progression: progressionFor(m.id), since: null,
-        });
+        if (cfg.seesAll) {
+          const resp = stepResp.get(m.id) ?? null;
+          const canActBook = isDG || resp === me || (!resp && cfg.canAct); // seulement MA tâche confiée (ou libre)
+          const detail = canActBook
+            ? trace
+            : `${trace ? trace + " · " : ""}confié à ${resp ? (names.get(resp) ?? "un autre responsable") : "personne"} — consultation`;
+          chainRows.push({
+            kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
+            step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
+            blocked_reason: null, detail, locked: !canActBook, open_target: cfg.target,
+            progression: progressionFor(m.id), since: null,
+          });
+        } else {
+          if (infoId !== me) continue; // infographe : seulement MES ouvrages (produits)
+          chainRows.push({
+            kind: "step", manuscript_id: m.id, manuscript_number: m.manuscriptNumber, title: m.title,
+            step_code: m.status.code, step_label: m.status.label, bucket: "en_cours", started: true,
+            blocked_reason: null,
+            detail: followOnly ? "Consultation — suivi de votre ouvrage" : (cfg.canAct ? null : "Consultation seule (réservé au pôle responsable)."),
+            locked: followOnly || !cfg.canAct, open_target: cfg.target, progression: progressionFor(m.id), since: null,
+          });
+        }
       }
       // Livrés : étape validée et ouvrage passé à la suite (étape franchie).
       const seen = new Set<string>();

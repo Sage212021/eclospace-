@@ -173,6 +173,33 @@ describe("mes travaux de production", () => {
     expect(rAdmin?.detail ?? "").toContain("Reçu de");
   });
 
+  it("pôle qui traite : voit TOUT le lot mais n'AGIT que sur ses tâches confiées (D-119)", async () => {
+    const ed1 = await createUserWithRole(`ed1_${rnd()}`, "DIR_EDITORIAL", "Pwd123!");
+    const ed2 = await createUserWithRole(`ed2_${rnd()}`, "DIR_EDITORIAL", "Pwd123!");
+    const cookie1 = await login(ed1.username, "Pwd123!");
+    const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "CONTRACTUALISATION" } });
+    const mkAt = async (respId: string) => {
+      const m = await prisma.manuscript.create({
+        data: { manuscriptNumber: `MS-CT-${rnd()}`, title: `Contr ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date() },
+      });
+      await prisma.manuscriptStep.create({ data: { manuscriptId: m.id, statusId: status.id, responsibleId: respId } });
+      return m;
+    };
+    const mine = await mkAt(ed1.id); // confié à MOI
+    const autrui = await mkAt(ed2.id); // confié à un AUTRE éditeur
+
+    const rows = await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie: cookie1 } })).json() as { manuscript_id: string; step_code: string; locked?: boolean; detail?: string | null }[];
+    const rowOf = (id: string) => rows.find((r) => r.manuscript_id === id && r.step_code === "CONTRACTUALISATION");
+
+    // ed1 VOIT les deux (tout le lot)...
+    expect(rowOf(mine.id), "voit sa propre tâche").toBeTruthy();
+    expect(rowOf(autrui.id), "voit aussi la tâche d'autrui (lot complet)").toBeTruthy();
+    // ...mais n'AGIT que sur la sienne (l'autre reste en consultation, « confié à »).
+    expect(rowOf(mine.id)?.locked).toBe(false);
+    expect(rowOf(autrui.id)?.locked).toBe(true);
+    expect(rowOf(autrui.id)?.detail ?? "").toContain("confié à");
+  });
+
   it("place en « en attente » une infographie dont la convergence n'est pas atteinte", async () => {
     const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
     const cookie = await login(info.username, "Pwd123!");

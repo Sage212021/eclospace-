@@ -1612,6 +1612,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-production-par-infographe-tracabilite",
+      version: "2026.12",
+      title: "Nouveauté — « Mes travaux de production » : chaque infographe ne voit QUE ses ouvrages ; les pôles qui traitent voient tout, avec « Reçu de… »",
+      body: "Fini le mélange : dans « Mes travaux de production », chaque infographe/maquettiste ne voit désormais QUE les ouvrages qu'il a produits — de l'intégration de correction au BAT — et il les SUIT jusqu'au bout (Contractualisation, Impression) en LECTURE SEULE, sans jamais voir ceux de ses collègues. Les étapes de fin de chaîne arrivent chez le pôle qui les TRAITE, avec TOUT le lot et la traçabilité : Contractualisation → le Directeur éditorial (DG, RH, DAF aussi), Impression → le Responsable stock & magasin (DG, DAF ; RH en consultation). Chaque ligne précise « Reçu de [infographe] » pour savoir qui a envoyé l'ouvrage. Ainsi, l'infographe Bibi voit SES livres, M1 voit LES SIENS, et l'éditeur comme le responsable stock voient l'ensemble à traiter avec l'origine de chaque dossier.",
+      permissionModules: ["production", "contracts", "stock"],
+      departmentCodes: ["INFOG", "MAQ", "DIRED", "STOCK", "FIN", "DG"],
+    },
+    {
       slug: "2026-12-notifications-logo-eclosion-charte",
       version: "2026.12",
       title: "Nouveauté — Les alertes reçues par e-mail portent le logo Éclosion et la charte or/noir",

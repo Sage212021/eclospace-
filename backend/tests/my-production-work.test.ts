@@ -142,22 +142,35 @@ describe("mes travaux de production", () => {
     expect(intg?.bucket).toBe("termine");
   });
 
-  it("chaîne complète : Impression visible par tous, verrouillée selon le rôle (D-100)", async () => {
-    const maq = await createUserWithRole(`maq_${rnd()}`, "MAQUETTISTE", "Pwd123!");
-    const cookieMaq = await login(maq.username, "Pwd123!");
+  it("chaîne : Impression scopée PAR INFOGRAPHE + traçabilité pour le pôle qui traite (D-119, affine D-100)", async () => {
+    const info = await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
+    const other = await createUserWithRole(`info2_${rnd()}`, "RESP_INFOGRAPHIE", "Pwd123!");
+    const cookieInfo = await login(info.username, "Pwd123!");
+    const cookieOther = await login(other.username, "Pwd123!");
     const cookieAdmin = await login("admin", process.env.ADMIN_INITIAL_PASSWORD ?? "TestAdmin123!");
     const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "IMPRESSION" } });
+    // Ouvrage à l'Impression, PRODUIT par l'infographe `info` (coverIntegratorId).
     const m = await prisma.manuscript.create({
-      data: { manuscriptNumber: `MS-IMP-${rnd()}`, title: `Impr ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date() },
+      data: { manuscriptNumber: `MS-IMP-${rnd()}`, title: `Impr ${rnd()}`, statusId: status.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date(), coverIntegratorId: info.id },
     });
-    // Le maquettiste VOIT l'étape Impression, mais verrouillée (consultation) → « stock ».
-    const rowMaq = (await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie: cookieMaq } })).json() as { manuscript_id: string; step_code: string; locked?: boolean; open_target?: string }[]).find((r) => r.manuscript_id === m.id && r.step_code === "IMPRESSION");
-    expect(rowMaq).toBeTruthy();
-    expect(rowMaq?.locked).toBe(true);
-    expect(rowMaq?.open_target).toBe("stock");
-    // La Direction générale (admin) VOIT la même étape, NON verrouillée.
-    const rowAdmin = (await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie: cookieAdmin } })).json() as { manuscript_id: string; step_code: string; locked?: boolean }[]).find((r) => r.manuscript_id === m.id && r.step_code === "IMPRESSION");
-    expect(rowAdmin?.locked).toBe(false);
+    const rowOf = async (cookie: string) =>
+      (await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie } })).json() as { manuscript_id: string; step_code: string; locked?: boolean; open_target?: string; detail?: string | null }[]).find((r) => r.manuscript_id === m.id && r.step_code === "IMPRESSION");
+
+    // L'infographe qui l'a produit le SUIT jusqu'au bout, en LECTURE SEULE.
+    const rInfo = await rowOf(cookieInfo);
+    expect(rInfo, "l'infographe voit son propre ouvrage à l'Impression").toBeTruthy();
+    expect(rInfo?.locked).toBe(true);
+    expect(rInfo?.open_target).toBe("stock");
+    expect(rInfo?.detail ?? "").toContain("suivi");
+
+    // Un AUTRE infographe ne voit PAS cet ouvrage (ce n'est pas le sien).
+    expect(await rowOf(cookieOther), "un autre infographe ne voit pas l'ouvrage d'autrui").toBeUndefined();
+
+    // Le pôle qui TRAITE (DG) voit l'ouvrage, NON verrouillé, avec la traçabilité.
+    const rAdmin = await rowOf(cookieAdmin);
+    expect(rAdmin, "le pôle qui traite voit tout le lot").toBeTruthy();
+    expect(rAdmin?.locked).toBe(false);
+    expect(rAdmin?.detail ?? "").toContain("Reçu de");
   });
 
   it("place en « en attente » une infographie dont la convergence n'est pas atteinte", async () => {

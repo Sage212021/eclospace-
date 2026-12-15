@@ -2,7 +2,7 @@ import { prisma } from "./prisma.js";
 import { getOrCreateConversation } from "./chat.js";
 import { sendWebPushToUsers } from "./pushWeb.js";
 import { notifyUsers } from "./notify.js";
-import { EDITORIAL_SENDER_USERNAME } from "./releaseNotes.js";
+import { EDITORIAL_SENDER_USERNAME, SYSTEM_SENDER_USERNAME } from "./releaseNotes.js";
 import { CORRECTION_PHASES, COVER_CORRECTION_PHASES, parseCorrectionPhaseKey } from "./correctionCycle.js";
 
 // RELANCES AUTOMATIQUES DU CIRCUIT ÉDITORIAL PAR LA MESSAGERIE (12/12/2026,
@@ -78,7 +78,9 @@ async function sendOnce(sysId: string, r: Relance): Promise<boolean> {
   await prisma.chatMessage.create({ data: { conversationId: conv.id, senderId: sysId, body: `${r.title}\n\n${r.body}` } });
   await prisma.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } });
   await notifyUsers({ userIds: [r.userId], type: "echeance", priority: r.overdue ? "high" : "medium", title: r.title, body: r.body, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
-  void sendWebPushToUsers([r.userId], { type: "echeance", priority: r.overdue ? "high" : "medium", title: EDITORIAL_SENDER_USERNAME, body: r.title, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
+  // Titre du push = marque « Eclospace » (logo + identité sur le téléphone, demande
+  // opérateur du 15/12/2026) ; l'expéditeur DANS la messagerie reste « SAGE Éditeur ».
+  void sendWebPushToUsers([r.userId], { type: "echeance", priority: r.overdue ? "high" : "medium", title: SYSTEM_SENDER_USERNAME, body: r.title, entityType: "manuscript", entityId: r.manuscriptId }).catch(() => {});
   return true;
 }
 

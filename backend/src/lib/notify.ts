@@ -73,7 +73,7 @@ async function emailNotification(
   const built = buildNotificationEmail(input);
   for (const to of addresses) {
     try {
-      await sendMail({ to, subject: built.subject, text: built.text, html: built.html });
+      await sendMail({ to, subject: built.subject, text: built.text, html: built.html, attachments: built.attachments });
     } catch (err) {
       console.error(`[notify] échec de l'envoi de l'alerte à ${to}:`, err);
     }

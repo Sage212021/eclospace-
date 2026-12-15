@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 15/12/2026 — Logo Éclosion + charte dans les e-mails ; titre push « Eclospace » (D-118)
+- **Constat opérateur** (capture) : l'alerte arrive par **e-mail Gmail** (pas push), sans logo. Diagnostic : push pas actif (il reçoit l'e-mail à la place) ; e-mail en ancienne charte bleue sans logo ; titre du push passé à « SAGE Éditeur » (D-117).
+- **Fait** : e-mail de notification → charte « Noir souverain » (or/noir/ivoire, plus de bleu #16233d) + **logo Éclosion embarqué en CID** (dégradé gracieux si absent). Titre du **push** remis à « Eclospace » (logo + marque) ; expéditeur messagerie reste « SAGE Éditeur ».
+- **Expliqué** : le logo SUR la notif = push web ; l'aperçu e-mail sur l'écran de verrouillage dépend de Gmail. ➜ Pour avoir le logo sur la notif : activer le push (VAPID + téléphone).
+- Vérifs : `notification-email` 2/2, `editorial-relances-sender-pole` 2/2, `long-answer-relances` 5/5. tsc back au vert.
+- **À suivre (demande opérateur)** : « Mes travaux de production » doit être scopé PAR INFOGRAPHE (chacun ses ouvrages), étapes verrouillées Contractualisation→éditeur / Impression→responsable stock, avec traçabilité « reçu de quel infographe ». À traiter.
+
 ### 14/12/2026 (suite) — Relances « SAGE Éditeur » + point DG par pôle ; diagnostic push DG (D-117)
 - **Retour opérateur** sur les relances (livrées le 12/12) : expéditeur « SAGE Éditeur » (pas « Eclospace », réservé aux nouveautés), messages plus explicites, point du DG par pôle ; et « le DG ne reçoit pas les notifications push ».
 - **Fait** : compte système expéditeur `SAGE Éditeur` (seed). `editorialRelances.ts` : relances + point DG envoyés en son nom ; chaque relance porte l'ouvrage + l'action attendue ; `directionDigest` regroupé **par pôle** (via Employee→Department). Un message par tâche conservé, mais enrichi.

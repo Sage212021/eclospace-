@@ -1612,6 +1612,13 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-notifications-logo-eclosion-charte",
+      version: "2026.12",
+      title: "Nouveauté — Les alertes reçues par e-mail portent le logo Éclosion et la charte or/noir",
+      body: "Les e-mails d'alerte (relances, factures à valider, échéances…) arrivent maintenant avec le LOGO Éclosion dans l'en-tête et aux couleurs officielles de la maison (or et noir « Noir souverain »), au lieu de l'ancien bleu. Et sur le téléphone, la notification push (si elle est activée) s'affiche au nom de « Eclospace » avec son logo. Rappel important : pour recevoir les alertes DIRECTEMENT sur l'écran du téléphone, avec le logo, même application fermée, il faut ACTIVER les notifications push (Messagerie → « 🔔 Activer sur ce téléphone ») — sinon elles arrivent par e-mail, et c'est alors votre application de messagerie (Gmail…) qui choisit l'icône affichée sur l'écran de verrouillage, pas Eclospace.",
+      audienceAll: true,
+    },
+    {
       slug: "2026-12-relances-sage-editeur-point-dg-par-pole",
       version: "2026.12",
       title: "Nouveauté — Les rappels du circuit arrivent au nom de « SAGE Éditeur », plus clairs, et le point du DG est par pôle",

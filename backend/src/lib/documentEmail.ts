@@ -4,6 +4,36 @@
 // styles inlinés pour la compatibilité des messageries. Choix économe : aucune
 // génération de PDF, l'e-mail se suffit à lui-même.
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Charte « Noir souverain » (D-022) : or = marque/accent, noir = texte/structure,
+// ivoire/blanc = fonds. Aucun bleu. Statuts sémantiques uniquement.
+const CHARTE = { or: "#D9B21A", noir: "#0B0B0C", ivoire: "#FAF8F2", ligne: "#E7E2D4", gris: "#6b7280", ambre: "#B87400", rouge: "#B23A2E", vert: "#2F7D4A" };
+
+// Logo Éclosion embarqué dans l'en-tête des e-mails (CID = affichage fiable sur
+// Gmail, pas de blocage d'image distante). En production, le frontend compilé est
+// copié dans backend/public ; en dev/test le fichier peut manquer → on retombe
+// proprement sur l'en-tête texte (aucune image cassée). Lu une seule fois (cache).
+let logoCache: Buffer | null | undefined;
+function houseLogo(): Buffer | null {
+  if (logoCache !== undefined) return logoCache;
+  try {
+    const p = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../public/eclosion-logo.png");
+    logoCache = readFileSync(p);
+  } catch {
+    logoCache = null;
+  }
+  return logoCache;
+}
+export const HOUSE_LOGO_CID = "eclosion-logo";
+// Pièce jointe inline du logo (ou tableau vide si le fichier est indisponible).
+export function houseLogoAttachment(): { filename: string; content: Buffer; contentType: string; cid: string }[] {
+  const buf = houseLogo();
+  return buf ? [{ filename: "eclosion-logo.png", content: buf, contentType: "image/png", cid: HOUSE_LOGO_CID }] : [];
+}
+
 // Coordonnées de la maison — cohérentes avec l'en-tête des documents imprimés.
 const HOUSE = {
   legalName: "ECLOSION EDITION SARL",
@@ -23,6 +53,8 @@ export interface DocumentEmail {
   subject: string;
   html: string;
   text: string;
+  // Pièces jointes inline (ex. logo Éclosion référencé par cid dans le HTML).
+  attachments?: { filename: string; content: Buffer; contentType: string; cid: string }[];
 }
 
 function esc(s: string): string {
@@ -41,22 +73,32 @@ function money(value: string | number, currency: string): string {
 
 // Coquille commune : en-tête maison, message personnel, corps du document, pied
 // légal. Un seul endroit à modifier pour tous les e-mails-documents.
-function emailShell(opts: { title: string; message: string; body: string }): string {
+function emailShell(opts: { title: string; message: string; body: string; logo?: boolean }): string {
   const messageHtml = opts.message.trim()
     ? `<p style="margin:0 0 18px;white-space:pre-wrap">${esc(opts.message.trim())}</p>`
     : "";
-  return `<!doctype html><html lang="fr"><body style="margin:0;background:#eef1f6;padding:20px 0;font-family:Arial,Helvetica,sans-serif;color:#16233d">
-    <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e6e9ef;border-radius:12px;overflow:hidden">
-      <div style="padding:20px 24px;border-bottom:3px solid #16233d">
-        <div style="font-family:Georgia,serif;font-size:20px;font-weight:bold;color:#16233d">${esc(HOUSE.brand)}</div>
-        <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#a87d14">${esc(HOUSE.tagline)}</div>
+  // En-tête : logo Éclosion (si disponible et demandé) + nom de la maison, sur fond
+  // noir — charte « Noir souverain ». Repli texte si le logo est indisponible.
+  const logoImg = opts.logo && houseLogo()
+    ? `<img src="cid:${HOUSE_LOGO_CID}" alt="Éclosion Édition" width="44" height="44" style="display:block;border:0;border-radius:8px;background:#ffffff">`
+    : "";
+  return `<!doctype html><html lang="fr"><body style="margin:0;background:${CHARTE.ivoire};padding:20px 0;font-family:Arial,Helvetica,sans-serif;color:${CHARTE.noir}">
+    <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid ${CHARTE.ligne};border-radius:12px;overflow:hidden">
+      <div style="padding:18px 24px;background:${CHARTE.noir};border-bottom:3px solid ${CHARTE.or}">
+        <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+          ${logoImg ? `<td style="padding-right:12px;vertical-align:middle">${logoImg}</td>` : ""}
+          <td style="vertical-align:middle">
+            <div style="font-family:Georgia,serif;font-size:20px;font-weight:bold;color:#ffffff">${esc(HOUSE.brand)}</div>
+            <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${CHARTE.or}">${esc(HOUSE.tagline)}</div>
+          </td>
+        </tr></table>
       </div>
       <div style="padding:24px">
         ${messageHtml}
         ${opts.body}
       </div>
-      <div style="padding:16px 24px;border-top:1px solid #e6e9ef;font-size:11px;color:#6b7280;line-height:1.6">
-        <div style="color:#16233d;font-weight:bold">${esc(HOUSE.legalName)}</div>
+      <div style="padding:16px 24px;border-top:1px solid ${CHARTE.ligne};font-size:11px;color:${CHARTE.gris};line-height:1.6">
+        <div style="color:${CHARTE.noir};font-weight:bold">${esc(HOUSE.legalName)}</div>
         ${esc(HOUSE.address)}<br>${esc(HOUSE.poBox)} · Tél. ${esc(HOUSE.phone)}<br>
         ${esc(HOUSE.email)} · ${esc(HOUSE.website)}<br>
         RCCM : ${esc(HOUSE.rccm)} · NIU : ${esc(HOUSE.niu)} · N° Affil. CNPS : ${esc(HOUSE.cnps)}
@@ -68,25 +110,25 @@ function emailShell(opts: { title: string; message: string; body: string }): str
 // --- E-mail d'alerte (notification) ---------------------------------------
 // Reprend le papier à en-tête maison. Un bandeau de priorité reprend le code
 // couleur de l'identité visuelle : rouge = critique, orange = retard/important.
-const PRIORITY_STYLE: Record<string, { label: string; color: string }> = {
-  critical: { label: "Critique", color: "#C24B3A" },
-  high: { label: "Important", color: "#C4661F" },
-  medium: { label: "Information", color: "#16233d" },
-  low: { label: "Information", color: "#16233d" },
+const PRIORITY_STYLE: Record<string, { label: string; color: string; fg: string }> = {
+  critical: { label: "Critique", color: CHARTE.rouge, fg: "#ffffff" },
+  high: { label: "Important", color: CHARTE.ambre, fg: "#ffffff" },
+  medium: { label: "Information", color: CHARTE.noir, fg: "#ffffff" },
+  low: { label: "Information", color: CHARTE.noir, fg: "#ffffff" },
 };
 
 export function buildNotificationEmail(opts: { title: string; body: string; priority: string }): DocumentEmail {
   const p = PRIORITY_STYLE[opts.priority] ?? PRIORITY_STYLE.medium;
   const body = `
-    <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:${p.color};color:#fff;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.5px">${esc(p.label)}</div>
-    <div style="font-family:Georgia,serif;font-size:19px;margin:12px 0 10px;color:#16233d">${esc(opts.title)}</div>
-    <p style="white-space:pre-wrap;font-size:14px;line-height:1.6;margin:0">${esc(opts.body)}</p>
-    <p style="font-size:12px;color:#6b7280;margin-top:18px">Alerte émise automatiquement par Eclospace. Connectez-vous à l'ERP pour la traiter.</p>`;
+    <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:${p.color};color:${p.fg};font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.5px">${esc(p.label)}</div>
+    <div style="font-family:Georgia,serif;font-size:19px;margin:12px 0 10px;color:${CHARTE.noir}">${esc(opts.title)}</div>
+    <p style="white-space:pre-wrap;font-size:14px;line-height:1.6;margin:0;color:${CHARTE.noir}">${esc(opts.body)}</p>
+    <p style="font-size:12px;color:${CHARTE.gris};margin-top:18px">Alerte émise automatiquement par Eclospace. Connectez-vous à l'ERP pour la traiter.</p>`;
 
   const prefix = opts.priority === "critical" ? "Alerte critique — " : opts.priority === "high" ? "Alerte — " : "";
   const subject = `${prefix}${opts.title} — ${HOUSE.brand}`;
   const text = `${p.label} : ${opts.title}\n\n${opts.body}\n\nAlerte émise par Eclospace.\n${HOUSE.legalName} · ${HOUSE.website}`;
-  return { subject, html: emailShell({ title: subject, message: "", body }), text };
+  return { subject, html: emailShell({ title: subject, message: "", body, logo: true }), text, attachments: houseLogoAttachment() };
 }
 
 // --- Newsletter / bulletin d'actualités interne ---------------------------

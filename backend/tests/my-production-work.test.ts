@@ -65,6 +65,28 @@ describe("mes travaux de production", () => {
     expect(byId(aTraiter.id)?.progression.done).toBe(0);
   });
 
+  it("compte les « Livrés » PAR ÉTAPE : une étape amont (Maquette) n'est pas avalée par l'étape avancée (D-121)", async () => {
+    const maq = await createUserWithRole(`maq_${rnd()}`, "MAQUETTISTE", "Pwd123!");
+    const cookie = await login(maq.username, "Pwd123!");
+    const stMaq = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "MISE_EN_PAGE" } });
+    const stInfo = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "INFOGRAPHIE" } });
+    const stRef = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "ATTRIBUTION_REFERENCES" } });
+    // Ouvrage désormais plus loin (Références), dont la Maquette ET l'Infographie
+    // ont été validées par moi : les DEUX étapes amont doivent compter en « livré ».
+    const m = await prisma.manuscript.create({
+      data: { manuscriptNumber: `MS-MAQ-${rnd()}`, title: `Maq ${rnd()}`, statusId: stRef.id, ownerId: adminId, origin: "soumission", language: "fr", receivedAt: new Date() },
+    });
+    await prisma.manuscriptStep.create({ data: { manuscriptId: m.id, statusId: stMaq.id, validationBy: maq.id, validatedAt: new Date(), actualEnd: new Date() } });
+    await prisma.manuscriptStep.create({ data: { manuscriptId: m.id, statusId: stInfo.id, validationBy: maq.id, validatedAt: new Date(), actualEnd: new Date() } });
+
+    const rows = await (await app.inject({ method: "GET", url: "/api/v1/my-production-work", headers: { cookie } })).json() as { manuscript_id: string; step_code: string; bucket: string }[];
+    const maqRow = rows.find((r) => r.manuscript_id === m.id && r.step_code === "MISE_EN_PAGE");
+    const infoRow = rows.find((r) => r.manuscript_id === m.id && r.step_code === "INFOGRAPHIE");
+    expect(maqRow, "la Maquette validée doit compter en « livré » (plus avalée)").toBeTruthy();
+    expect(maqRow?.bucket).toBe("termine");
+    expect(infoRow?.bucket).toBe("termine");
+  });
+
   async function coverManuscript(coverIntegratorId: string) {
     const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "CORRECTION" } });
     return prisma.manuscript.create({

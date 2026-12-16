@@ -1643,6 +1643,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-courrier-lot2-pilotage",
+      version: "2026.12",
+      title: "Nouveauté — Courrier : relances automatiques, prolongations, circuits de validation & tableau de bord",
+      body: "Le Service de courrier passe au pilotage. CE QUI CHANGE : (1) RELANCES AUTOMATIQUES — un courrier confié avec une échéance déclenche tout seul des rappels (avant l'échéance, puis en cas de retard) à la personne responsable ; un retard qui s'éternise est ESCALADÉ à la Direction générale ; et un courrier expédié dont la décharge tarde fait l'objet d'une relance « décharge attendue ». Tout cela sans que personne n'ait à y penser. (2) PROLONGATION D'ÉCHÉANCE — on peut repousser l'échéance d'un courrier, mais seulement avec un MOTIF et par une personne habilitée ; l'échéance d'origine reste tracée. (3) CIRCUITS DE VALIDATION CONFIGURABLES — la Direction générale décide, dans « Paramètres », quelles validations/signatures sont exigées avant qu'un départ parte (selon le sens et la confidentialité). Tant qu'aucun circuit n'est défini, rien ne bloque. Si un circuit est posé, l'expédition est refusée tant que les validations manquent — et l'écran du courrier montre clairement ce qui reste à faire. (4) TABLEAU DE BORD & STATISTIQUES — un onglet « Statistiques » donne les volumes, les retards, les délais moyens, le taux traité dans les délais, les décharges en attente, les courriers sans responsable ou sans échéance, et les principaux correspondants ; exportable (chaque export est journalisé). (5) PARAMÈTRES — délais de relance, seuil d'escalade, délais de décharge et circuits se règlent depuis l'application. C'est le « Lot 2 ». Reste à venir : la communication interne (notes/circulaires) puis la GED avancée.",
+      permissionModules: ["courrier"],
+      departmentCodes: ["SECR", "DG", "DIRED", "FIN", "COM", "INFOG", "MAQ", "STOCK", "RH", "MKT", "JURID", "IMPR", "CQ"],
+    },
+    {
       slug: "2026-12-courrier-service-lot1-socle",
       version: "2026.12",
       title: "Nouveauté — Le Service de courrier (bureau d'ordre) ouvre : enregistrez, ventilez et tracez tout le courrier",

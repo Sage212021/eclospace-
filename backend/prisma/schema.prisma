@@ -6693,6 +6693,14 @@ model CourrierAffectation {
   affecteLe  DateTime @default(now()) @map("affecte_le")
   affectePar String?  @map("affecte_par")
 
+  // Prolongation d'échéance (Lot 2, critère de recette n°8) : exige un motif et
+  // une approbation habilitée. On conserve l'échéance initiale et la trace.
+  echeanceInitiale  DateTime? @map("echeance_initiale")
+  prolongeeLe       DateTime? @map("prolongee_le")
+  prolongeePar      String?   @map("prolongee_par")
+  prolongationMotif String?   @map("prolongation_motif")
+  prolongationCount Int       @default(0) @map("prolongation_count")
+
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
@@ -6702,6 +6710,21 @@ model CourrierAffectation {
   @@index([userId])
   @@index([directionId])
   @@map("courrier_affectations")
+}
+
+// Registre anti-doublon des relances/escalades du module Courrier (Lot 2) — même
+// principe qu'EditorialDeadlineAlert. La clé encode la cible + la nature + la
+// fenêtre : une relance ne part jamais deux fois dans la même fenêtre.
+model CourrierAlert {
+  id         String   @id @default(uuid())
+  courrierId String   @map("courrier_id")
+  kind       String // echeance | escalade | decharge | priorite
+  threshold  String // J-3 | J-1 | retard-N | escalade-N | decharge-N
+  dedupeKey  String   @unique @map("dedupe_key")
+  sentAt     DateTime @default(now()) @map("sent_at")
+
+  @@index([courrierId])
+  @@map("courrier_alerts")
 }
 
 // Mouvement / remise : chaque remise physique est horodatée (date + heure) avec

@@ -23,6 +23,16 @@ import {
   type CourrierAccessView,
   type CourrierCtx,
 } from "../lib/courrierAccess.js";
+import {
+  getCourrierGovernance,
+  setCourrierGovernance,
+  getCourrierCircuits,
+  setCourrierCircuits,
+  requiredStepsFor,
+  DEFAULT_GOVERNANCE,
+  DEFAULT_CIRCUITS,
+  type CourrierCircuits,
+} from "../lib/courrierSettings.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODULE COURRIER — Bureau d'ordre / Service de courrier (Lot 1 « Socle », D-123).
@@ -645,6 +655,22 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     if ((target === "suspendu" || target === "annule") && !b.motif?.trim()) {
       return reply.code(400).send({ code: "motif_requis", message: `${target === "annule" ? "Annulation" : "Suspension"} impossible : un motif est obligatoire.` });
     }
+    // Circuit de validation CONFIGURABLE (Lot 2) : on ne peut passer « prêt à
+    // expédier » qu'une fois toutes les étapes de validation/signature requises
+    // approuvées (et non invalidées). Le circuit dépend du sens + de la
+    // confidentialité (paramétrable par la DG, docs/07 §4/§9).
+    if (target === "pret_a_expedier") {
+      const circuits = await getCourrierCircuits();
+      const required = requiredStepsFor(circuits, c.sens, c.confidentialite);
+      if (required.length) {
+        const vals = await prisma.courrierValidation.findMany({ where: { courrierId: id, invalideeLe: null, decision: "approuve" }, select: { etape: true } });
+        const approved = new Set(vals.map((v) => v.etape));
+        const missing = required.filter((s) => !approved.has(s.etape));
+        if (missing.length) {
+          return reply.code(409).send({ code: "circuit_incomplet", message: `Expédition impossible : validation(s) requise(s) manquante(s) — ${missing.map((m) => `« ${m.etape} »${m.signataire ? " (signature)" : ""}`).join(", ")}.` });
+        }
+      }
+    }
 
     const data: Record<string, unknown> = { statut: target, updatedBy: me };
     if (target === "clos") {
@@ -748,7 +774,16 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     if (payload.content_visible) {
       await writeAuditLog({ userId: ctx.userId, action: c.confidentialite === "normal" ? "update" : "view_sensitive", entityType: "courrier", entityId: id, ipAddress: request.ip }).catch(() => {});
     }
-    return reply.send(payload);
+    // Circuit de validation requis (Lot 2) : étapes attendues + état (fait/à faire),
+    // pour que l'écran sache ce qui bloque l'expédition. Métadonnée non sensible.
+    let circuitRequis: { etape: string; signataire: boolean; fait: boolean }[] = [];
+    if (payload.content_visible && (c.sens === "depart" || c.sens === "interne")) {
+      const circuits = await getCourrierCircuits();
+      const required = requiredStepsFor(circuits, c.sens, c.confidentialite);
+      const approved = new Set(c.validations.filter((v) => v.invalideeLe === null && v.decision === "approuve").map((v) => v.etape));
+      circuitRequis = required.map((s) => ({ etape: s.etape, signataire: Boolean(s.signataire), fait: approved.has(s.etape) }));
+    }
+    return reply.send({ ...payload, circuit_requis: circuitRequis });
   });
 
   // ─── Registre chronologique (filtrable, imprimable, exportable) ──────────────
@@ -911,5 +946,148 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     await prisma.courrierDelegation.update({ where: { id }, data: { revoqueLe: new Date() } });
     await writeAuditLog({ userId: me, action: "update", entityType: "courrier_delegation", entityId: id, newValues: { revoque: true }, ipAddress: request.ip });
     return reply.send({ ok: true });
+  });
+
+  // ─── Prolongation d'échéance d'une affectation (Lot 2 — critère de recette n°8) ─
+  // Exige un MOTIF et une APPROBATION HABILITÉE (courrier:validation). On conserve
+  // l'échéance initiale et la trace (qui, quand, pourquoi).
+  const prolongationSchema = z.object({ nouvelle_echeance: z.string().min(4), motif: z.string().min(1).max(1000) });
+  fastify.post("/api/v1/courrier/:id/affectation/:affId/prolongation", { preHandler: requirePermission("courrier", "validation") }, async (request, reply) => {
+    const { id, affId } = request.params as { id: string; affId: string };
+    const parsed = prolongationSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "motif_requis", message: "Une prolongation exige une nouvelle échéance ET un motif." });
+    const b = parsed.data;
+    const me = request.user!.id;
+    const aff = await prisma.courrierAffectation.findFirst({ where: { id: affId, courrierId: id, deletedAt: null } });
+    if (!aff) return reply.code(404).send({ code: "not_found", message: "Affectation introuvable." });
+    const nouvelle = new Date(b.nouvelle_echeance);
+    if (Number.isNaN(nouvelle.getTime())) return reply.code(400).send({ code: "date_invalide", message: "Nouvelle échéance invalide." });
+    if (aff.echeance && nouvelle <= aff.echeance) {
+      return reply.code(400).send({ code: "echeance_non_prolongee", message: "La nouvelle échéance doit être POSTÉRIEURE à l'échéance actuelle." });
+    }
+    const updated = await prisma.courrierAffectation.update({
+      where: { id: affId },
+      data: {
+        echeanceInitiale: aff.echeanceInitiale ?? aff.echeance ?? null,
+        echeance: nouvelle,
+        prolongeeLe: new Date(),
+        prolongeePar: me,
+        prolongationMotif: b.motif,
+        prolongationCount: { increment: 1 },
+      },
+    });
+    await writeAuditLog({ userId: me, action: "update", entityType: "courrier_affectation", entityId: affId, oldValues: { echeance: aff.echeance }, newValues: { echeance: nouvelle, motif: b.motif, prolongation: updated.prolongationCount }, ipAddress: request.ip });
+    if (aff.userId) {
+      await notifyUsers({ userIds: [aff.userId], type: "echeance", priority: "medium", title: "Échéance prolongée", body: `L'échéance de votre courrier a été prolongée au ${nouvelle.toLocaleDateString("fr-FR")} (motif : ${b.motif}).`, entityType: "courrier", entityId: id }).catch(() => {});
+    }
+    const full = await loadCourrier(id);
+    const ctx = await buildCourrierCtx(request.user!);
+    const actors = await resolveActors(full!.affectations.map((a) => a.userId));
+    return reply.send(serialize(full!, ctx, actors));
+  });
+
+  // ─── Paramètres de gouvernance + circuits de validation (administration) ─────
+  fastify.get("/api/v1/courrier/parametres", { preHandler: requirePermission("courrier", "consultation") }, async (_request, reply) => {
+    const [governance, circuits] = await Promise.all([getCourrierGovernance(), getCourrierCircuits()]);
+    return reply.send({ governance, circuits, defaults: { governance: DEFAULT_GOVERNANCE, circuits: DEFAULT_CIRCUITS } });
+  });
+  const governancePatchSchema = z.object({
+    seuilsAlerteJours: z.array(z.number().int().positive()).optional(),
+    relanceRetardTousLesJours: z.number().int().positive().optional(),
+    escaladeApresJours: z.number().int().positive().optional(),
+    dechargeAttendueApresJours: z.number().int().positive().optional(),
+    dechargeRelanceTousLesJours: z.number().int().positive().optional(),
+    conservationJoursParSens: z.object({ arrivee: z.number().int().positive(), depart: z.number().int().positive(), interne: z.number().int().positive() }).partial().optional(),
+  });
+  fastify.put("/api/v1/courrier/parametres/gouvernance", { preHandler: requirePermission("courrier", "administration") }, async (request, reply) => {
+    const parsed = governancePatchSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Paramètres invalides.", details: parsed.error.flatten() });
+    const next = await setCourrierGovernance(parsed.data, { id: request.user!.id, ip: request.ip });
+    return reply.send(next);
+  });
+  const stepSchema = z.object({ etape: z.string().min(1).max(100), signataire: z.boolean().optional() });
+  const circuitBySensSchema = z.object({ normal: z.array(stepSchema), confidentiel: z.array(stepSchema), secret: z.array(stepSchema) });
+  const circuitsSchema = z.object({ depart: circuitBySensSchema, interne: circuitBySensSchema });
+  fastify.put("/api/v1/courrier/parametres/circuits", { preHandler: requirePermission("courrier", "administration") }, async (request, reply) => {
+    const parsed = circuitsSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Circuits invalides.", details: parsed.error.flatten() });
+    const next = await setCourrierCircuits(parsed.data as CourrierCircuits, { id: request.user!.id, ip: request.ip });
+    return reply.send(next);
+  });
+
+  // ─── Statistiques & tableau de bord DG (docs/07 §8) ──────────────────────────
+  // Indicateurs calculés à partir d'événements horodatés, dans le PÉRIMÈTRE de
+  // l'utilisateur (la DG/le bureau voient tout). Export journalisé (critère n°14).
+  fastify.get("/api/v1/courrier/statistiques", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const q = request.query as Record<string, string | undefined>;
+    const ctx = await buildCourrierCtx(request.user!);
+    const where = scopeWhere(ctx);
+    const and: Record<string, unknown>[] = [];
+    if (q.du) and.push({ createdAt: { gte: new Date(q.du) } });
+    if (q.au) and.push({ createdAt: { lte: new Date(`${q.au}T23:59:59`) } });
+    const finalWhere = and.length ? { AND: [where, ...and] } : where;
+    const rows = await prisma.courrier.findMany({
+      where: finalWhere,
+      select: { id: true, sens: true, statut: true, priorite: true, confidentialite: true, createdAt: true, clotureLe: true, envoyeLe: true, correspondantStructure: true, correspondantNom: true, affectations: { where: { deletedAt: null }, select: { role: true, directionId: true, echeance: true } }, preuves: { select: { id: true }, take: 1 } },
+    });
+    const gov = await getCourrierGovernance();
+    const now = Date.now();
+    const closed = (s: string) => s === "clos" || s === "annule";
+    const openRows = rows.filter((r) => !closed(r.statut));
+
+    // Délais moyens (jours) création → clôture, sur les courriers clos.
+    const clos = rows.filter((r) => r.statut === "clos" && r.clotureLe);
+    const delaiMoyenJours = clos.length ? Math.round(clos.reduce((s, r) => s + (r.clotureLe!.getTime() - r.createdAt.getTime()), 0) / clos.length / 86400000) : 0;
+
+    // Taux traités dans les délais : clos dont la clôture ≤ échéance principale (quand elle existe).
+    const closWithDeadline = clos.filter((r) => r.affectations.some((a) => a.echeance));
+    const dansLesDelais = closWithDeadline.filter((r) => {
+      const ech = r.affectations.map((a) => a.echeance).filter((e): e is Date => !!e).sort((a, b) => b.getTime() - a.getTime())[0];
+      return ech && r.clotureLe! <= ech;
+    }).length;
+    const tauxDansLesDelais = closWithDeadline.length ? Math.round((dansLesDelais / closWithDeadline.length) * 100) : null;
+
+    // Décharges attendues / en retard (départs expédiés sans preuve).
+    const dechargesAttendues = rows.filter((r) => r.sens === "depart" && r.statut === "expedie" && r.preuves.length === 0);
+    const dechargesEnRetard = dechargesAttendues.filter((r) => r.envoyeLe && (now - r.envoyeLe.getTime()) / 86400000 >= gov.dechargeAttendueApresJours).length;
+
+    // Volumes par direction (sur l'affectation principale).
+    const parDirection: Record<string, number> = {};
+    for (const r of rows) {
+      const principal = r.affectations.find((a) => a.role === "principal");
+      const key = principal?.directionId ?? "—";
+      parDirection[key] = (parDirection[key] ?? 0) + 1;
+    }
+    // Top correspondants.
+    const parCorrespondant: Record<string, number> = {};
+    for (const r of rows) {
+      const key = (r.correspondantStructure || r.correspondantNom || "—").trim() || "—";
+      parCorrespondant[key] = (parCorrespondant[key] ?? 0) + 1;
+    }
+    const topCorrespondants = Object.entries(parCorrespondant).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([nom, n]) => ({ nom, n }));
+
+    const count = (pred: (r: (typeof rows)[number]) => boolean) => rows.filter(pred).length;
+    const stats = {
+      total: rows.length,
+      par_sens: { arrivee: count((r) => r.sens === "arrivee"), depart: count((r) => r.sens === "depart"), interne: count((r) => r.sens === "interne") },
+      par_confidentialite: { normal: count((r) => r.confidentialite === "normal"), confidentiel: count((r) => r.confidentialite === "confidentiel"), secret: count((r) => r.confidentialite === "secret") },
+      en_cours: openRows.filter((r) => r.statut !== "suspendu").length,
+      suspendus: count((r) => r.statut === "suspendu"),
+      clos: count((r) => r.statut === "clos"),
+      annules: count((r) => r.statut === "annule"),
+      en_retard: openRows.filter((r) => r.affectations.some((a) => a.echeance && a.echeance.getTime() < now)).length,
+      delai_moyen_traitement_jours: delaiMoyenJours,
+      taux_dans_les_delais_pct: tauxDansLesDelais,
+      decharges_attendues: dechargesAttendues.length,
+      decharges_en_retard: dechargesEnRetard,
+      sans_responsable: count((r) => !r.affectations.some((a) => a.role === "principal") && !closed(r.statut)),
+      sans_echeance: openRows.filter((r) => r.affectations.length > 0 && !r.affectations.some((a) => a.echeance)).length,
+      par_direction: parDirection,
+      top_correspondants: topCorrespondants,
+    };
+    if (q.export === "1") {
+      await writeAuditLog({ userId: ctx.userId, action: "export", entityType: "courrier_statistiques", entityId: `${q.du ?? ""}:${q.au ?? ""}`, newValues: { total: rows.length }, ipAddress: request.ip });
+    }
+    return reply.send(stats);
   });
 }

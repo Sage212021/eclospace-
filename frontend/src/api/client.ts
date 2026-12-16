@@ -8318,6 +8318,7 @@ export interface CourrierDetail extends CourrierListItem {
   }[];
   preuves?: { id: string; type: string; document_id: string | null; enregistree_sans_scan: boolean; recue_le: string | null; deposant_nom: string | null; reference: string | null }[];
   validations?: { id: string; etape: string; validateur_nom: string | null; decision: string; commentaire: string | null; decide_le: string; signataire_nom: string | null; invalidee_le: string | null; invalidee_motif: string | null }[];
+  circuit_requis?: { etape: string; signataire: boolean; fait: boolean }[];
 }
 export interface CourrierFormContext {
   my_department_id: string | null;
@@ -8375,3 +8376,48 @@ export function createCourrierCorrespondant(body: Record<string, unknown>) { ret
 export function listCourrierDelegations() { return request<CourrierDelegationRow[]>("/api/v1/courrier/delegations"); }
 export function createCourrierDelegation(body: Record<string, unknown>) { return request<{ id: string; active: boolean }>("/api/v1/courrier/delegations", { method: "POST", body: JSON.stringify(body) }); }
 export function revokeCourrierDelegation(id: string) { return request<{ ok: boolean }>(`/api/v1/courrier/delegations/${id}/revoke`, { method: "POST" }); }
+
+// ─── Module Courrier — Lot 2 (pilotage & validation, D-124) ──────────────────
+export interface CourrierStats {
+  total: number;
+  par_sens: { arrivee: number; depart: number; interne: number };
+  par_confidentialite: { normal: number; confidentiel: number; secret: number };
+  en_cours: number;
+  suspendus: number;
+  clos: number;
+  annules: number;
+  en_retard: number;
+  delai_moyen_traitement_jours: number;
+  taux_dans_les_delais_pct: number | null;
+  decharges_attendues: number;
+  decharges_en_retard: number;
+  sans_responsable: number;
+  sans_echeance: number;
+  par_direction: Record<string, number>;
+  top_correspondants: { nom: string; n: number }[];
+}
+export interface CourrierValidationStep { etape: string; signataire?: boolean }
+export interface CourrierCircuitBySens { normal: CourrierValidationStep[]; confidentiel: CourrierValidationStep[]; secret: CourrierValidationStep[] }
+export interface CourrierCircuits { depart: CourrierCircuitBySens; interne: CourrierCircuitBySens }
+export interface CourrierGovernance {
+  seuilsAlerteJours: number[];
+  relanceRetardTousLesJours: number;
+  escaladeApresJours: number;
+  dechargeAttendueApresJours: number;
+  dechargeRelanceTousLesJours: number;
+  conservationJoursParSens: { arrivee: number; depart: number; interne: number };
+}
+export interface CourrierParametres { governance: CourrierGovernance; circuits: CourrierCircuits; defaults: { governance: CourrierGovernance; circuits: CourrierCircuits } }
+
+export function getCourrierStats(filters: { du?: string; au?: string; export?: string } = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
+  const qs = p.toString();
+  return request<CourrierStats>(`/api/v1/courrier/statistiques${qs ? `?${qs}` : ""}`);
+}
+export function prolongerEcheance(id: string, affId: string, body: { nouvelle_echeance: string; motif: string }) {
+  return request<CourrierDetail>(`/api/v1/courrier/${id}/affectation/${affId}/prolongation`, { method: "POST", body: JSON.stringify(body) });
+}
+export function getCourrierParametres() { return request<CourrierParametres>("/api/v1/courrier/parametres"); }
+export function setCourrierGouvernance(body: Partial<CourrierGovernance>) { return request<CourrierGovernance>("/api/v1/courrier/parametres/gouvernance", { method: "PUT", body: JSON.stringify(body) }); }
+export function setCourrierCircuits(body: CourrierCircuits) { return request<CourrierCircuits>("/api/v1/courrier/parametres/circuits", { method: "PUT", body: JSON.stringify(body) }); }

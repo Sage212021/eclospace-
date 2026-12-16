@@ -88,13 +88,13 @@ Pas de nouvelle table : **réutilise** `Document`/`DocumentVersion` avec `entity
 
 Actions : `consultation` · `saisie` (initier/déposer) · `validation` (valider/signer/attribuer numéro officiel/affecter) · `administration`.
 
+> **Mise à jour D-127 (16/12/2026)** : le **guichet unique** passe du Secrétariat éditorial à la **RH (`RESP_RH`)**. Le Secrétariat (et le Directeur éditorial) redeviennent des services ordinaires (consultation + saisie de leur propre courrier) ; la validation/administration leur est retirée (verrouillage). La DG conserve l'accès total.
+
 | Rôle | consultation | saisie | validation | administration |
 |---|:--:|:--:|:--:|:--:|
-| Secrétariat / Assistant éditorial (`SECR`, `ASSISTANT_EDITORIAL`) | ✅ | ✅ | ✅ (guichet unique) | ✅ (registre) |
-| Toutes directions (Prod, Com, DAF, RH, Éditorial) | ✅ (leur périmètre) | ✅ | — | — |
-| Direction générale (`DG`, `DIR_GENERAL`) | ✅ (tout, + Secret) | ✅ | ✅ | ✅ |
-| Directeur éditorial (`DIR_EDITORIAL`) | ✅ (éditorial) | ✅ | selon circuit | — |
-| Administrateur technique (`ADMIN_GENERAL`) | métadonnées only | — | — | ✅ **sans accès au contenu protégé** (accès exceptionnel journalisé) |
+| **RH — Responsable RH (`RESP_RH`) = GUICHET UNIQUE** | ✅ (tout) | ✅ | ✅ (enregistre, numérote, affecte) | ✅ (registre) |
+| Direction générale (`DIR_GENERAL`, `ADMIN_GENERAL`) | ✅ (tout, + Secret) | ✅ | ✅ | ✅ |
+| Toutes directions, Secrétariat & Dir. éditorial | ✅ (leur périmètre) | ✅ | — | — |
 
 **Confidentialité appliquée au serveur** sur chaque donnée/pièce/notification (jamais un simple masquage d'écran). Secret : visible aux seuls destinataires désignés + DG ; le bureau d'ordre enregistre des métadonnées minimales sans consulter le contenu, sauf habilitation.
 

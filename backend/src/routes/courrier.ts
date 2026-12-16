@@ -35,6 +35,7 @@ import {
 } from "../lib/courrierSettings.js";
 import { getCourrierTemplates, setCourrierTemplates, type CourrierTemplate } from "../lib/courrierTemplates.js";
 import { reindexCourrier, extractDocumentText } from "../lib/courrierSearch.js";
+import { storeFile, readStoredFile } from "../lib/storage.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODULE COURRIER — Bureau d'ordre / Service de courrier (Lot 1 « Socle », D-123).
@@ -46,7 +47,7 @@ import { reindexCourrier, extractDocumentText } from "../lib/courrierSearch.js";
 // serveur (lib/courrierAccess). Toute écriture est journalisée (AuditLog).
 // ════════════════════════════════════════════════════════════════════════════
 
-const BUREAU_ROLE = "ASSISTANT_EDITORIAL"; // Secrétariat éditorial = bureau d'ordre
+const BUREAU_ROLE = "RESP_RH"; // Guichet unique = RH (D-127, remplace le Secrétariat éditorial)
 const DG_ROLE = "DIR_GENERAL";
 
 // ─── Machine à états (transitions contrôlées, docs/07 §4) ─────────────────────
@@ -1347,5 +1348,105 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
         return { ...base, conservation_jours: jours, epuration_eligible_le: eligibleLe, epuration_eligible: eligibleLe.getTime() <= now };
       }),
     );
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // PIÈCES JOINTES SCANNÉES (dépôt des documents : courrier arrivé/parti,
+  // décharges, note interne). Réutilise la GED (Document/DocumentVersion avec
+  // entity_type="courrier"). Le « genre » est encodé en préfixe du titre
+  // (comme les pièces de correction) : [courrier:<kind>].
+  // ════════════════════════════════════════════════════════════════════════
+  const PIECE_KINDS = ["courrier_arrive", "courrier_depart", "decharge", "piece_interne", "autre"] as const;
+  const PIECE_KIND_LABEL: Record<string, string> = {
+    courrier_arrive: "Courrier arrivé (scan)",
+    courrier_depart: "Courrier au départ (scan)",
+    decharge: "Décharge / accusé (scan)",
+    piece_interne: "Note interne (scan)",
+    autre: "Pièce jointe",
+  };
+  function parsePieceKind(title: string): { kind: string; name: string } {
+    const m = /^\[courrier:([a-z_]+)\]\s*(.*)$/.exec(title);
+    return m ? { kind: m[1], name: m[2] } : { kind: "autre", name: title };
+  }
+
+  // Dépôt d'un scan sur un courrier (multipart). Champs : kind, title?, et pour
+  // une décharge : preuve (bool) + preuve_type/deposant_nom/reference pour créer
+  // aussi l'entrée de preuve ; index (bool) pour indexer le texte extrait.
+  fastify.post("/api/v1/courrier/:id/pieces", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    if (!inScope(toAccessView(c), ctx)) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const file = await request.file();
+    if (!file) return reply.code(400).send({ code: "fichier_requis", message: "Aucun fichier reçu." });
+    const field = (name: string): string | undefined => (file.fields[name] as { value?: string } | undefined)?.value;
+    const kind = PIECE_KINDS.includes((field("kind") ?? "") as (typeof PIECE_KINDS)[number]) ? (field("kind") as string) : "autre";
+    const me = request.user!.id;
+    const buffer = await file.toBuffer();
+    const stored = await storeFile(buffer, file.filename);
+    const title = `[courrier:${kind}] ${field("title")?.trim() || file.filename}`;
+
+    const doc = await prisma.document.create({
+      data: { entityType: "courrier", entityId: id, category: "piece_etape", confidentiality: "interne", title, createdBy: me, updatedBy: me },
+    });
+    await prisma.documentVersion.create({
+      data: { documentId: doc.id, versionNumber: 1, filePath: stored.filePath, fileSize: stored.fileSize, mimeType: file.mimetype, sha256Hash: stored.sha256Hash, changeSummary: PIECE_KIND_LABEL[kind], uploadedBy: me },
+    });
+    // Décharge : créer aussi l'entrée de preuve rattachée au scan.
+    if (kind === "decharge" && field("preuve") === "true") {
+      const pt = (field("preuve_type") ?? "decharge_depart") as PreuveType;
+      await prisma.courrierPreuve.create({
+        data: { courrierId: id, type: (["accuse_arrivee", "decharge_depart", "recepisse", "suivi_transporteur", "confirmation_documentee", "transfert_interne"].includes(pt) ? pt : "decharge_depart") as PreuveType, documentId: doc.id, recueLe: new Date(), agentUserId: me, deposantNom: field("deposant_nom") ?? null, reference: field("reference") ?? null, createdBy: me },
+      });
+    }
+    // Indexation best-effort du texte (PDF à couche texte / fichier texte).
+    if (field("index") !== "false") {
+      const extracted = await extractDocumentText(doc.id).catch(() => null);
+      if (extracted) {
+        await prisma.courrierPieceText.upsert({ where: { documentId: doc.id }, update: { extrait: extracted.text.slice(0, 200_000), source: extracted.source, extractedAt: new Date() }, create: { courrierId: id, documentId: doc.id, extrait: extracted.text.slice(0, 200_000), source: extracted.source } });
+        await reindexCourrier(id).catch(() => {});
+      }
+    }
+    await writeAuditLog({ userId: me, action: "create", entityType: "courrier_piece", entityId: doc.id, newValues: { courrierId: id, kind }, ipAddress: request.ip });
+    return reply.code(201).send({ id: doc.id, kind, title: parsePieceKind(title).name, mime: file.mimetype });
+  });
+
+  // Liste des pièces d'un courrier (métadonnées + dernière version téléchargeable).
+  fastify.get("/api/v1/courrier/:id/pieces", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    // Les pièces sont du CONTENU : réservées aux habilités (confidentialité serveur).
+    if (!canViewContent(toAccessView(c), ctx)) return reply.send([]);
+    const docs = await prisma.document.findMany({
+      where: { entityType: "courrier", entityId: id, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, title: true, createdAt: true, versions: { orderBy: { versionNumber: "desc" }, take: 1, select: { id: true, mimeType: true, fileSize: true } } },
+    });
+    const indexed = new Set((await prisma.courrierPieceText.findMany({ where: { courrierId: id }, select: { documentId: true } })).map((x) => x.documentId));
+    return reply.send(
+      docs.map((d) => {
+        const k = parsePieceKind(d.title);
+        return { id: d.id, kind: k.kind, kind_label: PIECE_KIND_LABEL[k.kind] ?? "Pièce", nom: k.name, mime: d.versions[0]?.mimeType ?? null, taille: d.versions[0]?.fileSize ?? null, version_id: d.versions[0]?.id ?? null, depose_le: d.createdAt, indexe: indexed.has(d.id) };
+      }),
+    );
+  });
+
+  // Téléchargement d'une pièce (dernière version) — habilité uniquement.
+  fastify.get("/api/v1/courrier/:id/pieces/:documentId/download", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const { id, documentId } = request.params as { id: string; documentId: string };
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    if (!canViewContent(toAccessView(c), ctx)) return reply.code(403).send({ code: "forbidden", message: "Contenu protégé." });
+    const doc = await prisma.document.findFirst({ where: { id: documentId, entityType: "courrier", entityId: id, deletedAt: null }, select: { versions: { orderBy: { versionNumber: "desc" }, take: 1 } } });
+    const v = doc?.versions[0];
+    if (!v) return reply.code(404).send({ code: "not_found", message: "Pièce introuvable." });
+    const buffer = await readStoredFile(v.filePath);
+    await writeAuditLog({ userId: ctx.userId, action: "view_sensitive", entityType: "courrier_piece", entityId: documentId, ipAddress: request.ip }).catch(() => {});
+    reply.header("content-type", v.mimeType);
+    return reply.send(buffer);
   });
 }

@@ -17,9 +17,11 @@ import type { EffectiveUser } from "./permissions.js";
 // ERP, ADMIN_GENERAL est le super-administrateur ; il partage ce niveau avec
 // DIR_GENERAL (la nuance V2 « admin technique = métadonnées seules » est reportée).
 export const COURRIER_DG_ROLES = ["DIR_GENERAL", "ADMIN_GENERAL"];
-// Bureau d'ordre (guichet unique) : voit tous les courriers (métadonnées au
-// minimum) et instruit tout le circuit. Le Secrétariat éditorial en tient le rôle.
-export const COURRIER_BUREAU_ROLES = ["ASSISTANT_EDITORIAL", "DIR_GENERAL", "ADMIN_GENERAL"];
+// Bureau d'ordre (GUICHET UNIQUE) : voit tous les courriers (métadonnées au
+// minimum) et instruit tout le circuit. Décision opérateur (16/12/2026, D-127) :
+// le guichet unique est tenu par la RH (Responsable RH), PLUS par le Secrétariat
+// éditorial. La DG conserve l'accès complet.
+export const COURRIER_BUREAU_ROLES = ["RESP_RH", "DIR_GENERAL", "ADMIN_GENERAL"];
 
 export interface CourrierCtx {
   userId: string;

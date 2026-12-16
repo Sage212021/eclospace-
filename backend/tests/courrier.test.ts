@@ -23,7 +23,7 @@ async function login(app: FastifyInstance, username: string, password: string): 
 describe("Module Courrier — Lot 1 (socle) — critères de recette", () => {
   let app: FastifyInstance;
   const s = rnd();
-  let bureauCookie: string; // ASSISTANT_EDITORIAL = bureau d'ordre (guichet unique)
+  let bureauCookie: string; // RESP_RH = guichet unique (RH), D-127
   let dgCookie: string; // DIR_GENERAL = Direction générale (voit le Secret)
   let dirCookie: string; // RESP_FINANCE = une direction (consultation + saisie)
   let otherCookie: string; // RESP_COMMERCIAL = direction NON affectée
@@ -35,7 +35,7 @@ describe("Module Courrier — Lot 1 (socle) — critères de recette", () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    bureauId = (await createUserWithRole(`courr_bureau_${s}`, "ASSISTANT_EDITORIAL", PWD)).id;
+    bureauId = (await createUserWithRole(`courr_bureau_${s}`, "RESP_RH", PWD)).id;
     dgId = (await createUserWithRole(`courr_dg_${s}`, "DIR_GENERAL", PWD)).id;
     dirId = (await createUserWithRole(`courr_dir_${s}`, "RESP_FINANCE", PWD)).id;
     await createUserWithRole(`courr_other_${s}`, "RESP_COMMERCIAL", PWD);

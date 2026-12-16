@@ -34,7 +34,7 @@ describe("Module Courrier — Lot 2 (pilotage & validation)", () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    bureauId = (await createUserWithRole(`c2_bureau_${s}`, "ASSISTANT_EDITORIAL", PWD)).id;
+    bureauId = (await createUserWithRole(`c2_bureau_${s}`, "RESP_RH", PWD)).id;
     dgId = (await createUserWithRole(`c2_dg_${s}`, "DIR_GENERAL", PWD)).id;
     dirId = (await createUserWithRole(`c2_dir_${s}`, "RESP_FINANCE", PWD)).id;
     bureauCookie = await login(app, `c2_bureau_${s}`, PWD);

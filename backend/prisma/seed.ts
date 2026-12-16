@@ -500,10 +500,21 @@ async function main() {
   // Nuance V2 §3 « admin technique = métadonnées seules » : reportée (le rôle
   // ADMIN_GENERAL de l'ERP est le super-administrateur) ; la visibilité « Secret »
   // de niveau DG couvre DIR_GENERAL + ADMIN_GENERAL (lib/courrierAccess).
-  await grant("ASSISTANT_EDITORIAL", ["courrier:consultation", "courrier:saisie", "courrier:validation", "courrier:administration"]);
+  // GUICHET UNIQUE = RH (D-127, 16/12/2026) : la RH reçoit tout, enregistre
+  // (numéro officiel), affecte/ventile et administre le registre. Le Secrétariat
+  // éditorial, qui tenait ce rôle au départ, redevient un service ordinaire
+  // (consultation + saisie de SON courrier) — on VERROUILLE en lui retirant la
+  // validation et l'administration. La DG conserve l'accès total (+ Secret).
+  await grant("RESP_RH", ["courrier:consultation", "courrier:saisie", "courrier:validation", "courrier:administration"]);
   await grant("DIR_GENERAL", ["courrier:consultation", "courrier:saisie", "courrier:validation", "courrier:administration"]);
-  await grant("DIR_EDITORIAL", ["courrier:consultation", "courrier:saisie", "courrier:validation"]);
+  await grant("DIR_EDITORIAL", ["courrier:consultation", "courrier:saisie"]);
+  // Retrait explicite des pouvoirs de guichet au Secrétariat éditorial et au
+  // Directeur éditorial sur les bases déjà semées (grant est idempotent mais ne
+  // retire jamais) — ils gardent consultation + saisie de leur propre courrier.
+  await revoke("ASSISTANT_EDITORIAL", ["courrier:validation", "courrier:administration"]);
+  await revoke("DIR_EDITORIAL", ["courrier:validation", "courrier:administration"]);
   for (const directionRole of [
+    "ASSISTANT_EDITORIAL",
     "RESP_FINANCE",
     "COMPTABLE",
     "RESP_COMMERCIAL",
@@ -511,7 +522,6 @@ async function main() {
     "RESP_IMPRESSION",
     "RESP_QUALITE",
     "RESP_JURIDIQUE",
-    "RESP_RH",
     "CHARGE_COMMUNICATION",
     "CHEF_DEPARTEMENT",
   ]) {
@@ -1642,6 +1652,14 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-courrier-guichet-rh-pieces",
+      version: "2026.12",
+      title: "Nouveauté — Courrier : le guichet unique passe à la RH, et on dépose enfin les scans",
+      body: "Deux changements importants sur le Service de courrier. (1) GUICHET UNIQUE = RH. C'est désormais la RH qui tient le bureau d'ordre : elle reçoit TOUT, enregistre (attribue les numéros officiels) et ventile vers les directions. Le Secrétariat éditorial, qui tenait ce rôle au départ, redevient un service ordinaire : il peut encore envoyer/recevoir SON courrier, mais il ne peut plus enregistrer ni administrer le registre (c'est verrouillé). La Direction générale garde l'accès complet ; chaque service ne voit que SON courrier, pas celui des autres. (2) DÉPÔT DES SCANS. On peut maintenant joindre les documents scannés directement sur un courrier, dans son détail, section « Pièces jointes » : le scan du courrier ARRIVÉ, la copie du courrier au DÉPART, la DÉCHARGE/accusé signé (qui crée aussi la preuve de remise), ou une NOTE interne. Le texte des PDF est lu automatiquement pour la recherche. (3) Le DG retrouve aussi le Service de courrier dans « Pilotage » pour y écrire ses demandes, qui tombent au guichet RH.",
+      permissionModules: ["courrier"],
+      departmentCodes: ["RH", "SECR", "DG", "DIRED", "FIN", "COM", "INFOG", "MAQ", "STOCK", "MKT", "JURID", "IMPR", "CQ"],
+    },
     {
       slug: "2026-12-courrier-lot4-ged",
       version: "2026.12",

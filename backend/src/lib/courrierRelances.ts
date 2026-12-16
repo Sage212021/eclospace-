@@ -16,7 +16,7 @@ import { getCourrierGovernance } from "./courrierSettings.js";
 // ════════════════════════════════════════════════════════════════════════════
 
 const DG_ROLES = ["ADMIN_GENERAL", "DIR_GENERAL"];
-const BUREAU_ROLE = "ASSISTANT_EDITORIAL";
+const BUREAU_ROLE = "RESP_RH"; // Guichet unique = RH (D-127)
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const frDay = (d: Date) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric", timeZone: "Africa/Douala" });

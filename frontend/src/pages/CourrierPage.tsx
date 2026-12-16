@@ -7,6 +7,7 @@ import {
   getCourrierStats, prolongerEcheance, getCourrierParametres, setCourrierGouvernance, setCourrierCircuits,
   diffuserNoteInterne, accuserCourrier, getCourrierModeles, setCourrierModeles,
   rechercheCourrier, archiverCourrier, listCourrierArchives,
+  listCourrierPieces, uploadCourrierPiece, courrierPieceDownloadUrl, type CourrierPiece,
   type CourrierFormContext, type CourrierDashboard, type CourrierListItem, type CourrierDetail,
   type CourrierDossier, type CourrierCorrespondantRow, type CourrierDelegationRow,
   type CourrierStats, type CourrierParametres, type CourrierGovernance, type CourrierCircuits, type CourrierCircuitBySens,
@@ -370,6 +371,8 @@ function CourrierDetailModal({ id, ctx, userId, canSaisie, canValidate, canAdmin
                   </li>
                 ))}
               </SubList>
+
+              <PiecesSection courrierId={id} sens={c.sens} canSaisie={canSaisie} />
             </>
           )}
 
@@ -528,6 +531,58 @@ function ProlongerPanel({ busy, onSubmit }: { busy: boolean; onSubmit: (b: { nou
       <Field label="Nouvelle échéance"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} /></Field>
       <Field label="Motif (obligatoire)"><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. pièces complémentaires attendues" style={inputStyle} /></Field>
       <Button variant="add" size="sm" disabled={busy || !date || !motif.trim()} onClick={() => onSubmit({ nouvelle_echeance: new Date(date).toISOString(), motif })}>Prolonger</Button>
+    </div>
+  );
+}
+// Pièces jointes scannées (dépôt des documents : courrier arrivé/parti, décharge,
+// note interne). C'EST ICI qu'on dépose les scans, à tout moment de la vie du courrier.
+function PiecesSection({ courrierId, sens, canSaisie }: { courrierId: string; sens: string; canSaisie: boolean }) {
+  const [pieces, setPieces] = useState<CourrierPiece[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const defaultKind = sens === "arrivee" ? "courrier_arrive" : sens === "depart" ? "courrier_depart" : "piece_interne";
+  const [kind, setKind] = useState(defaultKind);
+  const load = useCallback(() => { listCourrierPieces(courrierId).then(setPieces).catch((e) => setErr(String(e))); }, [courrierId]);
+  useEffect(() => { load(); }, [load]);
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true); setErr(null);
+    try { await uploadCourrierPiece(courrierId, file, { kind }); load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div>
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>Pièces jointes (scans)</div>
+      {err && <div style={{ color: "var(--danger)", fontSize: 13 }}>{err}</div>}
+      {pieces && pieces.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Aucune pièce déposée.</div>}
+      {pieces && pieces.length > 0 && (
+        <ul style={{ margin: "0 0 8px", paddingLeft: 18, fontSize: 14, display: "grid", gap: 3 }}>
+          {pieces.map((p) => (
+            <li key={p.id}>
+              <Pill>{p.kind_label}</Pill> <a href={courrierPieceDownloadUrl(courrierId, p.id)} target="_blank" rel="noreferrer" style={{ color: "var(--ink)" }}>{p.nom}</a>
+              {p.indexe ? <span style={{ color: "var(--success)", fontSize: 12 }}> · indexé</span> : null}
+              <span style={{ color: "var(--muted)", fontSize: 12 }}> · {fdate(p.depose_le)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canSaisie && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: 10 }}>
+          <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ ...inputStyle, width: 220 }}>
+            <option value="courrier_arrive">Courrier arrivé (scan)</option>
+            <option value="courrier_depart">Courrier au départ (scan)</option>
+            <option value="decharge">Décharge / accusé (scan)</option>
+            <option value="piece_interne">Note interne (scan)</option>
+            <option value="autre">Autre pièce</option>
+          </select>
+          <label style={{ display: "inline-flex" }}>
+            <input type="file" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} style={{ display: "none" }} />
+            <span className="ecl-btn ecl-btn--add ecl-btn--sm" style={{ cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1 }}>{busy ? "Envoi…" : "Déposer un scan"}</span>
+          </label>
+          <span style={{ color: "var(--muted)", fontSize: 12 }}>PDF, image… — le texte d'un PDF est indexé automatiquement pour la recherche.</span>
+        </div>
+      )}
     </div>
   );
 }

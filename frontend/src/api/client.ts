@@ -8448,3 +8448,29 @@ export function listCourrierArchives() { return request<CourrierArchiveRow[]>("/
 export function indexerPieceTexte(id: string, documentId: string, body: { texte?: string; extraire?: boolean }) {
   return request<{ ok: boolean; source: string; length: number }>(`/api/v1/courrier/${id}/pieces/${documentId}/texte`, { method: "POST", body: JSON.stringify(body) });
 }
+
+// ─── Module Courrier — Pièces jointes scannées (D-127) ──────────────────────
+export interface CourrierPiece {
+  id: string;
+  kind: string;
+  kind_label: string;
+  nom: string;
+  mime: string | null;
+  taille: number | null;
+  version_id: string | null;
+  depose_le: string;
+  indexe: boolean;
+}
+export function listCourrierPieces(id: string) { return request<CourrierPiece[]>(`/api/v1/courrier/${id}/pieces`); }
+export function courrierPieceDownloadUrl(id: string, documentId: string) { return `${API_BASE}/api/v1/courrier/${id}/pieces/${documentId}/download`; }
+export async function uploadCourrierPiece(id: string, file: File, fields: Record<string, string>): Promise<{ id: string; kind: string }> {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  fd.append("file", file);
+  const res = await fetch(`${API_BASE}/api/v1/courrier/${id}/pieces`, { method: "POST", credentials: "include", cache: "no-store", body: fd });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(err?.message ?? `Échec de l'envoi (${res.status}).`);
+  }
+  return res.json() as Promise<{ id: string; kind: string }>;
+}

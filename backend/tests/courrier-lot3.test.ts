@@ -32,7 +32,7 @@ describe("Module Courrier — Lot 3 (communication interne)", () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    await createUserWithRole(`c3_bureau_${s}`, "ASSISTANT_EDITORIAL", PWD);
+    await createUserWithRole(`c3_bureau_${s}`, "RESP_RH", PWD);
     await createUserWithRole(`c3_dg_${s}`, "DIR_GENERAL", PWD);
     dirId = (await createUserWithRole(`c3_dir_${s}`, "RESP_FINANCE", PWD)).id;
     await createUserWithRole(`c3_other_${s}`, "RESP_COMMERCIAL", PWD);

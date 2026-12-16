@@ -318,6 +318,10 @@ const NAV_POLES: NavPole[] = [
       { key: "pi-editeur-ia", label: "SAGE — Éditeur", anyRole: ["ADMIN_GENERAL", "DIR_GENERAL"] },
       // Espace de dialogue privé du DG avec SAGE (conversations libres).
       { key: "pi-sage-chat", label: "Échanger avec SAGE", anyRole: ["ADMIN_GENERAL", "DIR_GENERAL"] },
+      // Accès au Service de courrier depuis le Pilotage : le DG y écrit sa
+      // « Demande de courrier » (qui tombe au guichet unique RH) au même endroit
+      // que ses autres écrans de direction (demande opérateur 16/12/2026).
+      { key: "pi-courrier", label: "Service de courrier", permission: "courrier:consultation" },
       { key: "pi-direction", label: "Direction générale", permission: "direction:consultation" },
       { key: "pi-rapports", label: "Rapports & statistiques", permission: "rapports:consultation" },
       { key: "pi-journal", label: "Journal d'activité", permission: "direction:consultation" },
@@ -366,6 +370,7 @@ const LEAF_VIEWS: Record<string, LeafView> = {
   "ed-paiements-auteurs": { page: "author-receipts" },
   "jf-encaissements-editoriaux": { page: "author-receipts-finance" },
   "courrier-service": { page: "courrier" },
+  "pi-courrier": { page: "courrier" },
   "co-commissions": { page: "commissions" },
   "jf-contrats": { stage: "CONTRACTUALISATION", heading: "Contrats & droits d'auteur" },
   "jf-finance": { page: "finance" },

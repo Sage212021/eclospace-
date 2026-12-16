@@ -31,7 +31,7 @@ describe("Module Courrier — Lot 4 (GED avancée)", () => {
 
   beforeAll(async () => {
     app = await buildApp();
-    await createUserWithRole(`c4_bureau_${s}`, "ASSISTANT_EDITORIAL", PWD);
+    await createUserWithRole(`c4_bureau_${s}`, "RESP_RH", PWD);
     await createUserWithRole(`c4_dg_${s}`, "DIR_GENERAL", PWD);
     await createUserWithRole(`c4_other_${s}`, "RESP_COMMERCIAL", PWD);
     bureauCookie = await login(app, `c4_bureau_${s}`, PWD);

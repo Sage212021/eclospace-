@@ -6,10 +6,11 @@ import {
   listCourrierDelegations, createCourrierDelegation, revokeCourrierDelegation,
   getCourrierStats, prolongerEcheance, getCourrierParametres, setCourrierGouvernance, setCourrierCircuits,
   diffuserNoteInterne, accuserCourrier, getCourrierModeles, setCourrierModeles,
+  rechercheCourrier, archiverCourrier, listCourrierArchives,
   type CourrierFormContext, type CourrierDashboard, type CourrierListItem, type CourrierDetail,
   type CourrierDossier, type CourrierCorrespondantRow, type CourrierDelegationRow,
   type CourrierStats, type CourrierParametres, type CourrierGovernance, type CourrierCircuits, type CourrierCircuitBySens,
-  type CourrierTemplate,
+  type CourrierTemplate, type CourrierArchiveRow,
 } from "../api/client";
 import { Button } from "../components/Button";
 import { Modal, Field } from "../components/Modal";
@@ -48,7 +49,7 @@ const nowLocalInput = () => {
   return d.toISOString().slice(0, 16);
 };
 
-type Tab = "tableau" | "arrivees" | "recus" | "departs" | "demandes" | "interne" | "dossiers" | "registre" | "correspondants" | "statistiques" | "delegations" | "parametres";
+type Tab = "tableau" | "recherche" | "arrivees" | "recus" | "departs" | "demandes" | "interne" | "dossiers" | "registre" | "correspondants" | "archives" | "statistiques" | "delegations" | "parametres";
 
 const CAT_INTERNE_LABEL: Record<string, string> = { note_service: "Note de service", circulaire: "Circulaire", transmission: "Transmission", information: "Information" };
 
@@ -77,6 +78,7 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
 
   const TABS: { key: Tab; label: string; show: boolean }[] = [
     { key: "tableau", label: "Tableau de bord", show: true },
+    { key: "recherche", label: "Recherche", show: true },
     { key: "arrivees", label: "Arrivées à ventiler", show: true },
     { key: "recus", label: "Mes courriers reçus", show: true },
     { key: "departs", label: "Départs", show: true },
@@ -85,6 +87,7 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
     { key: "dossiers", label: "Dossiers", show: true },
     { key: "registre", label: "Registre", show: true },
     { key: "correspondants", label: "Correspondants", show: true },
+    { key: "archives", label: "Archives", show: true },
     { key: "statistiques", label: "Statistiques", show: true },
     { key: "delegations", label: "Suppléances", show: canAdmin },
     { key: "parametres", label: "Paramètres", show: canAdmin },
@@ -123,6 +126,7 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
       </div>
 
       {tab === "tableau" && <DashboardTab />}
+      {tab === "recherche" && <RechercheTab onOpen={setDetailId} />}
       {tab === "arrivees" && <ListTab rubrique="arrivees_a_ventiler" emptyLabel="Aucune arrivée à ventiler." onOpen={setDetailId} />}
       {tab === "recus" && <ListTab rubrique="mes_recus" emptyLabel="Aucun courrier ne vous est affecté." onOpen={setDetailId} />}
       {tab === "departs" && <ListTab sens="depart" emptyLabel="Aucun courrier au départ." onOpen={setDetailId} />}
@@ -131,6 +135,7 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
       {tab === "dossiers" && <DossiersTab canSaisie={canSaisie} />}
       {tab === "registre" && <RegistreTab onOpen={setDetailId} />}
       {tab === "correspondants" && <CorrespondantsTab canSaisie={canSaisie} />}
+      {tab === "archives" && <ArchivesTab onOpen={setDetailId} />}
       {tab === "statistiques" && <StatistiquesTab />}
       {tab === "delegations" && <DelegationsTab canAdmin={canAdmin} partners={ctx?.partners ?? []} />}
       {tab === "parametres" && <ParametresTab canAdmin={canAdmin} />}
@@ -142,6 +147,7 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
           userId={userId}
           canSaisie={canSaisie}
           canValidate={canValidate}
+          canAdmin={canAdmin}
           onClose={() => setDetailId(null)}
         />
       )}
@@ -253,7 +259,7 @@ function CourrierTable({ rows, onOpen }: { rows: CourrierListItem[]; onOpen: (id
 }
 
 // ─── Détail + actions ─────────────────────────────────────────────────────────
-function CourrierDetailModal({ id, ctx, userId, canSaisie, canValidate, onClose }: { id: string; ctx: CourrierFormContext | null; userId?: string; canSaisie: boolean; canValidate: boolean; onClose: () => void }) {
+function CourrierDetailModal({ id, ctx, userId, canSaisie, canValidate, canAdmin, onClose }: { id: string; ctx: CourrierFormContext | null; userId?: string; canSaisie: boolean; canValidate: boolean; canAdmin?: boolean; onClose: () => void }) {
   const [c, setC] = useState<CourrierDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -381,6 +387,8 @@ function CourrierDetailModal({ id, ctx, userId, canSaisie, canValidate, onClose 
                 <Button variant="view" size="sm" disabled={busy} onClick={() => run(() => accuserCourrier(id, "reception"))}>Accuser réception</Button>
               </>
             )}
+            {canAdmin && (["clos", "annule"].includes(c.statut)) && !c.archive_le && <Button variant="export" size="sm" disabled={busy} onClick={() => run(() => archiverCourrier(id))}>Archiver</Button>}
+            {c.archive_le && <Pill color="var(--success)">Archivé le {fdate(c.archive_le)}</Pill>}
           </div>
 
           {panel === "affecter" && <AffecterPanel ctx={ctx} busy={busy} onSubmit={(cibles) => run(() => affecterCourrier(id, cibles))} />}
@@ -838,6 +846,66 @@ function DiffuserNoteModal({ ctx, onClose, onDone }: { ctx: CourrierFormContext 
         <Button variant="view" size="sm" onClick={() => setCibles([...cibles, { role: "informe" }])}>+ Ajouter un destinataire</Button>
       </div>
     </Modal>
+  );
+}
+
+// ─── Recherche plein texte ────────────────────────────────────────────────────
+function RechercheTab({ onOpen }: { onOpen: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<CourrierListItem[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (q.trim().length < 2) return;
+    setBusy(true); setErr(null);
+    try { setRows(await rechercheCourrier(q.trim())); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Panel>
+      <GuidanceNote title="Recherche plein texte">Cherche dans le numéro, l'objet, le corps, le correspondant ET le texte indexé des pièces jointes. Seuls les courriers que vous êtes autorisé à consulter apparaissent.</GuidanceNote>
+      <div style={{ display: "flex", gap: 8, margin: "12px 0", flexWrap: "wrap" }}>
+        <input placeholder="Mot-clé, nom, référence…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} style={{ ...inputStyle, maxWidth: 420 }} />
+        <Button variant="add" size="sm" disabled={busy || q.trim().length < 2} onClick={run}>Rechercher</Button>
+      </div>
+      {err && <div style={{ color: "var(--danger)" }}>{err}</div>}
+      {rows && rows.length === 0 && <div style={{ color: "var(--muted)", padding: "8px 0" }}>Aucun résultat.</div>}
+      {rows && rows.length > 0 && <CourrierTable rows={rows} onOpen={onOpen} />}
+    </Panel>
+  );
+}
+
+// ─── Archives + éligibilité à l'épuration ─────────────────────────────────────
+function ArchivesTab({ onOpen }: { onOpen: (id: string) => void }) {
+  const [rows, setRows] = useState<CourrierArchiveRow[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { listCourrierArchives().then(setRows).catch((e) => setErr(String(e))); }, []);
+  return (
+    <Panel>
+      <GuidanceNote title="Archives">Courriers clos et archivés. La colonne « Épuration » indique si la durée de conservation (paramétrable) est dépassée — à titre d'information : aucun courrier n'est jamais supprimé automatiquement.</GuidanceNote>
+      {err && <div style={{ color: "var(--danger)" }}>{err}</div>}
+      {rows && rows.length === 0 && <div style={{ color: "var(--muted)", padding: "8px 0" }}>Aucun courrier archivé.</div>}
+      {rows && rows.length > 0 && (
+        <TableScroll>
+          <table className="ecl-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr><th style={th}>Numéro</th><th style={th}>Sens</th><th style={th}>Objet</th><th style={th}>Archivé le</th><th style={th}>Conservation</th><th style={th}>Épuration</th><th style={th}></th></tr></thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id} style={{ borderTop: "1px solid var(--line)" }}>
+                  <td style={td}><Num>{c.numero ?? c.ref_provisoire ?? "—"}</Num></td>
+                  <td style={td}>{SENS_LABEL[c.sens]}</td>
+                  <td style={td}>{c.content_visible ? c.objet : "🔒 protégé"}</td>
+                  <td style={td}>{fdate(c.archive_le ?? null)}</td>
+                  <td style={td}><Num>{c.conservation_jours}</Num> j</td>
+                  <td style={td}>{c.epuration_eligible ? <Pill color="var(--amber)">éligible</Pill> : <span style={{ color: "var(--muted)" }}>le {fdate(c.epuration_eligible_le)}</span>}</td>
+                  <td style={td}><Button variant="view" size="sm" onClick={() => onOpen(c.id)}>Ouvrir</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
+      )}
+    </Panel>
   );
 }
 

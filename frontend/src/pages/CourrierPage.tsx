@@ -4,8 +4,10 @@ import {
   enregistrerCourrier, affecterCourrier, ajouterMouvement, ajouterPreuve, ajouterValidation, changerStatutCourrier,
   getCourrierRegistre, listCourrierDossiers, createCourrierDossier, listCourrierCorrespondants, createCourrierCorrespondant,
   listCourrierDelegations, createCourrierDelegation, revokeCourrierDelegation,
+  getCourrierStats, prolongerEcheance, getCourrierParametres, setCourrierGouvernance, setCourrierCircuits,
   type CourrierFormContext, type CourrierDashboard, type CourrierListItem, type CourrierDetail,
   type CourrierDossier, type CourrierCorrespondantRow, type CourrierDelegationRow,
+  type CourrierStats, type CourrierParametres, type CourrierGovernance, type CourrierCircuits, type CourrierCircuitBySens,
 } from "../api/client";
 import { Button } from "../components/Button";
 import { Modal, Field } from "../components/Modal";
@@ -44,7 +46,7 @@ const nowLocalInput = () => {
   return d.toISOString().slice(0, 16);
 };
 
-type Tab = "tableau" | "arrivees" | "recus" | "departs" | "demandes" | "dossiers" | "registre" | "correspondants" | "delegations";
+type Tab = "tableau" | "arrivees" | "recus" | "departs" | "demandes" | "dossiers" | "registre" | "correspondants" | "statistiques" | "delegations" | "parametres";
 
 // Panneau « carte » sans titre imposé (le composant Card partagé exige un titre).
 function Panel({ children }: { children: React.ReactNode }) {
@@ -78,7 +80,9 @@ export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin 
     { key: "dossiers", label: "Dossiers", show: true },
     { key: "registre", label: "Registre", show: true },
     { key: "correspondants", label: "Correspondants", show: true },
+    { key: "statistiques", label: "Statistiques", show: true },
     { key: "delegations", label: "Suppléances", show: canAdmin },
+    { key: "parametres", label: "Paramètres", show: canAdmin },
   ];
 
   return (
@@ -121,7 +125,9 @@ export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin 
       {tab === "dossiers" && <DossiersTab canSaisie={canSaisie} />}
       {tab === "registre" && <RegistreTab onOpen={setDetailId} />}
       {tab === "correspondants" && <CorrespondantsTab canSaisie={canSaisie} />}
+      {tab === "statistiques" && <StatistiquesTab />}
       {tab === "delegations" && <DelegationsTab canAdmin={canAdmin} partners={ctx?.partners ?? []} />}
+      {tab === "parametres" && <ParametresTab canAdmin={canAdmin} />}
 
       {detailId && (
         <CourrierDetailModal
@@ -245,6 +251,7 @@ function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id:
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<null | "affecter" | "mouvement" | "preuve" | "validation" | "clore">(null);
+  const [prolongAff, setProlongAff] = useState<string | null>(null);
   const reload = useCallback(() => { getCourrier(id).then(setC).catch((e) => setErr(String(e))); }, [id]);
   useEffect(() => { reload(); }, [reload]);
 
@@ -295,9 +302,26 @@ function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id:
                   <li key={a.id}>
                     <strong>{ROLE_LABEL[a.role]}</strong> — {a.user_nom ?? (a.direction_id ? "Direction" : "—")}
                     {a.consigne ? ` · « ${a.consigne} »` : ""}{a.echeance ? ` · échéance ${fdate(a.echeance)}` : ""}
+                    {canValidate && a.echeance && (
+                      <> <button type="button" onClick={() => setProlongAff(prolongAff === a.id ? null : a.id)} style={{ border: "none", background: "transparent", color: "var(--eclosion)", cursor: "pointer", fontSize: 12, fontWeight: 600, padding: 0 }}>Prolonger l'échéance</button></>
+                    )}
+                    {prolongAff === a.id && <ProlongerPanel busy={busy} onSubmit={(body) => { setProlongAff(null); void run(() => prolongerEcheance(id, a.id, body)); }} />}
                   </li>
                 ))}
               </SubList>
+
+              {Array.isArray(c.circuit_requis) && c.circuit_requis.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Circuit de validation requis (avant expédition)</div>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, display: "grid", gap: 3 }}>
+                    {c.circuit_requis.map((st, i) => (
+                      <li key={i} style={{ color: st.fait ? "var(--success)" : "var(--amber)" }}>
+                        {st.fait ? "✓" : "○"} {st.etape}{st.signataire ? " (signature)" : ""} — {st.fait ? "fait" : "à faire"}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <SubList title="Mouvements & remises" empty="Aucun mouvement enregistré.">
                 {c.mouvements?.map((m) => (
@@ -463,6 +487,17 @@ function ClorePanel({ busy, onSubmit }: { busy: boolean; onSubmit: (b: Record<st
       <Field label={cible === "clos" ? "Motif (si pas de résultat)" : "Motif (obligatoire)"}><input value={motif} onChange={(e) => setMotif(e.target.value)} style={inputStyle} /></Field>
       <Button variant={cible === "clos" ? "export" : "danger"} size="sm" disabled={busy} onClick={() => onSubmit({ statut: cible, resultat_cloture: resultat || undefined, motif: motif || undefined })}>Confirmer</Button>
     </ActionBox>
+  );
+}
+function ProlongerPanel({ busy, onSubmit }: { busy: boolean; onSubmit: (b: { nouvelle_echeance: string; motif: string }) => void }) {
+  const [date, setDate] = useState("");
+  const [motif, setMotif] = useState("");
+  return (
+    <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: 10, margin: "6px 0", display: "grid", gap: 6 }}>
+      <Field label="Nouvelle échéance"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} /></Field>
+      <Field label="Motif (obligatoire)"><input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="ex. pièces complémentaires attendues" style={inputStyle} /></Field>
+      <Button variant="add" size="sm" disabled={busy || !date || !motif.trim()} onClick={() => onSubmit({ nouvelle_echeance: new Date(date).toISOString(), motif })}>Prolonger</Button>
+    </div>
   );
 }
 function ActionBox({ title, children }: { title: string; children: React.ReactNode }) {
@@ -698,6 +733,133 @@ function DelegationsTab({ canAdmin, partners }: { canAdmin: boolean; partners: {
         </table>
       </TableScroll>
     </Panel>
+  );
+}
+
+// ─── Statistiques / tableau de bord DG ───────────────────────────────────────
+function StatistiquesTab() {
+  const [st, setSt] = useState<CourrierStats | null>(null);
+  const [du, setDu] = useState("");
+  const [au, setAu] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { getCourrierStats({ du: du || undefined, au: au || undefined }).then(setSt).catch((e) => setErr(String(e))); }, [du, au]);
+  useEffect(() => { load(); }, [load]);
+  const exportStats = () => { void getCourrierStats({ du: du || undefined, au: au || undefined, export: "1" }); };
+  if (err) return <Panel><div style={{ color: "var(--danger)" }}>{err}</div></Panel>;
+  if (!st) return <Panel>Chargement…</Panel>;
+  const tiles: { label: string; value: string | number; color?: string }[] = [
+    { label: "Total", value: st.total },
+    { label: "En cours", value: st.en_cours, color: "var(--eclosion)" },
+    { label: "En retard", value: st.en_retard, color: "var(--danger)" },
+    { label: "Clos", value: st.clos, color: "var(--success)" },
+    { label: "Délai moyen (j)", value: st.delai_moyen_traitement_jours },
+    { label: "Dans les délais", value: st.taux_dans_les_delais_pct === null ? "—" : `${st.taux_dans_les_delais_pct} %`, color: "var(--success)" },
+    { label: "Décharges attendues", value: st.decharges_attendues, color: "var(--amber)" },
+    { label: "Décharges en retard", value: st.decharges_en_retard, color: "var(--danger)" },
+    { label: "Sans responsable", value: st.sans_responsable, color: "var(--amber)" },
+    { label: "Sans échéance", value: st.sans_echeance },
+    { label: "Suspendus", value: st.suspendus, color: "var(--amber)" },
+    { label: "Annulés", value: st.annules },
+  ];
+  return (
+    <div>
+      <Panel>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <Field label="Du"><input type="date" value={du} onChange={(e) => setDu(e.target.value)} style={inputStyle} /></Field>
+          <Field label="Au"><input type="date" value={au} onChange={(e) => setAu(e.target.value)} style={inputStyle} /></Field>
+          <Button variant="export" size="sm" onClick={exportStats}>Exporter (journalisé)</Button>
+        </div>
+      </Panel>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(165px, 1fr))", gap: 12, marginBottom: 14 }}>
+        {tiles.map((t) => (
+          <Panel key={t.label}>
+            <div style={{ color: "var(--muted)", fontSize: 13 }}>{t.label}</div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 26, fontWeight: 700, color: t.color ?? "var(--ink)" }}>{t.value}</div>
+          </Panel>
+        ))}
+      </div>
+      <Panel>
+        <h3 style={{ marginTop: 0 }}>Par sens / confidentialité</h3>
+        <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 14 }}>
+          <span>Arrivées : <Num>{st.par_sens.arrivee}</Num></span>
+          <span>Départs : <Num>{st.par_sens.depart}</Num></span>
+          <span>Interne : <Num>{st.par_sens.interne}</Num></span>
+          <span style={{ color: "var(--muted)" }}>|</span>
+          <span>Normal : <Num>{st.par_confidentialite.normal}</Num></span>
+          <span>Confidentiel : <Num>{st.par_confidentialite.confidentiel}</Num></span>
+          <span>Secret : <Num>{st.par_confidentialite.secret}</Num></span>
+        </div>
+      </Panel>
+      {st.top_correspondants.length > 0 && (
+        <Panel>
+          <h3 style={{ marginTop: 0 }}>Principaux correspondants</h3>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14 }}>
+            {st.top_correspondants.map((c) => <li key={c.nom}>{c.nom} — <Num>{c.n}</Num></li>)}
+          </ul>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+// ─── Paramètres de gouvernance + circuits de validation ──────────────────────
+function ParametresTab({ canAdmin }: { canAdmin: boolean }) {
+  const [p, setP] = useState<CourrierParametres | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [gov, setGov] = useState<CourrierGovernance | null>(null);
+  const [circuits, setCircuits] = useState<CourrierCircuits | null>(null);
+  const load = useCallback(() => { getCourrierParametres().then((r) => { setP(r); setGov(r.governance); setCircuits(r.circuits); }).catch((e) => setErr(String(e))); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (err) return <Panel><div style={{ color: "var(--danger)" }}>{err}</div></Panel>;
+  if (!p || !gov || !circuits) return <Panel>Chargement…</Panel>;
+
+  const saveGov = async () => { try { const n = await setCourrierGouvernance(gov); setGov(n); setMsg("Paramètres enregistrés."); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } };
+  const saveCircuits = async () => { try { const n = await setCourrierCircuits(circuits); setCircuits(n); setMsg("Circuits enregistrés."); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } };
+  const num = (v: number, set: (n: number) => void) => <input type="number" min={1} value={v} onChange={(e) => set(Math.max(1, Number(e.target.value) || 1))} style={{ ...inputStyle, width: 90 }} />;
+
+  return (
+    <div>
+      <GuidanceNote title="Gouvernance du courrier">Ces réglages pilotent les rappels et escalades automatiques. Par défaut, AUCUN circuit de validation n'est imposé (rien ne bloque l'expédition) : la Direction générale active les circuits ici quand elle le souhaite.</GuidanceNote>
+      {msg && <div style={{ color: "var(--success)", margin: "8px 0" }}>{msg}</div>}
+      <Panel>
+        <h3 style={{ marginTop: 0 }}>Délais, seuils & escalades</h3>
+        <div style={{ display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 260 }}>Relance de retard tous les (jours)</span>{num(gov.relanceRetardTousLesJours, (n) => setGov({ ...gov, relanceRetardTousLesJours: n }))}</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 260 }}>Escalade à la DG après (jours de retard)</span>{num(gov.escaladeApresJours, (n) => setGov({ ...gov, escaladeApresJours: n }))}</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 260 }}>Décharge attendue après (jours)</span>{num(gov.dechargeAttendueApresJours, (n) => setGov({ ...gov, dechargeAttendueApresJours: n }))}</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 260 }}>Relance décharge tous les (jours)</span>{num(gov.dechargeRelanceTousLesJours, (n) => setGov({ ...gov, dechargeRelanceTousLesJours: n }))}</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><span style={{ minWidth: 260 }}>Seuils d'alerte préventive (jours, séparés par des virgules)</span>
+            <input value={gov.seuilsAlerteJours.join(", ")} onChange={(e) => setGov({ ...gov, seuilsAlerteJours: e.target.value.split(",").map((x) => Number(x.trim())).filter((x) => x > 0) })} style={{ ...inputStyle, width: 140 }} />
+          </div>
+        </div>
+        {canAdmin && <div style={{ marginTop: 12 }}><Button variant="add" size="sm" onClick={saveGov}>Enregistrer les délais</Button></div>}
+      </Panel>
+      <Panel>
+        <h3 style={{ marginTop: 0 }}>Circuits de validation / signature</h3>
+        <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 0 }}>Par sens et niveau de confidentialité : les étapes de validation à approuver AVANT de pouvoir passer « prêt à expédier ». Vide = aucune validation imposée.</p>
+        {(["depart", "interne"] as const).map((sens) => (
+          <div key={sens} style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{sens === "depart" ? "Départ" : "Interne"}</div>
+            {(["normal", "confidentiel", "secret"] as const).map((lvl) => (
+              <div key={lvl} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "4px 0" }}>
+                <span style={{ minWidth: 110, color: "var(--muted)" }}>{CONF_LABEL[lvl]}</span>
+                <input
+                  value={circuits[sens][lvl].map((s) => s.etape).join(", ")}
+                  onChange={(e) => {
+                    const etapes = e.target.value.split(",").map((x) => x.trim()).filter(Boolean).map((etape) => ({ etape }));
+                    setCircuits({ ...circuits, [sens]: { ...circuits[sens], [lvl]: etapes } as CourrierCircuitBySens });
+                  }}
+                  placeholder="ex. Validation, Signature DG"
+                  style={{ ...inputStyle, maxWidth: 380 }}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+        {canAdmin && <Button variant="add" size="sm" onClick={saveCircuits}>Enregistrer les circuits</Button>}
+      </Panel>
+    </div>
   );
 }
 

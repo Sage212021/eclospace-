@@ -3,6 +3,7 @@ import { attachPresence } from "./lib/presence.js";
 import { runSubscriptionWatch } from "./lib/digitalServicesWatch.js";
 import { runEditorialDeadlineWatch } from "./lib/editorialDeadlineWatch.js";
 import { runEditorialRelances } from "./lib/editorialRelances.js";
+import { runCourrierRelances } from "./lib/courrierRelances.js";
 import { runDirectionBrief } from "./lib/sageDirection.js";
 import { syncAutoUsage } from "./lib/digitalServicesUsageSync.js";
 
@@ -43,7 +44,12 @@ buildApp()
     // attendre. Anti-doublon intégré (une relance par fenêtre). Premier passage
     // 2 minutes après le démarrage (le temps que le seed/les migrations passent).
     const RELANCE_INTERVAL_MS = 60 * 60 * 1000;
-    const relanceTick = () => { void runEditorialRelances().catch((e) => console.error("[editorial-relances] erreur:", e)); };
+    const relanceTick = () => {
+      void runEditorialRelances().catch((e) => console.error("[editorial-relances] erreur:", e));
+      // Relances/escalades du Service de courrier (échéances d'affectation,
+      // escalade DG, décharges attendues) — même cadence horaire, anti-doublon.
+      void runCourrierRelances().catch((e) => console.error("[courrier-relances] erreur:", e));
+    };
     setTimeout(relanceTick, 2 * 60 * 1000).unref();
     setInterval(relanceTick, RELANCE_INTERVAL_MS).unref();
   })

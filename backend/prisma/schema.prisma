@@ -6662,6 +6662,14 @@ model Courrier {
   resultatCloture String? @map("resultat_cloture")
   motif           String? // clôture sans résultat, suspension, annulation
 
+  // GED avancée (Lot 4) : archivage + indexation plein texte. `searchText` est le
+  // texte concaténé (métadonnées + corps + texte extrait des pièces) maintenu par
+  // l'application ; la colonne générée `search_tsv` (tsvector) et son index GIN
+  // sont créés en SQL brut (migration) et ne figurent pas dans ce schéma.
+  archiveLe  DateTime? @map("archive_le")
+  archivePar String?   @map("archive_par")
+  searchText String?   @map("search_text")
+
   createdAt DateTime  @default(now()) @map("created_at")
   createdBy String?   @map("created_by") // initiateur
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -6673,6 +6681,7 @@ model Courrier {
   mouvements   CourrierMouvement[]
   preuves      CourrierPreuve[]
   validations  CourrierValidation[]
+  pieceTexts   CourrierPieceText[]
 
   @@index([sens])
   @@index([statut])
@@ -6829,4 +6838,20 @@ model CourrierDelegation {
   @@index([titulaireUserId])
   @@index([suppleantUserId])
   @@map("courrier_delegations")
+}
+
+// Texte INDEXÉ d'une pièce jointe (GED avancée, Lot 4) : texte extrait d'un
+// Document (couche texte d'un PDF, fichier texte) ou saisi/collé (résultat d'un
+// OCR externe). Alimente l'index plein texte du courrier. Une entrée par pièce.
+model CourrierPieceText {
+  id          String   @id @default(uuid())
+  courrierId  String   @map("courrier_id")
+  courrier    Courrier @relation(fields: [courrierId], references: [id])
+  documentId  String   @unique @map("document_id") // Document.id (pièce)
+  extrait     String // texte extrait/indexé
+  source      String   @default("manuel") // pdf_text | plain | ocr | manuel
+  extractedAt DateTime @default(now()) @map("extracted_at")
+
+  @@index([courrierId])
+  @@map("courrier_piece_texts")
 }

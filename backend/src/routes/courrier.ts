@@ -34,6 +34,7 @@ import {
   type CourrierCircuits,
 } from "../lib/courrierSettings.js";
 import { getCourrierTemplates, setCourrierTemplates, type CourrierTemplate } from "../lib/courrierTemplates.js";
+import { reindexCourrier, extractDocumentText } from "../lib/courrierSearch.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODULE COURRIER — Bureau d'ordre / Service de courrier (Lot 1 « Socle », D-123).
@@ -157,6 +158,7 @@ function serialize(c: NonNullable<CourrierFull>, ctx: CourrierCtx, actors?: Map<
     depose_le: c.deposeLe,
     envoye_le: c.envoyeLe,
     cloture_le: c.clotureLe,
+    archive_le: c.archiveLe,
     created_at: c.createdAt,
     content_visible: visible,
   };
@@ -314,6 +316,7 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       include: courrierInclude,
     });
     await writeAuditLog({ userId: me, action: "create", entityType: "courrier", entityId: created.id, newValues: { sens: b.sens, statut, confidentialite: b.confidentialite }, ipAddress: request.ip });
+    await reindexCourrier(created.id).catch(() => {});
     const ctx = await buildCourrierCtx(request.user!);
     return reply.code(201).send(serialize(created, ctx));
   });
@@ -355,6 +358,7 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       return reply.code(409).send({ code: "conflict", message: result.message });
     }
     await writeAuditLog({ userId: me, action: "status_change", entityType: "courrier", entityId: id, newValues: { numero: result.numero, statut: result.updated.statut }, ipAddress: request.ip });
+    await reindexCourrier(id).catch(() => {});
     const full = await loadCourrier(id);
     const ctx = await buildCourrierCtx(request.user!);
     return reply.send(serialize(full!, ctx));
@@ -633,6 +637,7 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       }
     });
     await writeAuditLog({ userId: me, action: "update", entityType: "courrier", entityId: id, newValues: { modifie: Object.keys(b), validation_invalidee: c.validations.length > 0 }, ipAddress: request.ip });
+    await reindexCourrier(id).catch(() => {});
     const full = await loadCourrier(id);
     const ctx = await buildCourrierCtx(request.user!);
     return reply.send(serialize(full!, ctx));
@@ -1188,6 +1193,7 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       return created;
     });
     await writeAuditLog({ userId: me, action: "create", entityType: "courrier", entityId: result.id, newValues: { interne: b.categorie_interne, numero: result.numero, destinataires: b.destinataires.length }, ipAddress: request.ip });
+    await reindexCourrier(result.id).catch(() => {});
     const recipientIds = [...new Set(b.destinataires.map((t) => t.user_id).filter((x): x is string => !!x))];
     if (recipientIds.length) {
       await notifyUsers({ userIds: recipientIds, type: "annonce", priority: b.priorite === "urgente" ? "high" : "medium", title: `📣 ${b.categorie_interne === "circulaire" ? "Circulaire" : b.categorie_interne === "note_service" ? "Note de service" : "Note interne"} : ${b.objet}`, body: "Une note interne vous est diffusée. Ouvrez « Courrier interne » pour la consulter et en accuser réception.", entityType: "courrier", entityId: result.id }).catch(() => {});
@@ -1219,5 +1225,127 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     const full = await loadCourrier(id);
     const actors = await resolveActors(full!.affectations.map((a) => a.userId));
     return reply.send(serialize(full!, ctx, actors));
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // LOT 4 — GED AVANCÉE (recherche plein texte, texte des pièces, archivage).
+  // ════════════════════════════════════════════════════════════════════════
+
+  // ─── Recherche plein texte (PostgreSQL natif) ────────────────────────────
+  // Bornée aux courriers dont l'utilisateur peut VOIR LE CONTENU : un courrier
+  // protégé ne remonte jamais à un non-habilité (critère n°13, pas de fuite).
+  fastify.get("/api/v1/courrier/recherche", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const q = (request.query as { q?: string }).q?.trim() ?? "";
+    if (q.length < 2) return reply.send([]);
+    const ctx = await buildCourrierCtx(request.user!);
+    // 1) Candidats par index plein texte (ts_rank), bornés.
+    const hits = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id"
+      FROM "courriers"
+      WHERE "deleted_at" IS NULL
+        AND "search_tsv" @@ plainto_tsquery('french', ${q})
+      ORDER BY ts_rank("search_tsv", plainto_tsquery('french', ${q})) DESC
+      LIMIT 100
+    `;
+    if (hits.length === 0) return reply.send([]);
+    const ids = hits.map((h) => h.id);
+    const order = new Map(ids.map((id, i) => [id, i]));
+    // 2) Recharge dans le périmètre d'accès, puis ne garde que les contenus visibles.
+    const rows = await prisma.courrier.findMany({ where: { AND: [scopeWhere(ctx), { id: { in: ids } }] }, include: courrierInclude });
+    const visibles = rows
+      .filter((c) => canViewContent(toAccessView(c), ctx))
+      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    return reply.send(visibles.map((c) => serialize(c, ctx)));
+  });
+
+  // ─── Indexer / extraire le texte d'une pièce (GED) ───────────────────────
+  // Deux voies : fournir le texte (ex. résultat d'un OCR externe pour un scan),
+  // OU demander l'extraction automatique (PDF à couche texte / fichier texte).
+  const pieceTexteSchema = z.object({ texte: z.string().max(400_000).optional(), extraire: z.boolean().optional() });
+  fastify.post("/api/v1/courrier/:id/pieces/:documentId/texte", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
+    const { id, documentId } = request.params as { id: string; documentId: string };
+    const parsed = pieceTexteSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Texte de pièce invalide." });
+    const me = request.user!.id;
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    if (!inScope(toAccessView(c), ctx)) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    // La pièce doit appartenir à ce courrier (Document entity_type="courrier").
+    const doc = await prisma.document.findFirst({ where: { id: documentId, entityType: "courrier", entityId: id, deletedAt: null }, select: { id: true } });
+    if (!doc) return reply.code(404).send({ code: "piece_introuvable", message: "Pièce introuvable pour ce courrier." });
+
+    let texte = parsed.data.texte?.trim() ?? "";
+    let source = "manuel";
+    if (!texte && parsed.data.extraire) {
+      const extracted = await extractDocumentText(documentId);
+      if (!extracted) return reply.code(422).send({ code: "extraction_impossible", message: "Impossible d'extraire le texte (scan image sans couche texte, ou format non pris en charge). Fournissez le texte manuellement si un OCR externe est disponible." });
+      texte = extracted.text;
+      source = extracted.source;
+    }
+    if (!texte) return reply.code(400).send({ code: "texte_requis", message: "Fournissez un texte, ou demandez l'extraction automatique." });
+
+    await prisma.courrierPieceText.upsert({
+      where: { documentId },
+      update: { extrait: texte.slice(0, 200_000), source, extractedAt: new Date() },
+      create: { courrierId: id, documentId, extrait: texte.slice(0, 200_000), source },
+    });
+    await reindexCourrier(id).catch(() => {});
+    await writeAuditLog({ userId: me, action: "update", entityType: "courrier_piece_text", entityId: documentId, newValues: { source, length: texte.length }, ipAddress: request.ip });
+    return reply.send({ ok: true, source, length: texte.length });
+  });
+
+  // ─── Réindexer un courrier (reconstruit son texte indexé) ─────────────────
+  fastify.post("/api/v1/courrier/:id/reindexer", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    if (!inScope(toAccessView(c), ctx)) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    await reindexCourrier(id);
+    return reply.send({ ok: true });
+  });
+
+  // ─── Archiver un courrier clos/annulé ────────────────────────────────────
+  fastify.post("/api/v1/courrier/:id/archiver", { preHandler: requirePermission("courrier", "administration") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const me = request.user!.id;
+    const c = await prisma.courrier.findFirst({ where: { id, deletedAt: null } });
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    if (!(["clos", "annule"] as CourrierStatut[]).includes(c.statut)) {
+      return reply.code(409).send({ code: "non_clos", message: "Seul un courrier clos ou annulé peut être archivé." });
+    }
+    if (c.archiveLe) return reply.code(409).send({ code: "deja_archive", message: "Courrier déjà archivé." });
+    await prisma.courrier.update({ where: { id }, data: { archiveLe: new Date(), archivePar: me } });
+    await writeAuditLog({ userId: me, action: "status_change", entityType: "courrier", entityId: id, newValues: { archive: true }, ipAddress: request.ip });
+    const full = await loadCourrier(id);
+    const ctx = await buildCourrierCtx(request.user!);
+    return reply.send(serialize(full!, ctx));
+  });
+
+  // ─── Archives + éligibilité à l'épuration (conservation, suppression logique seule) ─
+  // Liste les courriers archivés et calcule, selon les durées de conservation
+  // paramétrées (gouvernance), ceux dont la durée est dépassée — SANS rien
+  // supprimer : la purge reste une décision de gouvernance (V2 §8/§9).
+  fastify.get("/api/v1/courrier/archives", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const ctx = await buildCourrierCtx(request.user!);
+    const gov = await getCourrierGovernance();
+    const rows = await prisma.courrier.findMany({
+      where: { AND: [scopeWhere(ctx), { archiveLe: { not: null } }] },
+      include: courrierInclude,
+      orderBy: { archiveLe: "desc" },
+      take: 500,
+    });
+    const now = Date.now();
+    const conservationDays = (sens: string) => (sens === "arrivee" ? gov.conservationJoursParSens.arrivee : sens === "depart" ? gov.conservationJoursParSens.depart : gov.conservationJoursParSens.interne);
+    return reply.send(
+      rows.map((c) => {
+        const base = serialize(c, ctx);
+        const jours = conservationDays(c.sens);
+        const refDate = c.clotureLe ?? c.archiveLe ?? c.createdAt;
+        const eligibleLe = new Date(refDate.getTime() + jours * 86400000);
+        return { ...base, conservation_jours: jours, epuration_eligible_le: eligibleLe, epuration_eligible: eligibleLe.getTime() <= now };
+      }),
+    );
   });
 }

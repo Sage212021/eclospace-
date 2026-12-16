@@ -8286,6 +8286,7 @@ export interface CourrierListItem {
   depose_le: string | null;
   envoye_le: string | null;
   cloture_le: string | null;
+  archive_le?: string | null;
   created_at: string;
 }
 export interface CourrierDetail extends CourrierListItem {
@@ -8434,3 +8435,16 @@ export function diffuserNoteInterne(body: Record<string, unknown>) { return requ
 export function accuserCourrier(id: string, type: "consultation" | "reception") { return request<CourrierDetail>(`/api/v1/courrier/${id}/accuser`, { method: "POST", body: JSON.stringify({ type }) }); }
 export function getCourrierModeles() { return request<CourrierTemplate[]>("/api/v1/courrier/modeles"); }
 export function setCourrierModeles(modeles: CourrierTemplate[]) { return request<CourrierTemplate[]>("/api/v1/courrier/modeles", { method: "PUT", body: JSON.stringify({ modeles }) }); }
+
+// ─── Module Courrier — Lot 4 (GED avancée, D-126) ───────────────────────────
+export interface CourrierArchiveRow extends CourrierListItem {
+  conservation_jours: number;
+  epuration_eligible_le: string;
+  epuration_eligible: boolean;
+}
+export function rechercheCourrier(q: string) { return request<CourrierListItem[]>(`/api/v1/courrier/recherche?q=${encodeURIComponent(q)}`); }
+export function archiverCourrier(id: string) { return request<CourrierDetail>(`/api/v1/courrier/${id}/archiver`, { method: "POST" }); }
+export function listCourrierArchives() { return request<CourrierArchiveRow[]>("/api/v1/courrier/archives"); }
+export function indexerPieceTexte(id: string, documentId: string, body: { texte?: string; extraire?: boolean }) {
+  return request<{ ok: boolean; source: string; length: number }>(`/api/v1/courrier/${id}/pieces/${documentId}/texte`, { method: "POST", body: JSON.stringify(body) });
+}

@@ -1643,6 +1643,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-courrier-lot4-ged",
+      version: "2026.12",
+      title: "Nouveauté — Courrier : recherche dans tout le texte et archivage (le module Courrier est complet)",
+      body: "Le Service de courrier gagne sa GED (gestion électronique documentaire). RECHERCHE : un onglet « Recherche » retrouve un courrier par n'importe quel mot — de son numéro, son objet, son corps, son correspondant, ET du texte de ses pièces jointes. On tape un mot, on obtient la liste. La recherche respecte vos droits : un courrier confidentiel/secret n'apparaît jamais à quelqu'un qui n'y a pas accès. TEXTE DES PIÈCES : le texte des pièces jointes est indexé automatiquement quand c'est un PDF « texte » ou un fichier texte ; pour un scan image, on peut coller le texte (par exemple le résultat d'un OCR) pour le rendre lui aussi cherchable — l'OCR automatique des images n'est pas embarqué (choix d'économie). ARCHIVES : un onglet « Archives » liste les courriers archivés ; on archive un courrier une fois qu'il est clos, et le système indique, selon les durées de conservation que vous réglez, lesquels ont dépassé leur délai — à titre indicatif, car RIEN n'est jamais supprimé automatiquement. Avec ce « Lot 4 », le module Courrier est COMPLET : enregistrement et numérotation, ventilation, décharges, relances et escalades, validations configurables, communication interne, et maintenant recherche et archivage.",
+      permissionModules: ["courrier"],
+      departmentCodes: ["SECR", "DG", "DIRED", "FIN", "COM", "INFOG", "MAQ", "STOCK", "RH", "MKT", "JURID", "IMPR", "CQ"],
+    },
+    {
       slug: "2026-12-courrier-lot3-interne",
       version: "2026.12",
       title: "Nouveauté — Courrier : communication interne (notes de service, circulaires) avec accusés de lecture",

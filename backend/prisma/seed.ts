@@ -1643,6 +1643,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-courrier-lot3-interne",
+      version: "2026.12",
+      title: "Nouveauté — Courrier : communication interne (notes de service, circulaires) avec accusés de lecture",
+      body: "Le Service de courrier gère maintenant la COMMUNICATION INTERNE. On peut DIFFUSER une note de service, une circulaire, un bordereau de transmission ou une simple information à une ou plusieurs directions/personnes, en un clic (onglet « Courrier interne » → « Diffuser une note »). La note reçoit son numéro officiel (INT-AAAA-XXXX), on écrit son contenu directement dans l'application, et on peut fixer une date d'effet et une date limite. Des MODÈLES tout prêts (note de service, circulaire, transmission, lettre administrative, invitation, réponse…) pré-remplissent l'objet et le texte — il n'y a plus qu'à compléter les parties entre crochets ; la Direction générale peut personnaliser ces modèles dans « Paramètres ». Chaque destinataire reçoit une notification et peut ACCUSER CONSULTATION ou ACCUSER RÉCEPTION : on voit alors, sur la note, qui a lu/reçu et quand. Important : accuser une note ne vaut NI approbation NI validation — c'est seulement la preuve qu'elle a été portée à connaissance. Les notes confidentielles restent protégées : leur contenu n'est visible que des destinataires habilités. C'est le « Lot 3 ». Il ne reste que la GED avancée (recherche dans le texte des pièces scannées).",
+      permissionModules: ["courrier"],
+      departmentCodes: ["SECR", "DG", "DIRED", "FIN", "COM", "INFOG", "MAQ", "STOCK", "RH", "MKT", "JURID", "IMPR", "CQ"],
+    },
+    {
       slug: "2026-12-courrier-lot2-pilotage",
       version: "2026.12",
       title: "Nouveauté — Courrier : relances automatiques, prolongations, circuits de validation & tableau de bord",

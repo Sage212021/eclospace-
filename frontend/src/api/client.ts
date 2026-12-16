@@ -8291,6 +8291,10 @@ export interface CourrierListItem {
 export interface CourrierDetail extends CourrierListItem {
   resultat_cloture?: string | null;
   motif?: string | null;
+  corps?: string | null;
+  categorie_interne?: string | null;
+  date_effet?: string | null;
+  date_limite?: string | null;
   correspondant?: CourrierCorrespondant | null;
   affectations?: {
     id: string;
@@ -8302,6 +8306,8 @@ export interface CourrierDetail extends CourrierListItem {
     echeance: string | null;
     contribution_statut: string;
     affecte_le: string;
+    accuse_le?: string | null;
+    accuse_type?: string | null;
   }[];
   mouvements?: {
     id: string;
@@ -8421,3 +8427,10 @@ export function prolongerEcheance(id: string, affId: string, body: { nouvelle_ec
 export function getCourrierParametres() { return request<CourrierParametres>("/api/v1/courrier/parametres"); }
 export function setCourrierGouvernance(body: Partial<CourrierGovernance>) { return request<CourrierGovernance>("/api/v1/courrier/parametres/gouvernance", { method: "PUT", body: JSON.stringify(body) }); }
 export function setCourrierCircuits(body: CourrierCircuits) { return request<CourrierCircuits>("/api/v1/courrier/parametres/circuits", { method: "PUT", body: JSON.stringify(body) }); }
+
+// ─── Module Courrier — Lot 3 (communication interne, D-125) ──────────────────
+export interface CourrierTemplate { key: string; label: string; categorie: string; objetModele: string; corpsModele: string }
+export function diffuserNoteInterne(body: Record<string, unknown>) { return request<CourrierDetail>("/api/v1/courrier/interne", { method: "POST", body: JSON.stringify(body) }); }
+export function accuserCourrier(id: string, type: "consultation" | "reception") { return request<CourrierDetail>(`/api/v1/courrier/${id}/accuser`, { method: "POST", body: JSON.stringify({ type }) }); }
+export function getCourrierModeles() { return request<CourrierTemplate[]>("/api/v1/courrier/modeles"); }
+export function setCourrierModeles(modeles: CourrierTemplate[]) { return request<CourrierTemplate[]>("/api/v1/courrier/modeles", { method: "PUT", body: JSON.stringify({ modeles }) }); }

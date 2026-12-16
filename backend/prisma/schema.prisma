@@ -6652,6 +6652,13 @@ model Courrier {
   envoyeLe  DateTime? @map("envoye_le")
   clotureLe DateTime? @map("cloture_le")
 
+  // Communication interne (Lot 3) : type de note, contenu rédigé, date d'effet
+  // et date limite. La consultation d'une note ne vaut ni approbation ni validation.
+  categorieInterne String?   @map("categorie_interne") // note_service | circulaire | transmission | information
+  corps            String? // contenu de la note / lettre (texte)
+  dateEffet        DateTime? @map("date_effet")
+  dateLimite       DateTime? @map("date_limite")
+
   resultatCloture String? @map("resultat_cloture")
   motif           String? // clôture sans résultat, suspension, annulation
 
@@ -6700,6 +6707,12 @@ model CourrierAffectation {
   prolongeePar      String?   @map("prolongee_par")
   prolongationMotif String?   @map("prolongation_motif")
   prolongationCount Int       @default(0) @map("prolongation_count")
+
+  // Accusé de consultation / réception (Lot 3) : le destinataire reconnaît avoir
+  // pris connaissance / reçu. N'emporte NI approbation NI validation (docs/07 §4.4).
+  accuseLe   DateTime? @map("accuse_le")
+  accuseType String?   @map("accuse_type") // consultation | reception
+  accusePar  String?   @map("accuse_par")
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")

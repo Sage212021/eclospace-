@@ -33,6 +33,7 @@ import {
   DEFAULT_CIRCUITS,
   type CourrierCircuits,
 } from "../lib/courrierSettings.js";
+import { getCourrierTemplates, setCourrierTemplates, type CourrierTemplate } from "../lib/courrierTemplates.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODULE COURRIER — Bureau d'ordre / Service de courrier (Lot 1 « Socle », D-123).
@@ -165,6 +166,10 @@ function serialize(c: NonNullable<CourrierFull>, ctx: CourrierCtx, actors?: Map<
   return {
     ...base,
     objet: c.objet,
+    corps: c.corps,
+    categorie_interne: c.categorieInterne,
+    date_effet: c.dateEffet,
+    date_limite: c.dateLimite,
     resultat_cloture: c.resultatCloture,
     motif: c.motif,
     correspondant: {
@@ -184,6 +189,8 @@ function serialize(c: NonNullable<CourrierFull>, ctx: CourrierCtx, actors?: Map<
       echeance: a.echeance,
       contribution_statut: a.contributionStatut,
       affecte_le: a.affecteLe,
+      accuse_le: a.accuseLe,
+      accuse_type: a.accuseType,
     })),
     mouvements: c.mouvements.map((m) => ({
       id: m.id,
@@ -229,6 +236,8 @@ const correspondantSchema = z.object({
   contact: z.string().max(200).optional(),
 });
 
+const CATEGORIE_INTERNE = ["note_service", "circulaire", "transmission", "information"] as const;
+
 const createSchema = z.object({
   sens: z.nativeEnum(CourrierSens),
   objet: z.string().min(1).max(500),
@@ -239,6 +248,11 @@ const createSchema = z.object({
   dossier_id: z.string().uuid().optional(),
   canal: z.string().max(60).optional(),
   recu_le: z.string().min(4).optional(), // ISO (date + heure)
+  // Communication interne (Lot 3) : type, corps rédigé, dates d'effet/limite.
+  categorie_interne: z.enum(CATEGORIE_INTERNE).optional(),
+  corps: z.string().max(8000).optional(),
+  date_effet: z.string().min(4).optional(),
+  date_limite: z.string().min(4).optional(),
 });
 
 export default async function courrierRoutes(fastify: FastifyInstance) {
@@ -291,6 +305,10 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
         dossierId: b.dossier_id ?? null,
         canal: b.canal ?? null,
         recuLe: b.sens === "arrivee" ? (b.recu_le ? new Date(b.recu_le) : new Date()) : null,
+        categorieInterne: b.sens === "interne" ? b.categorie_interne ?? null : null,
+        corps: b.corps ?? null,
+        dateEffet: b.date_effet ? new Date(b.date_effet) : null,
+        dateLimite: b.date_limite ? new Date(b.date_limite) : null,
         createdBy: me,
       },
       include: courrierInclude,
@@ -568,6 +586,10 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     priorite: z.nativeEnum(CourrierPriorite).optional(),
     correspondant: correspondantSchema.optional(),
     dossier_id: z.string().uuid().nullable().optional(),
+    corps: z.string().max(8000).optional(),
+    categorie_interne: z.enum(CATEGORIE_INTERNE).optional(),
+    date_effet: z.string().min(4).nullable().optional(),
+    date_limite: z.string().min(4).nullable().optional(),
   });
   fastify.patch("/api/v1/courrier/:id", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -591,6 +613,10 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
           correspondantType: b.correspondant?.type ?? undefined,
           correspondantContact: b.correspondant?.contact ?? undefined,
           dossierId: b.dossier_id === undefined ? undefined : b.dossier_id,
+          corps: b.corps ?? undefined,
+          categorieInterne: b.categorie_interne ?? undefined,
+          dateEffet: b.date_effet === undefined ? undefined : b.date_effet ? new Date(b.date_effet) : null,
+          dateLimite: b.date_limite === undefined ? undefined : b.date_limite ? new Date(b.date_limite) : null,
           updatedBy: me,
         },
       });
@@ -1089,5 +1115,109 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       await writeAuditLog({ userId: ctx.userId, action: "export", entityType: "courrier_statistiques", entityId: `${q.du ?? ""}:${q.au ?? ""}`, newValues: { total: rows.length }, ipAddress: request.ip });
     }
     return reply.send(stats);
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // LOT 3 — COMMUNICATION INTERNE (notes de service, circulaires, accusés).
+  // ════════════════════════════════════════════════════════════════════════
+
+  // ─── Modèles institutionnels ─────────────────────────────────────────────
+  fastify.get("/api/v1/courrier/modeles", { preHandler: requirePermission("courrier", "consultation") }, async (_request, reply) => {
+    const modeles = await getCourrierTemplates();
+    return reply.send(modeles);
+  });
+  const templateSchema = z.object({ key: z.string().min(1).max(60), label: z.string().min(1).max(120), categorie: z.string().max(60), objetModele: z.string().max(500), corpsModele: z.string().max(8000) });
+  fastify.put("/api/v1/courrier/modeles", { preHandler: requirePermission("courrier", "administration") }, async (request, reply) => {
+    const parsed = z.object({ modeles: z.array(templateSchema).max(50) }).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Modèles invalides.", details: parsed.error.flatten() });
+    const next = await setCourrierTemplates(parsed.data.modeles as CourrierTemplate[], { id: request.user!.id, ip: request.ip });
+    return reply.send(next);
+  });
+
+  // ─── Diffuser une note interne (créer + numéro INT + ventiler) ───────────
+  // Un pôle rédige une note de service / circulaire / transmission / information
+  // et la diffuse à des directions/personnes (action, avis ou information). La
+  // consultation d'une note ne vaut NI approbation NI validation (docs/07 §4.4).
+  const interneSchema = z.object({
+    categorie_interne: z.enum(CATEGORIE_INTERNE),
+    objet: z.string().min(1).max(500),
+    corps: z.string().max(8000).optional(),
+    confidentialite: z.nativeEnum(CourrierConfidentialite).default("normal"),
+    priorite: z.nativeEnum(CourrierPriorite).default("normale"),
+    service_emetteur_id: z.string().uuid().optional(),
+    date_effet: z.string().min(4).optional(),
+    date_limite: z.string().min(4).optional(),
+    destinataires: z
+      .array(z.object({ direction_id: z.string().uuid().optional(), user_id: z.string().uuid().optional(), role: z.nativeEnum(AffectationRole).default("informe") }))
+      .default([]),
+  });
+  fastify.post("/api/v1/courrier/interne", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
+    const parsed = interneSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Note interne incomplète.", details: parsed.error.flatten() });
+    const b = parsed.data;
+    const me = request.user!.id;
+    for (const t of b.destinataires) {
+      if (!t.direction_id && !t.user_id) return reply.code(400).send({ code: "invalid_target", message: "Chaque destinataire vise une direction ou une personne." });
+    }
+    const principals = b.destinataires.filter((t) => t.role === "principal").length;
+    if (principals > 1) return reply.code(409).send({ code: "principal_unique", message: "Une note n'a qu'un seul responsable principal." });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const numero = await nextCourrierNumber("INT", tx);
+      const created = await tx.courrier.create({
+        data: {
+          sens: "interne",
+          objet: b.objet,
+          corps: b.corps ?? null,
+          categorieInterne: b.categorie_interne,
+          confidentialite: b.confidentialite,
+          priorite: b.priorite,
+          statut: b.destinataires.length ? "affecte" : "enregistre",
+          numero,
+          serviceEmetteurId: b.service_emetteur_id ?? null,
+          dateEffet: b.date_effet ? new Date(b.date_effet) : null,
+          dateLimite: b.date_limite ? new Date(b.date_limite) : null,
+          createdBy: me,
+        },
+      });
+      if (b.destinataires.length) {
+        await tx.courrierAffectation.createMany({
+          data: b.destinataires.map((t) => ({ courrierId: created.id, directionId: t.direction_id ?? null, userId: t.user_id ?? null, role: t.role, affectePar: me })),
+        });
+      }
+      return created;
+    });
+    await writeAuditLog({ userId: me, action: "create", entityType: "courrier", entityId: result.id, newValues: { interne: b.categorie_interne, numero: result.numero, destinataires: b.destinataires.length }, ipAddress: request.ip });
+    const recipientIds = [...new Set(b.destinataires.map((t) => t.user_id).filter((x): x is string => !!x))];
+    if (recipientIds.length) {
+      await notifyUsers({ userIds: recipientIds, type: "annonce", priority: b.priorite === "urgente" ? "high" : "medium", title: `📣 ${b.categorie_interne === "circulaire" ? "Circulaire" : b.categorie_interne === "note_service" ? "Note de service" : "Note interne"} : ${b.objet}`, body: "Une note interne vous est diffusée. Ouvrez « Courrier interne » pour la consulter et en accuser réception.", entityType: "courrier", entityId: result.id }).catch(() => {});
+    }
+    const full = await loadCourrier(result.id);
+    const ctx = await buildCourrierCtx(request.user!);
+    const actors = await resolveActors(full!.affectations.map((a) => a.userId));
+    return reply.code(201).send(serialize(full!, ctx, actors));
+  });
+
+  // ─── Accusé de consultation / réception (par le destinataire) ─────────────
+  // Le destinataire nommé reconnaît avoir pris connaissance / reçu. Cela
+  // n'emporte NI approbation NI validation : c'est une simple traçabilité.
+  const accuseSchema = z.object({ type: z.enum(["consultation", "reception"]).default("consultation") });
+  fastify.post("/api/v1/courrier/:id/accuser", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = accuseSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Type d'accusé invalide." });
+    const me = request.user!.id;
+    const c = await loadCourrier(id);
+    if (!c) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    const ctx = await buildCourrierCtx(request.user!);
+    if (!inScope(toAccessView(c), ctx)) return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
+    // On n'accuse QUE sa propre affectation (le destinataire nommé).
+    const mine = c.affectations.find((a) => a.userId === me && !a.accuseLe);
+    if (!mine) return reply.code(409).send({ code: "rien_a_accuser", message: "Aucune affectation à votre nom en attente d'accusé sur ce courrier." });
+    await prisma.courrierAffectation.update({ where: { id: mine.id }, data: { accuseLe: new Date(), accuseType: parsed.data.type, accusePar: me, contributionStatut: mine.role === "informe" ? "sans_objet" : mine.contributionStatut } });
+    await writeAuditLog({ userId: me, action: "update", entityType: "courrier_affectation", entityId: mine.id, newValues: { accuse: parsed.data.type }, ipAddress: request.ip });
+    const full = await loadCourrier(id);
+    const actors = await resolveActors(full!.affectations.map((a) => a.userId));
+    return reply.send(serialize(full!, ctx, actors));
   });
 }

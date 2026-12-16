@@ -5,9 +5,11 @@ import {
   getCourrierRegistre, listCourrierDossiers, createCourrierDossier, listCourrierCorrespondants, createCourrierCorrespondant,
   listCourrierDelegations, createCourrierDelegation, revokeCourrierDelegation,
   getCourrierStats, prolongerEcheance, getCourrierParametres, setCourrierGouvernance, setCourrierCircuits,
+  diffuserNoteInterne, accuserCourrier, getCourrierModeles, setCourrierModeles,
   type CourrierFormContext, type CourrierDashboard, type CourrierListItem, type CourrierDetail,
   type CourrierDossier, type CourrierCorrespondantRow, type CourrierDelegationRow,
   type CourrierStats, type CourrierParametres, type CourrierGovernance, type CourrierCircuits, type CourrierCircuitBySens,
+  type CourrierTemplate,
 } from "../api/client";
 import { Button } from "../components/Button";
 import { Modal, Field } from "../components/Modal";
@@ -46,7 +48,9 @@ const nowLocalInput = () => {
   return d.toISOString().slice(0, 16);
 };
 
-type Tab = "tableau" | "arrivees" | "recus" | "departs" | "demandes" | "dossiers" | "registre" | "correspondants" | "statistiques" | "delegations" | "parametres";
+type Tab = "tableau" | "arrivees" | "recus" | "departs" | "demandes" | "interne" | "dossiers" | "registre" | "correspondants" | "statistiques" | "delegations" | "parametres";
+
+const CAT_INTERNE_LABEL: Record<string, string> = { note_service: "Note de service", circulaire: "Circulaire", transmission: "Transmission", information: "Information" };
 
 // Panneau « carte » sans titre imposé (le composant Card partagé exige un titre).
 function Panel({ children }: { children: React.ReactNode }) {
@@ -62,7 +66,7 @@ function Num({ children }: { children: React.ReactNode }) {
   return <span style={{ fontFamily: "var(--font-mono)" }}>{children}</span>;
 }
 
-export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin = false, isDG = false }: { canSaisie?: boolean; canValidate?: boolean; canAdmin?: boolean; isDG?: boolean }) {
+export function CourrierPage({ userId, canSaisie = false, canValidate = false, canAdmin = false, isDG = false }: { userId?: string; canSaisie?: boolean; canValidate?: boolean; canAdmin?: boolean; isDG?: boolean }) {
   const [tab, setTab] = useState<Tab>("tableau");
   const [ctx, setCtx] = useState<CourrierFormContext | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +81,7 @@ export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin 
     { key: "recus", label: "Mes courriers reçus", show: true },
     { key: "departs", label: "Départs", show: true },
     { key: "demandes", label: "Demandes DG", show: true },
+    { key: "interne", label: "Courrier interne", show: true },
     { key: "dossiers", label: "Dossiers", show: true },
     { key: "registre", label: "Registre", show: true },
     { key: "correspondants", label: "Correspondants", show: true },
@@ -122,6 +127,7 @@ export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin 
       {tab === "recus" && <ListTab rubrique="mes_recus" emptyLabel="Aucun courrier ne vous est affecté." onOpen={setDetailId} />}
       {tab === "departs" && <ListTab sens="depart" emptyLabel="Aucun courrier au départ." onOpen={setDetailId} />}
       {tab === "demandes" && <ListTab rubrique="demandes_dg" emptyLabel="Aucune demande de la Direction générale." onOpen={setDetailId} />}
+      {tab === "interne" && <InterneTab ctx={ctx} canSaisie={canSaisie} onOpen={setDetailId} />}
       {tab === "dossiers" && <DossiersTab canSaisie={canSaisie} />}
       {tab === "registre" && <RegistreTab onOpen={setDetailId} />}
       {tab === "correspondants" && <CorrespondantsTab canSaisie={canSaisie} />}
@@ -133,6 +139,7 @@ export function CourrierPage({ canSaisie = false, canValidate = false, canAdmin 
         <CourrierDetailModal
           id={detailId}
           ctx={ctx}
+          userId={userId}
           canSaisie={canSaisie}
           canValidate={canValidate}
           onClose={() => setDetailId(null)}
@@ -246,7 +253,7 @@ function CourrierTable({ rows, onOpen }: { rows: CourrierListItem[]; onOpen: (id
 }
 
 // ─── Détail + actions ─────────────────────────────────────────────────────────
-function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id: string; ctx: CourrierFormContext | null; canSaisie: boolean; canValidate: boolean; onClose: () => void }) {
+function CourrierDetailModal({ id, ctx, userId, canSaisie, canValidate, onClose }: { id: string; ctx: CourrierFormContext | null; userId?: string; canSaisie: boolean; canValidate: boolean; onClose: () => void }) {
   const [c, setC] = useState<CourrierDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -282,7 +289,16 @@ function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id:
             </div>
           ) : (
             <>
-              <div><strong>Objet :</strong> {c.objet}</div>
+              <div><strong>Objet :</strong> {c.objet}{c.categorie_interne ? <> · <Pill>{CAT_INTERNE_LABEL[c.categorie_interne] ?? c.categorie_interne}</Pill></> : null}</div>
+              {c.corps && (
+                <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: 12, whiteSpace: "pre-wrap", fontSize: 14 }}>{c.corps}</div>
+              )}
+              {(c.date_effet || c.date_limite) && (
+                <div style={{ display: "flex", gap: 18, flexWrap: "wrap", color: "var(--muted)", fontSize: 13 }}>
+                  {c.date_effet && <span>Date d'effet : {fdate(c.date_effet)}</span>}
+                  {c.date_limite && <span>Date limite : {fdate(c.date_limite)}</span>}
+                </div>
+              )}
               {c.correspondant && (c.correspondant.nom || c.correspondant.structure) && (
                 <div style={{ color: "var(--muted)" }}>
                   <strong style={{ color: "var(--ink)" }}>Correspondant :</strong> {[c.correspondant.nom, c.correspondant.structure, c.correspondant.type].filter(Boolean).join(" · ")}{c.correspondant.contact ? ` — ${c.correspondant.contact}` : ""}
@@ -302,6 +318,7 @@ function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id:
                   <li key={a.id}>
                     <strong>{ROLE_LABEL[a.role]}</strong> — {a.user_nom ?? (a.direction_id ? "Direction" : "—")}
                     {a.consigne ? ` · « ${a.consigne} »` : ""}{a.echeance ? ` · échéance ${fdate(a.echeance)}` : ""}
+                    {a.accuse_le ? <span style={{ color: "var(--success)" }}> · ✓ {a.accuse_type === "reception" ? "reçu" : "lu"} le {fdate(a.accuse_le)}</span> : null}
                     {canValidate && a.echeance && (
                       <> <button type="button" onClick={() => setProlongAff(prolongAff === a.id ? null : a.id)} style={{ border: "none", background: "transparent", color: "var(--eclosion)", cursor: "pointer", fontSize: 12, fontWeight: 600, padding: 0 }}>Prolonger l'échéance</button></>
                     )}
@@ -358,6 +375,12 @@ function CourrierDetailModal({ id, ctx, canSaisie, canValidate, onClose }: { id:
             {canSaisie && <Button variant="view" size="sm" onClick={() => setPanel(panel === "preuve" ? null : "preuve")}>Preuve / décharge</Button>}
             {canValidate && c.content_visible && <Button variant="view" size="sm" onClick={() => setPanel(panel === "validation" ? null : "validation")}>Validation / signature</Button>}
             {canSaisie && <StatutButtons c={c} busy={busy} onSimple={(statut) => run(() => changerStatutCourrier(id, { statut }))} onClore={() => setPanel(panel === "clore" ? null : "clore")} />}
+            {userId && c.affectations?.some((a) => a.user_id === userId && !a.accuse_le) && (
+              <>
+                <Button variant="add" size="sm" disabled={busy} onClick={() => run(() => accuserCourrier(id, "consultation"))}>Accuser consultation</Button>
+                <Button variant="view" size="sm" disabled={busy} onClick={() => run(() => accuserCourrier(id, "reception"))}>Accuser réception</Button>
+              </>
+            )}
           </div>
 
           {panel === "affecter" && <AffecterPanel ctx={ctx} busy={busy} onSubmit={(cibles) => run(() => affecterCourrier(id, cibles))} />}
@@ -736,6 +759,88 @@ function DelegationsTab({ canAdmin, partners }: { canAdmin: boolean; partners: {
   );
 }
 
+// ─── Courrier interne (notes de service, circulaires…) ───────────────────────
+function InterneTab({ ctx, canSaisie, onOpen }: { ctx: CourrierFormContext | null; canSaisie: boolean; onOpen: (id: string) => void }) {
+  const [rows, setRows] = useState<CourrierListItem[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [diffuser, setDiffuser] = useState(false);
+  const load = useCallback(() => { listCourriers({ sens: "interne" }).then(setRows).catch((e) => setErr(String(e))); }, []);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <Panel>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ color: "var(--muted)" }}>Notes de service, circulaires, transmissions et informations diffusées entre directions.</div>
+        {canSaisie && <Button variant="add" size="sm" onClick={() => setDiffuser(true)}>+ Diffuser une note</Button>}
+      </div>
+      {err && <div style={{ color: "var(--danger)" }}>{err}</div>}
+      {rows && rows.length === 0 && <div style={{ color: "var(--muted)", padding: "12px 0" }}>Aucune note interne.</div>}
+      {rows && rows.length > 0 && <CourrierTable rows={rows} onOpen={onOpen} />}
+      {diffuser && <DiffuserNoteModal ctx={ctx} onClose={() => setDiffuser(false)} onDone={(id) => { setDiffuser(false); load(); onOpen(id); }} />}
+    </Panel>
+  );
+}
+
+function DiffuserNoteModal({ ctx, onClose, onDone }: { ctx: CourrierFormContext | null; onClose: () => void; onDone: (id: string) => void }) {
+  const [modeles, setModeles] = useState<CourrierTemplate[]>([]);
+  const [categorie, setCategorie] = useState("note_service");
+  const [objet, setObjet] = useState("");
+  const [corps, setCorps] = useState("");
+  const [confidentialite, setConfidentialite] = useState("normal");
+  const [priorite, setPriorite] = useState("normale");
+  const [dateEffet, setDateEffet] = useState("");
+  const [dateLimite, setDateLimite] = useState("");
+  const [cibles, setCibles] = useState<{ direction_id?: string; user_id?: string; role: string }[]>([{ role: "informe" }]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { getCourrierModeles().then(setModeles).catch(() => {}); }, []);
+
+  const applyTemplate = (key: string) => {
+    const t = modeles.find((m) => m.key === key);
+    if (!t) return;
+    if (["note_service", "circulaire", "transmission", "information"].includes(t.categorie)) setCategorie(t.categorie);
+    setObjet(t.objetModele);
+    setCorps(t.corpsModele);
+  };
+  const submit = async () => {
+    setBusy(true); setErr(null);
+    const destinataires = cibles.filter((c) => c.direction_id || c.user_id).map((c) => ({ direction_id: c.direction_id || undefined, user_id: c.user_id || undefined, role: c.role }));
+    try {
+      const res = await diffuserNoteInterne({ categorie_interne: categorie, objet, corps: corps || undefined, confidentialite, priorite, date_effet: dateEffet ? new Date(dateEffet).toISOString() : undefined, date_limite: dateLimite ? new Date(dateLimite).toISOString() : undefined, destinataires });
+      onDone(res.id);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Diffuser une note interne" onClose={onClose} wide footer={<><Button variant="subtle" onClick={onClose}>Annuler</Button><Button variant="add" disabled={busy || !objet.trim()} onClick={submit}>Diffuser</Button></>}>
+      {err && <div style={{ color: "var(--danger)", marginBottom: 10 }}>{err}</div>}
+      <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <Field label="Modèle (pré-remplit)"><select defaultValue="" onChange={(e) => applyTemplate(e.target.value)} style={inputStyle}><option value="">— choisir un modèle —</option>{modeles.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></Field>
+          <Field label="Catégorie"><select value={categorie} onChange={(e) => setCategorie(e.target.value)} style={inputStyle}>{Object.entries(CAT_INTERNE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        </div>
+        <Field label="Objet"><input value={objet} onChange={(e) => setObjet(e.target.value)} style={inputStyle} /></Field>
+        <Field label="Corps de la note"><textarea value={corps} onChange={(e) => setCorps(e.target.value)} rows={8} style={{ ...inputStyle, fontFamily: "inherit", resize: "vertical" }} /></Field>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
+          <Field label="Confidentialité"><select value={confidentialite} onChange={(e) => setConfidentialite(e.target.value)} style={inputStyle}><option value="normal">Normal</option><option value="confidentiel">Confidentiel</option><option value="secret">Secret</option></select></Field>
+          <Field label="Priorité"><select value={priorite} onChange={(e) => setPriorite(e.target.value)} style={inputStyle}><option value="normale">Normale</option><option value="haute">Haute</option><option value="urgente">Urgente</option></select></Field>
+          <Field label="Date d'effet"><input type="date" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)} style={inputStyle} /></Field>
+          <Field label="Date limite"><input type="date" value={dateLimite} onChange={(e) => setDateLimite(e.target.value)} style={inputStyle} /></Field>
+        </div>
+        <div style={{ fontWeight: 600 }}>Destinataires</div>
+        {cibles.map((c, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 8, alignItems: "center" }}>
+            <select value={c.direction_id ?? ""} onChange={(e) => setCibles(cibles.map((x, j) => (j === i ? { ...x, direction_id: e.target.value || undefined } : x)))} style={inputStyle}><option value="">— direction —</option>{ctx?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+            <input placeholder="Personne (UUID, option.)" value={c.user_id ?? ""} onChange={(e) => setCibles(cibles.map((x, j) => (j === i ? { ...x, user_id: e.target.value || undefined } : x)))} style={inputStyle} />
+            <select value={c.role} onChange={(e) => setCibles(cibles.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} style={inputStyle}><option value="informe">Informé</option><option value="consulte">Consulté</option><option value="principal">Responsable principal</option></select>
+            <Button variant="danger" size="sm" onClick={() => setCibles(cibles.filter((_, j) => j !== i))}>×</Button>
+          </div>
+        ))}
+        <Button variant="view" size="sm" onClick={() => setCibles([...cibles, { role: "informe" }])}>+ Ajouter un destinataire</Button>
+      </div>
+    </Modal>
+  );
+}
+
 // ─── Statistiques / tableau de bord DG ───────────────────────────────────────
 function StatistiquesTab() {
   const [st, setSt] = useState<CourrierStats | null>(null);
@@ -859,7 +964,47 @@ function ParametresTab({ canAdmin }: { canAdmin: boolean }) {
         ))}
         {canAdmin && <Button variant="add" size="sm" onClick={saveCircuits}>Enregistrer les circuits</Button>}
       </Panel>
+      <ModelesEditor canAdmin={canAdmin} />
     </div>
+  );
+}
+
+// Éditeur des modèles institutionnels (notes de service, circulaires, lettres…).
+function ModelesEditor({ canAdmin }: { canAdmin: boolean }) {
+  const [modeles, setModeles] = useState<CourrierTemplate[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { getCourrierModeles().then(setModeles).catch((e) => setErr(String(e))); }, []);
+  if (!modeles) return <Panel>Chargement des modèles…</Panel>;
+  const upd = (i: number, patch: Partial<CourrierTemplate>) => setModeles(modeles.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+  const save = async () => { try { const n = await setCourrierModeles(modeles); setModeles(n); setMsg("Modèles enregistrés."); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } };
+  return (
+    <Panel>
+      <h3 style={{ marginTop: 0 }}>Modèles institutionnels</h3>
+      <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 0 }}>Modèles pré-remplissant l'objet et le corps d'une note (champs à compléter entre crochets, ex. [destinataire]).</p>
+      {err && <div style={{ color: "var(--danger)" }}>{err}</div>}
+      {msg && <div style={{ color: "var(--success)" }}>{msg}</div>}
+      <div style={{ display: "grid", gap: 12 }}>
+        {modeles.map((m, i) => (
+          <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 10, display: "grid", gap: 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 8 }}>
+              <input value={m.label} onChange={(e) => upd(i, { label: e.target.value })} placeholder="Libellé" style={inputStyle} disabled={!canAdmin} />
+              <input value={m.key} onChange={(e) => upd(i, { key: e.target.value })} placeholder="clé" style={inputStyle} disabled={!canAdmin} />
+              <input value={m.categorie} onChange={(e) => upd(i, { categorie: e.target.value })} placeholder="catégorie" style={inputStyle} disabled={!canAdmin} />
+              {canAdmin && <Button variant="danger" size="sm" onClick={() => setModeles(modeles.filter((_, j) => j !== i))}>×</Button>}
+            </div>
+            <input value={m.objetModele} onChange={(e) => upd(i, { objetModele: e.target.value })} placeholder="Objet pré-rempli" style={inputStyle} disabled={!canAdmin} />
+            <textarea value={m.corpsModele} onChange={(e) => upd(i, { corpsModele: e.target.value })} rows={4} placeholder="Corps pré-rempli" style={{ ...inputStyle, fontFamily: "inherit", resize: "vertical" }} disabled={!canAdmin} />
+          </div>
+        ))}
+      </div>
+      {canAdmin && (
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <Button variant="view" size="sm" onClick={() => setModeles([...modeles, { key: `modele_${modeles.length + 1}`, label: "Nouveau modèle", categorie: "autre", objetModele: "", corpsModele: "" }])}>+ Ajouter un modèle</Button>
+          <Button variant="add" size="sm" onClick={save}>Enregistrer les modèles</Button>
+        </div>
+      )}
+    </Panel>
   );
 }
 

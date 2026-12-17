@@ -17,6 +17,7 @@ import { Button } from "../components/Button";
 import { Modal, Field } from "../components/Modal";
 import { TableScroll } from "../components/TableScroll";
 import { GuidanceNote } from "../components/GuidanceNote";
+import { AideRubrique } from "../components/AideRubrique";
 
 // ════════════════════════════════════════════════════════════════════════════
 // SERVICE DE COURRIER (Bureau d'ordre) — Lot 1 « Socle » (D-123, docs/07).
@@ -101,12 +102,11 @@ export function CourrierPage({ userId, canSaisie = false, canValidate = false, c
           <h1 style={{ margin: 0, fontFamily: "var(--font-title)" }}>Service de courrier</h1>
           <p style={{ margin: "4px 0 0", color: "var(--muted)" }}>Bureau d'ordre — enregistrement, ventilation et traçabilité du courrier.</p>
         </div>
-        {canSaisie && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Button variant="add" onClick={() => setCreating("courrier")}>+ Nouveau courrier</Button>
-            {isDG && <Button variant="view" onClick={() => setCreating("demande")}>Demander un courrier (DG)</Button>}
-          </div>
-        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {canSaisie && <Button variant="add" onClick={() => setCreating("courrier")}>+ Nouveau courrier</Button>}
+          {canSaisie && isDG && <Button variant="view" onClick={() => setCreating("demande")}>Demander un courrier (DG)</Button>}
+          <AideRubrique module="courrier" />
+        </div>
       </div>
 
       {error && <Panel><div style={{ color: "var(--danger)" }}>{error}</div></Panel>}

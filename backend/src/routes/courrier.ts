@@ -795,6 +795,14 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
       await writeAuditLog({ userId: ctx.userId, action: "access_denied", entityType: "courrier", entityId: id, ipAddress: request.ip });
       return reply.code(404).send({ code: "not_found", message: "Courrier introuvable." });
     }
+    // « Écrire à la RH » : le statut passe « Lu » dès qu'un agent RH ouvre le
+    // courrier (marquage sur l'affectation principale, une seule fois).
+    if (c.canal === "dg_vers_rh" && request.user!.roles.includes(BUREAU_ROLE)) {
+      const princ = c.affectations.find((a) => a.role === "principal" && !a.accuseLe);
+      if (princ) {
+        await prisma.courrierAffectation.update({ where: { id: princ.id }, data: { accuseLe: new Date(), accuseType: "consultation", accusePar: ctx.userId } }).catch(() => {});
+      }
+    }
     const actors = await resolveActors([
       c.createdBy,
       ...c.affectations.map((a) => a.userId),
@@ -1448,5 +1456,83 @@ export default async function courrierRoutes(fastify: FastifyInstance) {
     await writeAuditLog({ userId: ctx.userId, action: "view_sensitive", entityType: "courrier_piece", entityId: documentId, ipAddress: request.ip }).catch(() => {});
     reply.header("content-type", v.mimeType);
     return reply.send(buffer);
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // DG → RH : « Écrire à la RH » (raccourci Pilotage). Passe par le module
+  // Courrier (courrier INTERNE, aucun circuit parallèle). Réservé au DG.
+  // ════════════════════════════════════════════════════════════════════════
+  const DG_WRITE_ROLES = ["DIR_GENERAL", "ADMIN_GENERAL"];
+
+  // Statut lisible par le DG : Envoyé → Lu → Traité (d'après le courrier interne).
+  function rhDemandeStatut(c: { statut: CourrierStatut; clotureLe: Date | null; affectations: { role: string; accuseLe: Date | null }[] }): { etat: "envoye" | "lu" | "traite"; lu_le: Date | null; traite_le: Date | null } {
+    const princ = c.affectations.find((a) => a.role === "principal");
+    const lu = princ?.accuseLe ?? null;
+    const traite = c.statut === "clos" ? c.clotureLe : null;
+    return { etat: traite ? "traite" : lu ? "lu" : "envoye", lu_le: lu, traite_le: traite };
+  }
+
+  const ecrireRhSchema = z.object({
+    objet: z.string().min(1).max(500),
+    message: z.string().min(1).max(8000),
+    priorite: z.enum(["normale", "urgente"]).default("normale"),
+  });
+  fastify.post("/api/v1/courrier/ecrire-rh", { preHandler: requirePermission("courrier", "saisie") }, async (request, reply) => {
+    const me = request.user!.id;
+    // Contrôle côté API : réservé au DG (en plus du masquage côté interface).
+    if (!request.user!.roles.some((r) => DG_WRITE_ROLES.includes(r))) {
+      return reply.code(403).send({ code: "dg_seulement", message: "Ce raccourci est réservé à la Direction générale." });
+    }
+    const parsed = ecrireRhSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ code: "invalid_body", message: "Objet et message sont obligatoires." });
+    const b = parsed.data;
+
+    // Département RH (destinataire) + département du DG (service émetteur).
+    const rhDept = await prisma.department.findFirst({ where: { code: "RH", deletedAt: null }, select: { id: true } });
+    if (!rhDept) return reply.code(409).send({ code: "rh_absente", message: "Le service RH n'est pas configuré. Prévenez l'administrateur." });
+    const moi = await prisma.user.findUnique({ where: { id: me }, select: { employee: { select: { departmentId: true } } } });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const numero = await nextCourrierNumber("INT", tx);
+      const created = await tx.courrier.create({
+        data: {
+          sens: "interne",
+          objet: b.objet,
+          corps: b.message,
+          categorieInterne: "information",
+          confidentialite: "normal",
+          priorite: b.priorite === "urgente" ? "urgente" : "normale",
+          statut: "affecte",
+          numero,
+          canal: "dg_vers_rh",
+          serviceEmetteurId: moi?.employee?.departmentId ?? null,
+          createdBy: me,
+        },
+      });
+      await tx.courrierAffectation.create({ data: { courrierId: created.id, directionId: rhDept.id, role: "principal", consigne: "Message de la Direction générale", affectePar: me } });
+      return created;
+    });
+    await reindexCourrier(result.id).catch(() => {});
+    await writeAuditLog({ userId: me, action: "create", entityType: "courrier", entityId: result.id, newValues: { ecrire_rh: true, numero: result.numero, priorite: b.priorite }, ipAddress: request.ip });
+    // Notifier les agents RH (in-app + temps réel Socket.IO + push).
+    await notifyRole({ roleCode: BUREAU_ROLE, type: "annonce", priority: b.priorite === "urgente" ? "high" : "medium", title: `✉️ Message de la Direction générale${b.priorite === "urgente" ? " — URGENT" : ""}`, body: `La DG vous écrit : « ${b.objet} ». Ouvrez le Service de courrier pour le lire et le traiter.`, entityType: "courrier", entityId: result.id }).catch(() => {});
+    return reply.code(201).send({ id: result.id, numero: result.numero, etat: "envoye" });
+  });
+
+  // Suivi, pour le DG, de ses messages à la RH (Envoyé → Lu → Traité).
+  fastify.get("/api/v1/courrier/mes-demandes-rh", { preHandler: requirePermission("courrier", "consultation") }, async (request, reply) => {
+    const me = request.user!.id;
+    const rows = await prisma.courrier.findMany({
+      where: { deletedAt: null, canal: "dg_vers_rh", createdBy: me },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, numero: true, objet: true, priorite: true, statut: true, createdAt: true, clotureLe: true, affectations: { where: { deletedAt: null }, select: { role: true, accuseLe: true } } },
+    });
+    return reply.send(
+      rows.map((c) => {
+        const st = rhDemandeStatut(c);
+        return { id: c.id, numero: c.numero, objet: c.objet, priorite: c.priorite, etat: st.etat, envoye_le: c.createdAt, lu_le: st.lu_le, traite_le: st.traite_le };
+      }),
+    );
   });
 }

@@ -1653,6 +1653,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-courrier-aide-ecrire-rh",
+      version: "2026.12",
+      title: "Nouveauté — Courrier : bouton « Aide », et raccourci « Écrire à la RH » pour la Direction générale",
+      body: "Deux ajouts pratiques sur le courrier. (1) BOUTON « AIDE » : en haut à droite de l'écran Courrier, un bouton rouge « ? Aide » ouvre un mode d'emploi pas à pas (enregistrer un courrier arrivé, créer un départ, diffuser une note interne, affecter, déposer un scan, suivre l'état, relancer/clôturer/archiver, rechercher). Simple, en français, sans jargon. (2) « ÉCRIRE À LA RH » (réservé à la Direction générale, dans le pôle Pilotage) : le DG écrit un message court (objet, texte, priorité, pièce jointe facultative) ; le message part comme un courrier INTERNE officiel (numéro INT) directement au guichet RH, qui est notifié aussitôt. Le DG suit l'état en temps réel : Envoyé → Lu (dès que la RH ouvre) → Traité (quand la RH clôture), avec les dates. Tout passe par le module Courrier, rien en parallèle, et chaque envoi est tracé.",
+      permissionModules: ["courrier"],
+      departmentCodes: ["RH", "DG", "DIRED", "SECR", "FIN", "COM", "INFOG", "MAQ", "STOCK", "MKT", "JURID", "IMPR", "CQ"],
+    },
+    {
       slug: "2026-12-courrier-guichet-rh-pieces",
       version: "2026.12",
       title: "Nouveauté — Courrier : le guichet unique passe à la RH, et on dépose enfin les scans",

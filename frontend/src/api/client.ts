@@ -8474,3 +8474,10 @@ export async function uploadCourrierPiece(id: string, file: File, fields: Record
   }
   return res.json() as Promise<{ id: string; kind: string }>;
 }
+
+// ─── Courrier — DG « Écrire à la RH » (D-128) ────────────────────────────────
+export interface MaDemandeRh { id: string; numero: string | null; objet: string; priorite: string; etat: "envoye" | "lu" | "traite"; envoye_le: string; lu_le: string | null; traite_le: string | null }
+export function ecrireRh(body: { objet: string; message: string; priorite: string }) {
+  return request<{ id: string; numero: string | null; etat: string }>("/api/v1/courrier/ecrire-rh", { method: "POST", body: JSON.stringify(body) });
+}
+export function getMesDemandesRh() { return request<MaDemandeRh[]>("/api/v1/courrier/mes-demandes-rh"); }

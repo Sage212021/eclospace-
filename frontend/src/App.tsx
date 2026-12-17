@@ -62,6 +62,7 @@ const ProductionTrackingPage = lazy(() => import("./pages/ProductionTrackingPage
 const CommercialPerformancePage = lazy(() => import("./pages/CommercialPerformancePage").then((m) => ({ default: m.CommercialPerformancePage })));
 const AuthorReceiptsPage = lazy(() => import("./pages/AuthorReceiptsPage").then((m) => ({ default: m.AuthorReceiptsPage })));
 const CourrierPage = lazy(() => import("./pages/CourrierPage").then((m) => ({ default: m.CourrierPage })));
+const EcrireRhPage = lazy(() => import("./pages/EcrireRhPage").then((m) => ({ default: m.EcrireRhPage })));
 const CommissionsPage = lazy(() => import("./pages/CommissionsPage").then((m) => ({ default: m.CommissionsPage })));
 const AuthorRoyaltiesPage = lazy(() => import("./pages/AuthorRoyaltiesPage").then((m) => ({ default: m.AuthorRoyaltiesPage })));
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
@@ -139,6 +140,7 @@ type PageId =
   | "author-receipts"
   | "author-receipts-finance"
   | "courrier"
+  | "ecrire-rh"
   | "commissions"
   | "author-royalties"
   | "chat"
@@ -322,6 +324,9 @@ const NAV_POLES: NavPole[] = [
       // « Demande de courrier » (qui tombe au guichet unique RH) au même endroit
       // que ses autres écrans de direction (demande opérateur 16/12/2026).
       { key: "pi-courrier", label: "Service de courrier", permission: "courrier:consultation" },
+      // Raccourci DG « Écrire à la RH » : réservé à la Direction générale
+      // (contrôle aussi côté API). Le message part comme courrier interne.
+      { key: "pi-ecrire-rh", label: "Écrire à la RH", anyRole: ["ADMIN_GENERAL", "DIR_GENERAL"] },
       { key: "pi-direction", label: "Direction générale", permission: "direction:consultation" },
       { key: "pi-rapports", label: "Rapports & statistiques", permission: "rapports:consultation" },
       { key: "pi-journal", label: "Journal d'activité", permission: "direction:consultation" },
@@ -371,6 +376,7 @@ const LEAF_VIEWS: Record<string, LeafView> = {
   "jf-encaissements-editoriaux": { page: "author-receipts-finance" },
   "courrier-service": { page: "courrier" },
   "pi-courrier": { page: "courrier" },
+  "pi-ecrire-rh": { page: "ecrire-rh" },
   "co-commissions": { page: "commissions" },
   "jf-contrats": { stage: "CONTRACTUALISATION", heading: "Contrats & droits d'auteur" },
   "jf-finance": { page: "finance" },
@@ -1058,6 +1064,7 @@ export function App() {
         {leaf && "page" in leaf && leaf.page === "author-receipts" && <AuthorReceiptsPage canCreate={permissions.has("paiements_auteurs:saisie")} canValidate={permissions.has("paiements_auteurs:validation")} canCancel={permissions.has("paiements_auteurs:validation") || roles.has("DIR_EDITORIAL")} />}
         {leaf && "page" in leaf && leaf.page === "author-receipts-finance" && <AuthorReceiptsPage canCreate={permissions.has("paiements_auteurs:saisie")} canValidate={permissions.has("paiements_auteurs:validation")} canCancel={permissions.has("paiements_auteurs:validation") || roles.has("DIR_EDITORIAL")} financeView />}
         {leaf && "page" in leaf && leaf.page === "courrier" && <CourrierPage userId={user.id} canSaisie={permissions.has("courrier:saisie")} canValidate={permissions.has("courrier:validation")} canAdmin={permissions.has("courrier:administration")} isDG={roles.has("DIR_GENERAL") || roles.has("ADMIN_GENERAL")} />}
+        {leaf && "page" in leaf && leaf.page === "ecrire-rh" && <EcrireRhPage />}
         {leaf && "page" in leaf && leaf.page === "commissions" && <CommissionsPage canSetRate={permissions.has("finance:administration")} />}
         {leaf && "page" in leaf && leaf.page === "author-royalties" && <AuthorRoyaltiesPage canConfigure={permissions.has("finance:administration")} canGenerate={permissions.has("royalties:validation")} />}
         </Suspense>

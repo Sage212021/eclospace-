@@ -23,6 +23,7 @@ import { AiReadingLauncher } from "../components/AiReadingLauncher";
 import { StartingProofPanel } from "../components/StartingProofPanel";
 import { CorrectionCyclePanel } from "../components/CorrectionCyclePanel";
 import { CorrectionAnomaliesPanel } from "../components/CorrectionAnomaliesPanel";
+import { dateHeureFr } from "../lib/dateFormat";
 
 // Boîte de travail personnelle du correcteur (parallèle de « Mes lectures »).
 // Menu local en accordéon : ses tâches de correction regroupées par état. Sur
@@ -206,7 +207,7 @@ function IntegrationReturns({ manuscriptId }: { manuscriptId: string }) {
               {from === "couverture" ? "Couverture" : "Texte"}
             </span>
             <a href={stepAttachmentDownloadUrl(manuscriptId, p.version_id!)} download style={{ color: "var(--eclosion-dark)", fontWeight: 600 }}>⬇️ {p.label}</a>
-            <span style={{ color: "var(--muted)" }}> — {p.filename ?? "fichier"}{p.uploaded_by_name ? ` · par ${p.uploaded_by_name}` : ""}{p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : ""}</span>
+            <span style={{ color: "var(--muted)" }}> — {p.filename ?? "fichier"}{p.uploaded_by_name ? ` · par ${p.uploaded_by_name}` : ""}{p.created_at ? ` · ${dateHeureFr(p.created_at)}` : ""}</span>
             <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--eclosion-dark, #9A7A12)", marginTop: 2 }}>{returnAction(p.key)}</div>
           </div>
         ))}

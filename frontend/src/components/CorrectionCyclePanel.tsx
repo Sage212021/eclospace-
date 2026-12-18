@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCorrectionCycle, getCoverCorrectionCycle, uploadCorrectionPhase, deleteStepDocument, stepAttachmentDownloadUrl, getCorrectionIntegrator, getCorrectionIntegrators, setCorrectionIntegrator, getCoverIntegrator, getCoverIntegrators, setCoverIntegrator, type CorrectionPhaseState, type CorrectionIntegratorState } from "../api/client";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { confirmFileBelongs } from "../lib/filenameMatch";
+import { dateHeureFr } from "../lib/dateFormat";
 
 const ACTOR_LABEL: Record<string, string> = { correcteur: "au correcteur", integrateur: "à l'intégrateur (éditeur)", termine: "— cycle terminé" };
 
@@ -152,7 +153,7 @@ export function CorrectionCyclePanel({ manuscriptId, canManage, showCover = true
                       la fiche globale de l'ouvrage. */}
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
                     {[
-                      p.created_at ? `Transmis le ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : null,
+                      p.created_at ? `Transmis le ${dateHeureFr(p.created_at)}` : null,
                       p.uploaded_by_name ? `par ${p.uploaded_by_name}` : null,
                       p.version_number ? `v${p.version_number}` : null,
                     ].filter(Boolean).join(" · ")}
@@ -245,7 +246,7 @@ export function CorrectionCyclePanel({ manuscriptId, canManage, showCover = true
                   </a>
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
                     {[
-                      p.created_at ? `Transmis le ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : null,
+                      p.created_at ? `Transmis le ${dateHeureFr(p.created_at)}` : null,
                       p.uploaded_by_name ? `par ${p.uploaded_by_name}` : null,
                       p.version_number ? `v${p.version_number}` : null,
                     ].filter(Boolean).join(" · ")}

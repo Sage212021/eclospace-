@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-production-date-heure-livraison",
+      version: "2026.12",
+      title: "Nouveauté — « Mes travaux de production » : la date ET l'heure de livraison s'affichent",
+      body: "Dans « Mes travaux de production », un ouvrage « Livré » indiquait seulement l'état, sans dire QUAND. Désormais, chaque ouvrage livré affiche « Livré le 18/12/2026 à 21:12 » — la date et l'heure exactes où l'étape a été franchie. Pratique pour suivre précisément qui a livré quoi et quand.",
+      permissionModules: ["production"],
+      departmentCodes: ["MAQ", "INFOG", "CORR", "SECR", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-notifications-ecran-toutes-affectations",
       version: "2026.12",
       title: "Nouveauté — Les dossiers confiés s'affichent sur l'écran (et le téléphone), plus seulement dans la cloche",

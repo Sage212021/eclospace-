@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-integration-etat-clair",
+      version: "2026.12",
+      title: "Nouveauté — Corrections à intégrer : on voit mieux ce qui est DÉJÀ fait",
+      body: "Petit confort demandé par la Production. Sur l'écran « Mes intégrations de correction », une correction déjà cochée gardait quand même ses boutons « Intégrée / À revoir / Non applicable » — du coup on recliquait « Intégrée » et « rien ne bougeait » (c'était déjà intégré !), d'où l'impression que « ça reste figé ». Désormais, dès qu'une correction est traitée, les boutons laissent place à un état clair : « ✅ Déjà intégrée — rien d'autre à cocher ici » (ou « ↩️ Renvoyée au correcteur », « 🚫 Écartée »). Un petit bouton « Modifier » permet de revenir en arrière si besoin. Rappel utile : quand une couverture affiche « X/X faites ✅ », il ne reste plus à cocher — l'étape suivante est de DÉPOSER le fichier final (couverture corrigée finale) puis de cliquer « Clore mon intégration ».",
+      permissionModules: ["production", "manuscripts"],
+      departmentCodes: ["INFOG", "MAQ", "CORR", "DIRED", "SECR", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-maquettiste-integre-couverture",
       version: "2026.12",
       title: "Nouveauté — Couverture : le maquettiste peut intégrer les corrections, comme l'infographe",

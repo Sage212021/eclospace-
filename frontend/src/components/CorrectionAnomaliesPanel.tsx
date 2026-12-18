@@ -57,6 +57,11 @@ export function CorrectionAnomaliesPanel({
   // l'impression que « ça ne réagit pas ». L'erreur apparaît ici juste sous les
   // boutons, là où l'on vient de cliquer.
   const [rowErr, setRowErr] = useState<{ id: string; msg: string } | null>(null);
+  // Une correction DÉJÀ traitée (intégrée / à revoir / non applicable) n'affiche
+  // plus les trois boutons d'action (source de confusion : « je clique sur
+  // Intégrée et rien ne bouge » — parce que c'était déjà fait). On montre son
+  // état, avec un petit bouton « Modifier » pour rouvrir les boutons au besoin.
+  const [editIntegId, setEditIntegId] = useState<string | null>(null);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillMsg, setBackfillMsg] = useState<string | null>(null);
 
@@ -148,6 +153,7 @@ export function CorrectionAnomaliesPanel({
     try {
       await integrateCorrectionAnomaly(a.id, { integration_status, note: note ?? null });
       setNoteFor(null);
+      setEditIntegId(null);
       await load();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Intégration impossible.";
@@ -229,11 +235,19 @@ export function CorrectionAnomaliesPanel({
                             <button type="button" onClick={() => setNoteFor(null)} style={btnGhost}>Annuler</button>
                           </div>
                         </div>
+                      ) : (a.integration_status !== "a_integrer" && editIntegId !== a.id) ? (
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: INTEG_COLOR[a.integration_status] }}>
+                            {a.integration_status === "integree" ? "✅ Déjà intégrée — rien d'autre à cocher ici." : a.integration_status === "a_revoir" ? "↩️ Renvoyée au correcteur." : "🚫 Écartée (non applicable)."}
+                          </span>
+                          <button type="button" onClick={() => setEditIntegId(a.id)} style={{ ...btnGhost, fontSize: 11.5, padding: "3px 10px" }}>Modifier</button>
+                        </div>
                       ) : (
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
                           <button type="button" disabled={busyId === a.id} onClick={() => integrate(a, "integree")} style={btn("#2F7D4A")}>✔️ Intégrée</button>
                           <button type="button" disabled={busyId === a.id} onClick={() => setNoteFor({ id: a.id, status: "a_revoir", text: a.integration_note ?? "", kind: "integration" })} style={btn("#B23A2E")}>↩️ À revoir</button>
                           <button type="button" disabled={busyId === a.id} onClick={() => setNoteFor({ id: a.id, status: "non_applicable", text: a.integration_note ?? "", kind: "integration" })} style={btn("#5B6472")}>🚫 Non applicable</button>
+                          {editIntegId === a.id && <button type="button" onClick={() => setEditIntegId(null)} style={btnGhost}>Annuler</button>}
                         </div>
                       )
                     )}

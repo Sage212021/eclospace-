@@ -1653,6 +1653,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-integration-couverture-figee",
+      version: "2026.12",
+      title: "Nouveauté — Corrections de couverture : le bouton « Intégrée » ne reste plus bloqué",
+      body: "Correctif signalé par la Production. En intégrant les corrections d'une COUVERTURE, l'infographe cochait « ✔️ Intégrée » et « rien ne se passait » : la correction restait « à intégrer » et, du coup, impossible de déposer les fichiers finaux. En cause : l'ouvrage était bien proposé à l'infographe dans « Mes intégrations », mais le serveur n'acceptait la coche QUE de l'infographe formellement « désigné » pour la couverture — si quelqu'un d'autre avait été désigné, le responsable de l'étape Infographie était refusé en silence. C'est réglé : peut maintenant cocher l'intégration de la couverture AUSSI BIEN l'infographe désigné QUE le responsable de l'étape Infographie (exactement les personnes à qui l'ouvrage est proposé). Et si une coche est refusée pour une autre raison, le message d'erreur s'affiche désormais juste sous le bouton cliqué (plus seulement en haut de l'écran), pour qu'on comprenne tout de suite au lieu de croire que « c'est figé ».",
+      permissionModules: ["production", "manuscripts"],
+      departmentCodes: ["INFOG", "MAQ", "CORR", "DIRED", "SECR", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-courrier-aide-ecrire-rh",
       version: "2026.12",
       title: "Nouveauté — Courrier : bouton « Aide », et raccourci « Écrire à la RH » pour la Direction générale",

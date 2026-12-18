@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listMyCorrectionIntegrations, getCoverCorrectionCycle, uploadCorrectionPhase, deleteStepDocument, setIntegrationClosure, stepAttachmentDownloadUrl, type MyIntegrationItem, type CorrectionPhaseState } from "../api/client";
 import { GuidanceNote } from "../components/GuidanceNote";
+import { dateHeureFr } from "../lib/dateFormat";
 import { CorrectionAnomaliesPanel } from "../components/CorrectionAnomaliesPanel";
 import { CorrectionCyclePanel } from "../components/CorrectionCyclePanel";
 
@@ -66,7 +67,7 @@ function CoverReports({ manuscriptId }: { manuscriptId: string }) {
           {withReport.map((p) => (
             <div key={p.key} style={{ fontSize: 12.5 }}>
               <a href={stepAttachmentDownloadUrl(manuscriptId, p.version_id!)} download style={{ color: "var(--eclosion-dark)", fontWeight: 600 }}>⬇️ {p.label}</a>
-              <span style={{ color: "var(--muted)" }}> — {p.filename ?? "fichier"}{p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : ""}</span>
+              <span style={{ color: "var(--muted)" }}> — {p.filename ?? "fichier"}{p.created_at ? ` · ${dateHeureFr(p.created_at)}` : ""}</span>
             </div>
           ))}
         </div>
@@ -90,7 +91,7 @@ function CoverReports({ manuscriptId }: { manuscriptId: string }) {
                   <a href={stepAttachmentDownloadUrl(manuscriptId, p.version_id!)} download style={{ fontSize: 12, color: "var(--eclosion-dark)", fontWeight: 600 }}>⬇️ {p.filename ?? "Télécharger le fichier"}</a>
                   <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
                     {[
-                      p.created_at ? `Renvoyé le ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : null,
+                      p.created_at ? `Renvoyé le ${dateHeureFr(p.created_at)}` : null,
                       p.uploaded_by_name ? `par ${p.uploaded_by_name}` : null,
                       p.version_number ? `v${p.version_number}` : null,
                     ].filter(Boolean).join(" · ")}

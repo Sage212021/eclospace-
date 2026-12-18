@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getStepDeliverable, stepAttachmentDownloadUrl, type StepDeliverableMeta } from "../api/client";
+import { dateHeureFr } from "../lib/dateFormat";
 
 // Livrable REÇU de l'étape précédente, en LECTURE SEULE : l'acteur de l'étape
 // courante récupère ce que l'étape amont lui a remis. Ex. : l'infographe voit la
@@ -58,7 +59,7 @@ export function IncomingDeliverable({ manuscriptId, fromStepCode, title }: { man
           <a href={stepAttachmentDownloadUrl(manuscriptId, meta.version_id)} download style={{ fontSize: 13, color: "var(--eclosion-dark, #9a7a12)", fontWeight: 700 }}>
             ⬇️ {meta.filename ?? "Télécharger le fichier"}
           </a>
-          {meta.created_at && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Déposé le {new Date(meta.created_at).toLocaleDateString("fr-FR")}</div>}
+          {meta.created_at && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Déposé le {dateHeureFr(meta.created_at)}</div>}
         </div>
       </div>
     </section>

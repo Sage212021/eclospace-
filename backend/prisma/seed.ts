@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-heure-de-depot",
+      version: "2026.12",
+      title: "Nouveauté — L'heure du dépôt s'affiche en plus de la date",
+      body: "Sur les fichiers déposés dans le circuit de correction / production (rapports de correction, couverture intégrée BAT2, couverture corrigée finale, version intégrée / VCF, livrables reçus d'une étape…), on affichait seulement la date (« Transmis le 30/11/2026 »). Désormais l'HEURE est indiquée aussi : « Transmis le 30/11/2026 à 14:32 », « Déposé le … à … », « Renvoyé le … à … ». Plus précis pour savoir exactement quand un fichier a été remis. (L'heure affichée est celle de l'appareil qui consulte.)",
+      permissionModules: ["production", "manuscripts"],
+      departmentCodes: ["INFOG", "MAQ", "CORR", "DIRED", "SECR", "CQ", "DG"],
+    },
+    {
       slug: "2026-12-integration-etat-clair",
       version: "2026.12",
       title: "Nouveauté — Corrections à intégrer : on voit mieux ce qui est DÉJÀ fait",

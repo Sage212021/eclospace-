@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCorrectionCycle, getCoverCorrectionCycle, stepAttachmentDownloadUrl, type CorrectionPhaseState } from "../api/client";
 import { CollapsibleSection } from "./CollapsibleSection";
+import { dateHeureFr } from "../lib/dateFormat";
 
 // Retours de correction, en LECTURE SEULE, consultables sur la fiche globale
 // APRÈS l'étape Correction (en production, stock…) : on voit ce que le correcteur
@@ -48,7 +49,7 @@ export function CorrectionReturns({ manuscriptId }: { manuscriptId: string }) {
               </a>
               <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
                 {[
-                  p.created_at ? `Transmis le ${new Date(p.created_at).toLocaleDateString("fr-FR")}` : null,
+                  p.created_at ? `Transmis le ${dateHeureFr(p.created_at)}` : null,
                   p.uploaded_by_name ? `par ${p.uploaded_by_name}` : null,
                   p.version_number ? `v${p.version_number}` : null,
                 ].filter(Boolean).join(" · ")}

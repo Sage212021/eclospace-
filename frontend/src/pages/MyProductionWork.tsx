@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyProductionWork, type MyProductionWork as Work } from "../api/client";
+import { dateHeureFr } from "../lib/dateFormat";
 
 export type WorkStage = { key: string; label: string; codes: string[] };
 
@@ -162,6 +163,9 @@ export function MyProductionWork({
                                     <span style={{ width: 7, height: 7, borderRadius: "50%", background: ETAT_COLOR[etat], display: "inline-block" }} />
                                     {ETAT_LABEL[etat]}
                                   </span>
+                                  {etat === "livre" && w.since && (
+                                    <span style={{ color: "var(--muted)" }}>· livré le {dateHeureFr(w.since)}</span>
+                                  )}
                                 </div>
                                 {w.blocked_reason && <div style={{ fontSize: 12, color: ATTENTE, marginTop: 3 }}>⏳ En attente : {w.blocked_reason}.</div>}
                                 {w.detail && !w.blocked_reason && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>{w.detail}</div>}

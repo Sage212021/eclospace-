@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import { z } from "zod";
 import { EmployeeStatus, HrContractType, AbsenceType, AbsenceStatus, AccessReviewDecision, JobOpeningStatus, JobApplicationStatus, TrainingRequestStatus, TrainingSessionMode, TrainingSessionStatus, TrainingParticipationStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { deliverRealtimeAndPush } from "../lib/notify.js";
 import { requirePermission } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { isMailConfigured, sendMail } from "../lib/mailer.js";
@@ -178,6 +179,7 @@ export default async function hrRoutes(fastify: FastifyInstance) {
       }
     }
 
+    const arrivalPushes: { userId: string; input: { type: "affectation"; priority: "medium"; title: string; body: string; entityType: string; entityId: string } }[] = [];
     const employee = await prisma.$transaction(async (tx) => {
       const created = await tx.employee.create({
         data: {
@@ -226,22 +228,22 @@ export default async function hrRoutes(fastify: FastifyInstance) {
       if (created.managerId) {
         const managerUser = await tx.user.findUnique({ where: { employeeId: created.managerId } });
         if (managerUser) {
-          await tx.notification.create({
-            data: {
-              userId: managerUser.id,
-              type: "affectation",
-              priority: "medium",
-              title: "Nouvelle arrivée dans votre équipe",
-              body: `${created.firstName} ${created.lastName} rejoint votre équipe — pensez à l'accueil.`,
-              entityType: "employee",
-              entityId: created.id,
-            },
-          });
+          const arrivalNotif = {
+            type: "affectation" as const,
+            priority: "medium" as const,
+            title: "Nouvelle arrivée dans votre équipe",
+            body: `${created.firstName} ${created.lastName} rejoint votre équipe — pensez à l'accueil.`,
+            entityType: "employee",
+            entityId: created.id,
+          };
+          await tx.notification.create({ data: { userId: managerUser.id, ...arrivalNotif } });
+          arrivalPushes.push({ userId: managerUser.id, input: arrivalNotif });
         }
       }
 
       return created;
     });
+    for (const p of arrivalPushes) deliverRealtimeAndPush([p.userId], p.input);
 
     await writeAuditLog({
       userId: request.user!.id,
@@ -1460,17 +1462,16 @@ export default async function hrRoutes(fastify: FastifyInstance) {
     if (employee.managerId) {
       const managerUser = await prisma.user.findUnique({ where: { employeeId: employee.managerId } });
       if (managerUser) {
-        await prisma.notification.create({
-          data: {
-            userId: managerUser.id,
-            type: "validation",
-            priority: "medium",
-            title: "Demande d'absence à valider",
-            body: `${employee.firstName} ${employee.lastName} demande une absence du ${fromDate.toISOString().slice(0, 10)} au ${toDate.toISOString().slice(0, 10)}.`,
-            entityType: "absence",
-            entityId: absence.id,
-          },
-        });
+        const absenceNotif = {
+          type: "validation" as const,
+          priority: "medium" as const,
+          title: "Demande d'absence à valider",
+          body: `${employee.firstName} ${employee.lastName} demande une absence du ${fromDate.toISOString().slice(0, 10)} au ${toDate.toISOString().slice(0, 10)}.`,
+          entityType: "absence",
+          entityId: absence.id,
+        };
+        await prisma.notification.create({ data: { userId: managerUser.id, ...absenceNotif } });
+        deliverRealtimeAndPush([managerUser.id], absenceNotif);
       }
     }
 
@@ -1551,19 +1552,18 @@ export default async function hrRoutes(fastify: FastifyInstance) {
         select: { id: true },
       });
       const label = reasonRef?.label ?? "Absence injustifiée";
+      const faultNotif = {
+        type: "autre" as const,
+        priority: "high" as const,
+        title: "Absence fautive signalée",
+        body: `${employee ? `${employee.firstName} ${employee.lastName}` : "Un collaborateur"} — « ${label} » du ${absence.fromDate.toISOString().slice(0, 10)} au ${absence.toDate.toISOString().slice(0, 10)}. À traiter côté discipline.`,
+        entityType: "absence",
+        entityId: absence.id,
+      };
       for (const s of supervisors) {
-        await prisma.notification.create({
-          data: {
-            userId: s.id,
-            type: "autre",
-            priority: "high",
-            title: "Absence fautive signalée",
-            body: `${employee ? `${employee.firstName} ${employee.lastName}` : "Un collaborateur"} — « ${label} » du ${absence.fromDate.toISOString().slice(0, 10)} au ${absence.toDate.toISOString().slice(0, 10)}. À traiter côté discipline.`,
-            entityType: "absence",
-            entityId: absence.id,
-          },
-        });
+        await prisma.notification.create({ data: { userId: s.id, ...faultNotif } });
       }
+      deliverRealtimeAndPush(supervisors.map((s) => s.id), faultNotif);
     }
     return reply.send(updated);
   });

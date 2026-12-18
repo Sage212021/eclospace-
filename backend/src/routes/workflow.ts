@@ -10,7 +10,7 @@ import { checkBatConvergence } from "../lib/batConvergence.js";
 import { vc1State } from "../lib/startingProof.js";
 import { isOptionalDecisionStep, stepMode, missingRealizationFields, sanitizeRealizationData, OPTIONAL_STEP_LABELS, type OptionalStepCode } from "../lib/stepRealization.js";
 import { writeAuditLog } from "../lib/audit.js";
-import { notifyUsers, notifyRole } from "../lib/notify.js";
+import { notifyUsers, notifyRole, deliverRealtimeAndPush } from "../lib/notify.js";
 import {
   CONTRACTUALISATION_CODE,
   CONTRACTUALISATION_DELEGATE_ROLES,
@@ -783,17 +783,17 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
           create: { manuscriptId: id, statusId: targetStatus.id, actualStart: now, actualEnd: now, observations },
         });
         if (manuscript.ownerId) {
-          await prisma.notification.create({
-            data: {
-              userId: manuscript.ownerId,
-              type: "autre",
-              priority: "high",
-              title: "Dossier incomplet",
-              body: `Le manuscrit ${manuscript.manuscriptNumber} a un dossier incomplet à l'étape « ${targetStatus.label} ».`,
-              entityType: "manuscript",
-              entityId: id,
-            },
-          });
+          const notif = {
+            type: "autre" as const,
+            priority: "high" as const,
+            title: "Dossier incomplet",
+            body: `Le manuscrit ${manuscript.manuscriptNumber} a un dossier incomplet à l'étape « ${targetStatus.label} ».`,
+            entityType: "manuscript",
+            entityId: id,
+          };
+          await prisma.notification.create({ data: { userId: manuscript.ownerId, ...notif } });
+          // Alerte écran + push téléphone (app fermée), pas seulement la cloche.
+          deliverRealtimeAndPush([manuscript.ownerId], notif);
         }
         return reply.send({ advanced: false, message: "Dossier incomplet : passage à l'étape suivante bloqué." });
       }
@@ -899,6 +899,12 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
       }
       const effectiveAssigneeId = assignee_id ?? autoOwnerId;
 
+      // Notifications à pousser sur l'écran + le téléphone (app fermée) APRÈS le
+      // commit : les lignes in-app sont créées dans la transaction, mais le push
+      // (temps réel + web push) ne part qu'une fois la transaction réellement
+      // validée, pour ne pas alerter sur une opération qui pourrait échouer.
+      const pushAfterCommit: { userIds: string[]; input: { type: "affectation"; priority: "medium"; title: string; body: string; entityType: string; entityId: string } }[] = [];
+
       await prisma.$transaction(async (tx) => {
         await tx.manuscriptStep.upsert({
           where: { manuscriptId_statusId: { manuscriptId: id, statusId: targetStatus.id } },
@@ -944,17 +950,16 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
               update: { responsibleId: effectiveAssigneeId, plannedStart: now },
               create: { manuscriptId: id, statusId: nextStatus.id, responsibleId: effectiveAssigneeId, plannedStart: now },
             });
-            await tx.notification.create({
-              data: {
-                userId: effectiveAssigneeId,
-                type: "affectation",
-                priority: "medium",
-                title: `Dossier confié — ${nextStatus.label}`,
-                body: `Le manuscrit ${manuscript.manuscriptNumber} vous est confié pour l'étape « ${nextStatus.label} ».`,
-                entityType: "manuscript",
-                entityId: id,
-              },
-            });
+            const assignNotif = {
+              type: "affectation" as const,
+              priority: "medium" as const,
+              title: `Dossier confié — ${nextStatus.label}`,
+              body: `Le manuscrit ${manuscript.manuscriptNumber} vous est confié pour l'étape « ${nextStatus.label} ».`,
+              entityType: "manuscript",
+              entityId: id,
+            };
+            await tx.notification.create({ data: { userId: effectiveAssigneeId, ...assignNotif } });
+            pushAfterCommit.push({ userIds: [effectiveAssigneeId], input: assignNotif });
           } else if (nextStatus.departmentId) {
             const departmentUsers = await tx.user.findMany({
               where: { userRoles: { some: { revokedAt: null, role: { departmentId: nextStatus.departmentId } } }, status: "active" },
@@ -971,22 +976,18 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
             const body = isCommittee
               ? `Le manuscrit ${manuscript.manuscriptNumber} est arrivé au comité de lecture : ouvrez « Comité de lecture » pour affecter un ou plusieurs relecteurs (il n'apparaît dans « Mes lectures » qu'une fois qu'il vous est confié).`
               : `Le manuscrit ${manuscript.manuscriptNumber} arrive à l'étape « ${nextStatus.label} ».`;
+            const deptNotif = { type: "affectation" as const, priority: "medium" as const, title, body, entityType: "manuscript", entityId: id };
             for (const departmentUser of departmentUsers) {
-              await tx.notification.create({
-                data: {
-                  userId: departmentUser.id,
-                  type: "affectation",
-                  priority: "medium",
-                  title,
-                  body,
-                  entityType: "manuscript",
-                  entityId: id,
-                },
-              });
+              await tx.notification.create({ data: { userId: departmentUser.id, ...deptNotif } });
             }
+            pushAfterCommit.push({ userIds: departmentUsers.map((u) => u.id), input: deptNotif });
           }
         }
       });
+
+      // La transaction est validée : on allume maintenant l'écran et le téléphone
+      // des personnes concernées (temps réel + web push), comme pour toute alerte.
+      for (const p of pushAfterCommit) deliverRealtimeAndPush(p.userIds, p.input);
 
       // OUVERTURE DU CYCLE DE CORRECTION (demande opérateur 01/10/2026) : dès que
       // l'ouvrage ENTRE en correction, on ouvre (si besoin) son cycle éditorial —
@@ -1144,17 +1145,16 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         update: { responsibleId: delegate.id },
         create: { manuscriptId: id, statusId, responsibleId: delegate.id, plannedStart: new Date() },
       });
-      await prisma.notification.create({
-        data: {
-          userId: delegate.id,
-          type: "affectation",
-          priority: "high",
-          title: `Contractualisation déléguée — ${manuscript.manuscriptNumber}`,
-          body: `La Direction générale vous confie la PRÉPARATION de la contractualisation de « ${manuscript.title} » : établissez le contrat, faites-le signer et déposez le scan signé des deux parties (rubrique Contrat de la fiche). La validation finale reste au DG.`,
-          entityType: "manuscript",
-          entityId: id,
-        },
-      });
+      const delegNotif = {
+        type: "affectation" as const,
+        priority: "high" as const,
+        title: `Contractualisation déléguée — ${manuscript.manuscriptNumber}`,
+        body: `La Direction générale vous confie la PRÉPARATION de la contractualisation de « ${manuscript.title} » : établissez le contrat, faites-le signer et déposez le scan signé des deux parties (rubrique Contrat de la fiche). La validation finale reste au DG.`,
+        entityType: "manuscript",
+        entityId: id,
+      };
+      await prisma.notification.create({ data: { userId: delegate.id, ...delegNotif } });
+      deliverRealtimeAndPush([delegate.id], delegNotif);
       await writeAuditLog({
         userId: request.user!.id,
         action: "update",

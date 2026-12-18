@@ -27,15 +27,15 @@ const LAYOUT_DOC_TITLE = "Maquette (mise en page)"; // maquette → BAT / infogr
 const BAT_DOC_TITLE = "BAT signé"; // BAT → impression
 
 // Départements habilités à intégrer la CORRECTION DE COUVERTURE. Historiquement
-// l'Infographie (INFOG). Décision opérateur (18/12/2026, D-130) : chez Éclosion
-// « l'infographe est en même temps le marketiste » — on donne donc la même
-// « cote » (désignation + coche d'intégration + dépôt des fichiers de couverture)
-// au pôle Marketing/Communication (MKT) qu'à l'Infographie. Le garde-fou PAR
-// OUVRAGE (intégrateur désigné / responsable de l'étape Infographie) reste : ce
-// n'est pas tout MKT qui peut toucher n'importe quelle couverture, seulement la
-// personne désignée sur l'ouvrage.
-const COVER_INTEGRATOR_DEPTS = ["INFOG", "MKT"] as const;
-const COVER_INTEGRATOR_DEPT_MSG = "L'intégrateur de couverture doit faire partie de l'Infographie ou du Marketing/Communication.";
+// l'Infographie (INFOG). Décision opérateur (18/12/2026, D-130 puis correction
+// D-131) : chez Éclosion « l'infographe est en même temps le MAQUETTISTE » — on
+// donne donc la même « cote » (désignation + coche d'intégration + dépôt des
+// fichiers de couverture) au pôle Maquette / mise en page (MAQ) qu'à
+// l'Infographie. Le garde-fou PAR OUVRAGE (intégrateur désigné / responsable de
+// l'étape Infographie) reste : ce n'est pas tout MAQ qui peut toucher n'importe
+// quelle couverture, seulement la personne désignée sur l'ouvrage.
+const COVER_INTEGRATOR_DEPTS = ["INFOG", "MAQ"] as const;
+const COVER_INTEGRATOR_DEPT_MSG = "L'intégrateur de couverture doit faire partie de l'Infographie ou de la Maquette / mise en page.";
 
 // Dernière version du document (catégorie, titre) rattaché à un ouvrage.
 async function latestStageVersion(manuscriptId: string, category: DocumentCategory, title: string) {
@@ -1635,8 +1635,8 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
             const ok = integrateurId ? me === integrateurId : roles.has("DIR_EDITORIAL") || roles.has("ASSISTANT_EDITORIAL");
             if (!ok) denied = "Ce dépôt (version intégrée / version corrigée finale) revient au RESPONSABLE ÉDITORIAL intégrateur de l'ouvrage.";
           } else if (INFOGRAPHE_PHASES.has(phase)) {
-            const ok = infographeId ? me === infographeId : roles.has("RESP_INFOGRAPHIE") || roles.has("MAQUETTISTE") || roles.has("CHARGE_COMMUNICATION");
-            if (!ok) denied = "Ce retour de couverture revient à l'INFOGRAPHE (ou au marketiste) désigné de l'ouvrage.";
+            const ok = infographeId ? me === infographeId : roles.has("RESP_INFOGRAPHIE") || roles.has("MAQUETTISTE");
+            if (!ok) denied = "Ce retour de couverture revient à l'INFOGRAPHE (ou au maquettiste) désigné de l'ouvrage.";
           }
         }
         if (denied) {

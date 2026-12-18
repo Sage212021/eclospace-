@@ -123,18 +123,23 @@ async function sweepStaleAiJobs(manuscriptId?: string): Promise<void> {
   }
 }
 
-// L'INFOGRAPHE qui intègre les corrections de COUVERTURE : celui DÉSIGNÉ pour
-// l'ouvrage (rubrique « correction de couverture ») en priorité, sinon le
-// responsable de l'étape Infographie.
-async function manuscriptInfographeId(manuscriptId: string): Promise<string | null> {
+// Qui peut INTÉGRER les corrections de COUVERTURE d'un ouvrage ?
+// Règle : exactement les personnes à qui l'écran « Mes intégrations » propose
+// cet ouvrage (cf. myCorrectionIntegrations, branche couverture) — à savoir
+// l'infographe DÉSIGNÉ (coverIntegratorId) OU le responsable de l'étape
+// Infographie. Il NE FAUT PAS appliquer une priorité (désigné d'abord, étape
+// ensuite) : sinon l'infographe à qui l'ouvrage est confié via l'étape se voit
+// proposer le bouton « Intégrée » mais le serveur le refuse (403) dès qu'un
+// coverIntegratorId différent est renseigné — d'où l'impression que « ça reste
+// figé, ça ne réagit pas » et le blocage du dépôt des fichiers finaux.
+async function canIntegrateCover(manuscriptId: string, userId: string): Promise<boolean> {
   const m = await prisma.manuscript.findUnique({ where: { id: manuscriptId }, select: { coverIntegratorId: true } });
-  if (m?.coverIntegratorId) return m.coverIntegratorId;
+  if (m?.coverIntegratorId && m.coverIntegratorId === userId) return true;
   const step = await prisma.manuscriptStep.findFirst({
-    where: { manuscriptId, status: { code: "INFOGRAPHIE" } },
-    orderBy: { createdAt: "desc" },
-    select: { responsibleId: true },
+    where: { manuscriptId, responsibleId: userId, status: { code: "INFOGRAPHIE" } },
+    select: { id: true },
   });
-  return step?.responsibleId ?? null;
+  return !!step;
 }
 
 export default async function aiEditorialRoutes(fastify: FastifyInstance) {
@@ -651,7 +656,7 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
       const isAdmin = request.user!.permissions.has("manuscripts:administration");
       if (!isAdmin) {
         const authorized = isCover
-          ? (await manuscriptInfographeId(existing.manuscriptId)) === request.user!.id
+          ? await canIntegrateCover(existing.manuscriptId, request.user!.id)
           : (await prisma.manuscript.findUnique({ where: { id: existing.manuscriptId }, select: { correctionIntegratorId: true } }))?.correctionIntegratorId === request.user!.id;
         if (!authorized) {
           return reply.code(403).send({
@@ -719,7 +724,7 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
       // Habilitation : l'intégrateur désigné de la branche (ou la direction).
       let allowed = isDirection(request);
       if (!allowed) {
-        allowed = branch === "texte" ? manuscript.correctionIntegratorId === me : (await manuscriptInfographeId(id)) === me;
+        allowed = branch === "texte" ? manuscript.correctionIntegratorId === me : await canIntegrateCover(id, me);
       }
       if (!allowed) return reply.code(403).send({ code: "forbidden", message: "Seul l'intégrateur désigné de cet ouvrage peut clore cette intégration." });
 

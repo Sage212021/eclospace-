@@ -52,6 +52,11 @@ export function CorrectionAnomaliesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<{ id: string; status: string; text: string; kind: "decision" | "integration" } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // Erreur affichée AU NIVEAU DE LA FICHE cliquée (en plus du bandeau en haut) :
+  // dans un long accordéon, le bandeau du haut est souvent hors écran et l'on a
+  // l'impression que « ça ne réagit pas ». L'erreur apparaît ici juste sous les
+  // boutons, là où l'on vient de cliquer.
+  const [rowErr, setRowErr] = useState<{ id: string; msg: string } | null>(null);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillMsg, setBackfillMsg] = useState<string | null>(null);
 
@@ -139,13 +144,15 @@ export function CorrectionAnomaliesPanel({
   }
 
   async function integrate(a: CorrectionAnomaly, integration_status: string, note?: string) {
-    setBusyId(a.id); setErr(null);
+    setBusyId(a.id); setErr(null); setRowErr(null);
     try {
       await integrateCorrectionAnomaly(a.id, { integration_status, note: note ?? null });
       setNoteFor(null);
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Intégration impossible.");
+      const msg = e instanceof Error ? e.message : "Intégration impossible.";
+      setErr(msg);
+      setRowErr({ id: a.id, msg });
     } finally { setBusyId(null); }
   }
 
@@ -229,6 +236,9 @@ export function CorrectionAnomaliesPanel({
                           <button type="button" disabled={busyId === a.id} onClick={() => setNoteFor({ id: a.id, status: "non_applicable", text: a.integration_note ?? "", kind: "integration" })} style={btn("#5B6472")}>🚫 Non applicable</button>
                         </div>
                       )
+                    )}
+                    {rowErr?.id === a.id && (
+                      <div style={{ background: "var(--alert-soft, #F6E2DE)", color: "var(--alert, #B23A2E)", borderRadius: 6, padding: "6px 10px", fontSize: 12, marginTop: 8 }}>{rowErr.msg}</div>
                     )}
                   </div>
                 );

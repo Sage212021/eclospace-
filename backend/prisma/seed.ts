@@ -1567,6 +1567,15 @@ async function main() {
   }
   await grant("DIR_GENERAL", ["marketing:validation", "marketing:administration"]);
 
+  // Décision opérateur (18/12/2026, D-130) : « l'infographe est en même temps le
+  // marketiste » — on donne au Chargé de communication (pôle Marketing) la même
+  // « cote » que l'infographe pour la CORRECTION DE COUVERTURE : ouvrir « Mes
+  // intégrations », cocher « Intégrée » (lecture manuscrits) et déposer les
+  // fichiers de couverture intégrée / finale (production). Le garde-fou PAR
+  // OUVRAGE reste entier (seule la personne désignée sur l'ouvrage agit) : ces
+  // droits n'ouvrent pas le reste de la production à tout le marketing.
+  await grant("CHARGE_COMMUNICATION", ["manuscripts:consultation", "production:consultation", "production:saisie"]);
+
   // ── Espace Auteur : guichets Service Éducation / Service Client (inc. 2b) ────
   // Les messages des auteurs vers les services sont traités par les profils
   // transverses (communication, commercial, direction éditoriale et générale).
@@ -1652,6 +1661,14 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-marketiste-integre-couverture",
+      version: "2026.12",
+      title: "Nouveauté — Couverture : le marketiste peut intégrer les corrections, comme l'infographe",
+      body: "Chez nous, l'infographe est souvent aussi le marketiste. Jusqu'ici, seul un membre du département Infographie pouvait être désigné pour intégrer la correction d'une couverture et cocher « Intégrée ». Désormais, le Chargé de communication (pôle Marketing) a exactement la même possibilité : il apparaît dans la liste des personnes que l'on peut désigner comme intégrateur de couverture, il retrouve l'ouvrage dans « Mes intégrations de correction », il coche les corrections et dépose la couverture intégrée puis la couverture finale — tout comme l'infographe. Important : rien n'est ouvert à tout le marketing. On reste protégé ouvrage par ouvrage — seule la personne désignée sur un ouvrage peut toucher sa couverture.",
+      permissionModules: ["production", "manuscripts", "marketing"],
+      departmentCodes: ["INFOG", "MKT", "MAQ", "DIRED", "DG"],
+    },
     {
       slug: "2026-12-integration-couverture-figee",
       version: "2026.12",

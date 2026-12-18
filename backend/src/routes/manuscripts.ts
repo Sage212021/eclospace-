@@ -26,6 +26,17 @@ const CORRECTED_DOC_TITLE = "Manuscrit corrigé"; // correction → maquette
 const LAYOUT_DOC_TITLE = "Maquette (mise en page)"; // maquette → BAT / infographie
 const BAT_DOC_TITLE = "BAT signé"; // BAT → impression
 
+// Départements habilités à intégrer la CORRECTION DE COUVERTURE. Historiquement
+// l'Infographie (INFOG). Décision opérateur (18/12/2026, D-130) : chez Éclosion
+// « l'infographe est en même temps le marketiste » — on donne donc la même
+// « cote » (désignation + coche d'intégration + dépôt des fichiers de couverture)
+// au pôle Marketing/Communication (MKT) qu'à l'Infographie. Le garde-fou PAR
+// OUVRAGE (intégrateur désigné / responsable de l'étape Infographie) reste : ce
+// n'est pas tout MKT qui peut toucher n'importe quelle couverture, seulement la
+// personne désignée sur l'ouvrage.
+const COVER_INTEGRATOR_DEPTS = ["INFOG", "MKT"] as const;
+const COVER_INTEGRATOR_DEPT_MSG = "L'intégrateur de couverture doit faire partie de l'Infographie ou du Marketing/Communication.";
+
 // Dernière version du document (catégorie, titre) rattaché à un ouvrage.
 async function latestStageVersion(manuscriptId: string, category: DocumentCategory, title: string) {
   const doc = await prisma.document.findFirst({
@@ -313,8 +324,8 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
 
     // Infographe pressenti (facultatif) : doit être un infographe actif.
     if (body.cover_integrator_id) {
-      const ok = await prisma.user.findFirst({ where: { id: body.cover_integrator_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } }, select: { id: true } });
-      if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: "L'infographe pressenti doit être un membre actif du département Infographie." });
+      const ok = await prisma.user.findFirst({ where: { id: body.cover_integrator_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: { in: [...COVER_INTEGRATOR_DEPTS] } } } } } }, select: { id: true } });
+      if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: COVER_INTEGRATOR_DEPT_MSG });
     }
 
     const manuscriptNumber = await nextManuscriptNumber();
@@ -471,8 +482,8 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
       return reply.code(409).send({ code: "manuscript_locked", message: "Cet ouvrage est sous contrat signé : son parcours ne peut pas être relancé." });
     }
     if (body.cover_integrator_id) {
-      const ok = await prisma.user.findFirst({ where: { id: body.cover_integrator_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } }, select: { id: true } });
-      if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: "L'infographe pressenti doit être un membre actif du département Infographie." });
+      const ok = await prisma.user.findFirst({ where: { id: body.cover_integrator_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: { in: [...COVER_INTEGRATOR_DEPTS] } } } } } }, select: { id: true } });
+      if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: COVER_INTEGRATOR_DEPT_MSG });
     }
 
     // Date de publication (exclusivité des deux cas) : « pas encore publié » (on
@@ -1624,8 +1635,8 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
             const ok = integrateurId ? me === integrateurId : roles.has("DIR_EDITORIAL") || roles.has("ASSISTANT_EDITORIAL");
             if (!ok) denied = "Ce dépôt (version intégrée / version corrigée finale) revient au RESPONSABLE ÉDITORIAL intégrateur de l'ouvrage.";
           } else if (INFOGRAPHE_PHASES.has(phase)) {
-            const ok = infographeId ? me === infographeId : roles.has("RESP_INFOGRAPHIE") || roles.has("MAQUETTISTE");
-            if (!ok) denied = "Ce retour de couverture revient à l'INFOGRAPHE désigné de l'ouvrage.";
+            const ok = infographeId ? me === infographeId : roles.has("RESP_INFOGRAPHIE") || roles.has("MAQUETTISTE") || roles.has("CHARGE_COMMUNICATION");
+            if (!ok) denied = "Ce retour de couverture revient à l'INFOGRAPHE (ou au marketiste) désigné de l'ouvrage.";
           }
         }
         if (denied) {
@@ -1883,7 +1894,7 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
   // couverture. Miroir de l'intégrateur (texte) ci-dessus.
   fastify.get("/api/v1/cover-integrators", { preHandler: requireAuth }, async (_request, reply) => {
     const users = await prisma.user.findMany({
-      where: { status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } },
+      where: { status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: { in: [...COVER_INTEGRATOR_DEPTS] } } } } } },
       select: { id: true, username: true },
       orderBy: { username: "asc" },
     });
@@ -1912,8 +1923,8 @@ export default async function manuscriptRoutes(fastify: FastifyInstance) {
       if (!m) return reply.code(404).send({ code: "not_found", message: "Manuscrit introuvable." });
       const userId = parsed.data.user_id;
       if (userId) {
-        const ok = await prisma.user.findFirst({ where: { id: userId, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } }, select: { id: true } });
-        if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: "L'intégrateur de couverture doit être un infographe (département Infographie)." });
+        const ok = await prisma.user.findFirst({ where: { id: userId, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: { in: [...COVER_INTEGRATOR_DEPTS] } } } } } }, select: { id: true } });
+        if (!ok) return reply.code(400).send({ code: "invalid_integrator", message: COVER_INTEGRATOR_DEPT_MSG });
       }
       await prisma.manuscript.update({ where: { id }, data: { coverIntegratorId: userId, updatedBy: request.user!.id } });
       await writeAuditLog({ userId: request.user!.id, action: "update", entityType: "manuscript", entityId: id, newValues: { cover_integrator_id: userId }, ipAddress: request.ip });

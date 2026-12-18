@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { IsbnFormat, LegalDepositStatus, MetadataExportFormat, IsbnStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { deliverRealtimeAndPush } from "../lib/notify.js";
 import { requirePermission, requireAuth } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { computeEan13CheckDigit, isbn13ToBarcodeSvg } from "../lib/barcode.js";
@@ -229,17 +230,16 @@ export default async function isbnRoutes(fastify: FastifyInstance) {
       const remaining = poolAvailableCount({ ...pool, nextValue: pool.nextValue + 1 });
       const threshold = await isbnStockAlertThreshold();
       if (remaining < threshold) {
-        await prisma.notification.create({
-          data: {
-            userId: request.user!.id,
-            type: "alerte_stock",
-            priority: "high",
-            title: "Stock d'ISBN bas",
-            body: `Il reste ${remaining} ISBN disponible(s) dans la tranche « ${pool.prefix} », sous le seuil de ${threshold}.`,
-            entityType: "isbn_pool",
-            entityId: pool.id,
-          },
-        });
+        const isbnLowNotif = {
+          type: "alerte_stock" as const,
+          priority: "high" as const,
+          title: "Stock d'ISBN bas",
+          body: `Il reste ${remaining} ISBN disponible(s) dans la tranche « ${pool.prefix} », sous le seuil de ${threshold}.`,
+          entityType: "isbn_pool",
+          entityId: pool.id,
+        };
+        await prisma.notification.create({ data: { userId: request.user!.id, ...isbnLowNotif } });
+        deliverRealtimeAndPush([request.user!.id], isbnLowNotif);
       }
 
       await writeAuditLog({

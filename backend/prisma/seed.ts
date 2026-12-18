@@ -1661,6 +1661,13 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-notifications-ecran-toutes-affectations",
+      version: "2026.12",
+      title: "Nouveauté — Les dossiers confiés s'affichent sur l'écran (et le téléphone), plus seulement dans la cloche",
+      body: "Jusqu'ici, certaines notifications importantes — un dossier confié à une étape (correction, réécriture, infographie…), un manuscrit qui arrive à votre pôle, une lecture assignée, une décision éditoriale à prendre, une arrivée dans votre équipe, une demande d'absence à valider — n'apparaissaient que dans la cloche de l'application : il fallait ouvrir l'app pour les voir. C'est corrigé : désormais ces notifications s'allument AUSSI à l'écran (pop-up + son au poste) ET partent en notification sur le téléphone, même application fermée — comme un message. Pour recevoir ces alertes sur votre téléphone, activez-les UNE fois : page « Annonces » → « Activer les notifications sur cet appareil » (sur iPhone, installez d'abord Eclospace sur l'écran d'accueil : Partager → Sur l'écran d'accueil).",
+      audienceAll: true,
+    },
+    {
       slug: "2026-12-heure-de-depot",
       version: "2026.12",
       title: "Nouveauté — L'heure du dépôt s'affiche en plus de la date",

@@ -27,6 +27,23 @@ function pushRealtime(userIds: string[], input: { type: NotificationType; priori
   });
 }
 
+// Pour les notifications créées DIRECTEMENT (hors notifyUsers/notifyRole, par
+// ex. à l'intérieur d'une transaction Prisma) : ajoute l'alerte TEMPS RÉEL
+// (son/pop-up au poste) ET le PUSH sur les appareils (téléphone, application
+// fermée) — sans recréer la ligne in-app. À appeler APRÈS que la notification
+// in-app a été créée (et, pour une transaction, APRÈS le commit), afin que
+// l'écran s'allume comme pour toutes les autres alertes. « Meilleur effort » :
+// une panne de push n'interrompt jamais l'opération métier.
+export function deliverRealtimeAndPush(
+  userIds: string[],
+  input: { type: NotificationType; priority: NotificationPriority; title: string; body: string; entityType?: string | null; entityId?: string | null },
+): void {
+  const ids = [...new Set(userIds)].filter(Boolean);
+  if (ids.length === 0) return;
+  pushRealtime(ids, input);
+  void sendWebPushToUsers(ids, input).catch(() => {});
+}
+
 interface RoleNotificationInput {
   roleCode: string;
   type: NotificationType;

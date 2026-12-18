@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ImageAssetType, RightsOrigin } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { deliverRealtimeAndPush } from "../lib/notify.js";
 import { requirePermission, requireAuth } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { canCorrectDeposit } from "../lib/stepDocuments.js";
@@ -209,17 +210,16 @@ export default async function productionRoutes(fastify: FastifyInstance) {
       });
 
       if (!technicalOk) {
-        await prisma.notification.create({
-          data: {
-            userId: request.user!.id,
-            type: "autre",
-            priority: "high",
-            title: "Visuel non conforme",
-            body: `Le visuel « ${body.type} » ne respecte pas les exigences techniques (résolution ≥ ${threshold} dpi, mode CMJN).`,
-            entityType: "manuscript",
-            entityId: id,
-          },
-        });
+        const visuelNotif = {
+          type: "autre" as const,
+          priority: "high" as const,
+          title: "Visuel non conforme",
+          body: `Le visuel « ${body.type} » ne respecte pas les exigences techniques (résolution ≥ ${threshold} dpi, mode CMJN).`,
+          entityType: "manuscript",
+          entityId: id,
+        };
+        await prisma.notification.create({ data: { userId: request.user!.id, ...visuelNotif } });
+        deliverRealtimeAndPush([request.user!.id], visuelNotif);
       }
 
       await writeAuditLog({

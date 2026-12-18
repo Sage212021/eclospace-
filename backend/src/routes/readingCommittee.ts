@@ -3,6 +3,7 @@ import { z } from "zod";
 import argon2 from "argon2";
 import { EvaluationRecommendation, EditorialDecisionType } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { deliverRealtimeAndPush } from "../lib/notify.js";
 import { requirePermission, requireAuth } from "../lib/permissions.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { storeFile, readStoredFile } from "../lib/storage.js";
@@ -225,20 +226,24 @@ export default async function readingCommitteeRoutes(fastify: FastifyInstance) {
         data: { manuscriptId: id, readerId: parsed.data.reader_id, dueAt: parsed.data.due_at },
       });
 
+      const readAssignNotif = {
+        type: "affectation" as const,
+        priority: "medium" as const,
+        title: "Nouvelle lecture assignée",
+        body: `Le manuscrit ${manuscript.manuscriptNumber} vous est confié pour évaluation, échéance ${parsed.data.due_at.toLocaleDateString("fr-FR")}.`,
+        entityType: "manuscript",
+        entityId: id,
+      };
       await prisma.notification.create({
         data: {
           userId: parsed.data.reader_id,
-          type: "affectation",
-          priority: "medium",
-          title: "Nouvelle lecture assignée",
-          body: `Le manuscrit ${manuscript.manuscriptNumber} vous est confié pour évaluation, échéance ${parsed.data.due_at.toLocaleDateString("fr-FR")}.`,
-          entityType: "manuscript",
-          entityId: id,
+          ...readAssignNotif,
           // Cette notification porte une vraie échéance : elle reste visible
           // jusqu'à la date limite de la mission (et non 24 h seulement).
           expiresAt: parsed.data.due_at,
         },
       });
+      deliverRealtimeAndPush([parsed.data.reader_id], readAssignNotif);
 
       await writeAuditLog({
         userId: request.user!.id,
@@ -1272,6 +1277,8 @@ async function completeReadingCommitteeStep(manuscriptId: string, userId: string
     if (submitted < rules.quorum) return false;
   }
 
+  const decisionPushes: { userIds: string[]; input: { type: "validation"; priority: "high"; title: string; body: string; entityType: string; entityId: string } }[] = [];
+
   await prisma.$transaction(async (tx) => {
     await tx.manuscriptStep.upsert({
       where: { manuscriptId_statusId: { manuscriptId, statusId: comiteStatus.id } },
@@ -1295,20 +1302,21 @@ async function completeReadingCommitteeStep(manuscriptId: string, userId: string
         where: { userRoles: { some: { revokedAt: null, role: { departmentId: decisionStatus.departmentId } } }, status: "active" },
       });
       const manuscript = await tx.manuscript.findUniqueOrThrow({ where: { id: manuscriptId } });
+      const decisionNotif = {
+        type: "validation" as const,
+        priority: "high" as const,
+        title: "Décision éditoriale à prendre",
+        body: `Tous les rapports de lecture du manuscrit ${manuscript.manuscriptNumber} sont remis.`,
+        entityType: "manuscript",
+        entityId: manuscriptId,
+      };
       for (const departmentUser of departmentUsers) {
-        await tx.notification.create({
-          data: {
-            userId: departmentUser.id,
-            type: "validation",
-            priority: "high",
-            title: "Décision éditoriale à prendre",
-            body: `Tous les rapports de lecture du manuscrit ${manuscript.manuscriptNumber} sont remis.`,
-            entityType: "manuscript",
-            entityId: manuscriptId,
-          },
-        });
+        await tx.notification.create({ data: { userId: departmentUser.id, ...decisionNotif } });
       }
+      decisionPushes.push({ userIds: departmentUsers.map((u) => u.id), input: decisionNotif });
     }
   });
+  // Après commit : alerte écran + push téléphone aux membres de la Direction éditoriale.
+  for (const p of decisionPushes) deliverRealtimeAndPush(p.userIds, p.input);
   return true;
 }

@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-bat-visualiseur-scan-integre",
+      version: "2026.12",
+      title: "Nouveauté — Consulter le BAT signé sans quitter la page (fenêtre avec zoom)",
+      body: "Quand on cliquait sur « consulter » le scan du BAT signé, le fichier s'ouvrait dans un nouvel onglet et, sur téléphone, l'application semblait « se fermer » (elle se rechargeait au retour). Désormais, « consulter le scan signé » ouvre une FENÊTRE intégrée par-dessus la page : on voit le document, on peut ZOOMER / dézoomer (boutons + / − / Ajuster), le télécharger, puis cliquer « Fermer » — et on revient exactement où on était, sans rien perdre. Les PDF s'affichent en aperçu, les photos/images se zooment. La fenêtre se ferme aussi avec la touche Échap ou en cliquant à côté.",
+      permissionModules: ["bat"],
+      departmentCodes: ["INFOG", "MAQ", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-bat-consulter-scan-signe-auteur",
       version: "2026.12",
       title: "Nouveauté — BAT Final : la Direction générale peut consulter le scan signé par l'auteur avant de contre-valider",

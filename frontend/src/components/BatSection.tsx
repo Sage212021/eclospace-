@@ -355,6 +355,19 @@ function BatCycle({
         )}
       </div>
 
+      {/* BAT signé par l'auteur — CONSULTABLE à tout moment une fois déposé (et pas
+          seulement pendant l'étape « signature »). Essentiel pour la Direction
+          générale qui CONTRE-VALIDE : elle doit pouvoir ouvrir le scan du BAT signé
+          de la main de l'auteur avant d'autoriser l'impression. Visible aussi à
+          l'infographe et à tout profil ayant accès au bon à tirer (bat:consultation).
+          Demande opérateur 19/12/2026. */}
+      {hasScan && bat.status !== "awaiting_signature" && (
+        <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: "9px 11px", marginBottom: 12, background: "#fff", fontSize: 12.5 }}>
+          <span style={{ fontWeight: 600 }}>✒️ BAT signé par l'auteur</span>{" "}
+          — <a href={batSignedScanUrl(bat.id)} target="_blank" rel="noreferrer" style={{ color: "var(--eclosion-dark, #9a7a12)", fontWeight: 600 }}>consulter le scan signé (bon à tirer)</a>
+        </div>
+      )}
+
       <div style={{ fontSize: 11.5, color: "var(--muted)", margin: "4px 0 8px" }}>
         Cochez chaque point vérifié. « Obligatoire » = point indispensable (à cocher avant de passer en signature). Une case cochée (✓) est satisfaite.
       </div>

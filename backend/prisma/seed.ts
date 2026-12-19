@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-bat-consulter-scan-signe-auteur",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : la Direction générale peut consulter le scan signé par l'auteur avant de contre-valider",
+      body: "Le BAT Final se valide à deux : l'infographe dépose le fichier final, coche la liste de contrôle, dépose le SCAN du bon à tirer signé de la main de l'auteur et pose sa signature « bon pour impression » ; puis la Direction générale CONTRE-VALIDE pour autoriser l'impression. Jusqu'ici, une fois le BAT signé, le lien pour ouvrir le scan signé par l'auteur disparaissait — le DG ne pouvait pas le consulter au moment de contre-valider. C'est corrigé : dans le bloc « BAT Final et contrôle qualité », une ligne « ✒️ BAT signé par l'auteur — consulter le scan signé » reste visible tant que le bon à tirer existe. Le DG (et tout profil ayant accès au bon à tirer) peut donc ouvrir et vérifier le document signé avant d'autoriser l'impression, et l'infographe le retrouve aussi après avoir signé.",
+      permissionModules: ["bat"],
+      departmentCodes: ["INFOG", "MAQ", "CQ", "DIRED", "DG"],
+    },
+    {
       slug: "2026-12-production-date-heure-livraison",
       version: "2026.12",
       title: "Nouveauté — « Mes travaux de production » : la date ET l'heure de livraison s'affichent",

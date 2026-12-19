@@ -16,6 +16,7 @@ import {
   type StepAttachment,
 } from "../api/client";
 import { CollapsibleSection } from "./CollapsibleSection";
+import { ScanViewerModal } from "./ScanViewerModal";
 import { BAT_CONVERGENCE_GUIDE } from "../lib/batConvergenceGuide";
 
 interface BatSectionProps {
@@ -204,6 +205,9 @@ function BatCycle({
 }) {
   const locked = bat.status === "signed";
   const hasScan = !!bat.signedScanVersionId;
+  // Consultation du scan signé DANS l'app (lightbox), au lieu d'ouvrir un onglet
+  // qui recharge l'application sur téléphone. Demande opérateur 19/12/2026.
+  const [viewScan, setViewScan] = useState(false);
   const [confirmSigned, setConfirmSigned] = useState(false);
   const [uploadingScan, setUploadingScan] = useState(false);
   // Correction des fichiers (intérieur / couverture) en cas d'erreur de sélection.
@@ -364,7 +368,7 @@ function BatCycle({
       {hasScan && bat.status !== "awaiting_signature" && (
         <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: "9px 11px", marginBottom: 12, background: "#fff", fontSize: 12.5 }}>
           <span style={{ fontWeight: 600 }}>✒️ BAT signé par l'auteur</span>{" "}
-          — <a href={batSignedScanUrl(bat.id)} target="_blank" rel="noreferrer" style={{ color: "var(--eclosion-dark, #9a7a12)", fontWeight: 600 }}>consulter le scan signé (bon à tirer)</a>
+          — <button type="button" onClick={() => setViewScan(true)} style={linkBtnStyle}>consulter le scan signé (bon à tirer)</button>
         </div>
       )}
 
@@ -436,7 +440,7 @@ function BatCycle({
           )}
           {hasScan ? (
             <div style={{ fontSize: 12.5, color: "#2F7D4A" }}>
-              ✅ Scan du BAT signé déposé — <a href={batSignedScanUrl(bat.id)} target="_blank" rel="noreferrer" style={{ color: "var(--eclosion-dark, #9a7a12)", fontWeight: 600 }}>consulter</a>
+              ✅ Scan du BAT signé déposé — <button type="button" onClick={() => setViewScan(true)} style={linkBtnStyle}>consulter</button>
             </div>
           ) : (
             <div style={{ fontSize: 12.5, color: "var(--alert)" }}>⬜ Aucun scan signé déposé pour l'instant.</div>
@@ -461,9 +465,26 @@ function BatCycle({
           )}
         </div>
       )}
+
+      {viewScan && (
+        <ScanViewerModal url={batSignedScanUrl(bat.id)} title="BAT signé par l'auteur (bon à tirer)" onClose={() => setViewScan(false)} />
+      )}
     </div>
   );
 }
+
+// Lien d'action présenté comme un lien (pas un bouton plein) mais qui déclenche
+// l'ouverture de la lightbox au lieu de naviguer hors de l'app.
+const linkBtnStyle: React.CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  color: "var(--eclosion-dark, #9a7a12)",
+  fontWeight: 600,
+  fontSize: "inherit",
+  textDecoration: "underline",
+  cursor: "pointer",
+};
 
 const secondaryButtonStyle: React.CSSProperties = {
   background: "#fff",

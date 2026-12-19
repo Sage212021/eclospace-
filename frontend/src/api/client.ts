@@ -800,6 +800,12 @@ export interface MyProductionWork {
 export function getMyProductionWork() {
   return request<MyProductionWork[]>("/api/v1/my-production-work");
 }
+// Vue de SUPERVISION (DG) : la charge de production de chaque infographe /
+// maquettiste, pour voir le travail réel des pôles. Même forme de lignes.
+export interface ProductionWorkOverviewPerson { id: string; name: string; items: MyProductionWork[] }
+export function getProductionWorkOverview() {
+  return request<{ people: ProductionWorkOverviewPerson[] }>("/api/v1/production-work/overview");
+}
 // « Mes validations de production » (DG) : même forme de lignes, étapes de fin de
 // chaîne que la Direction pilote/valide.
 export function getMyProductionValidations() {

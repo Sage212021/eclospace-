@@ -51,6 +51,7 @@ export function MyProductionWork({
   intro = "Vue d'ensemble de toute votre charge de production, étape par étape. Touchez une étape pour voir les ouvrages concernés, puis un ouvrage pour ouvrir son travail.",
   emptyText = "Aucun travail de production ne vous est confié pour l'instant. Dès qu'un ouvrage vous sera transmis (intégration, mise en page, infographie, références, BAT…), il apparaîtra ici.",
   headLabel = "Étape de production",
+  hideHeader = false,
 }: {
   onOpenManuscript: (id: string) => void;
   onOpenIntegration: (id: string) => void;
@@ -62,6 +63,9 @@ export function MyProductionWork({
   intro?: string;
   emptyText?: string;
   headLabel?: string;
+  // Masque le titre + l'intro (utile quand le composant est imbriqué sous un
+  // en-tête parent, ex. la vue de supervision DG repliable par infographe).
+  hideHeader?: boolean;
 }) {
   const STAGES = stages;
   const [rows, setRows] = useState<Work[] | null>(null);
@@ -82,10 +86,12 @@ export function MyProductionWork({
 
   return (
     <section style={{ maxWidth: 860 }}>
-      <h1 style={{ fontSize: 21, margin: "0 0 4px", fontFamily: "var(--font-title, inherit)" }}>{title}</h1>
-      <p style={{ color: "var(--muted)", fontSize: 13, margin: "0 0 14px", lineHeight: 1.5 }}>
-        {intro}
-      </p>
+      {!hideHeader && <h1 style={{ fontSize: 21, margin: "0 0 4px", fontFamily: "var(--font-title, inherit)" }}>{title}</h1>}
+      {!hideHeader && intro && (
+        <p style={{ color: "var(--muted)", fontSize: 13, margin: "0 0 14px", lineHeight: 1.5 }}>
+          {intro}
+        </p>
+      )}
 
       {error && <div style={{ background: "var(--alert-soft)", color: "var(--alert)", borderRadius: 8, padding: "9px 12px", fontSize: 13, marginBottom: 12 }}>{error}</div>}
       {rows === null && !error && <p style={{ color: "var(--muted)", fontSize: 13 }}>Chargement…</p>}

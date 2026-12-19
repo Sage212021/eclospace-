@@ -1664,7 +1664,7 @@ async function main() {
       slug: "2026-12-dg-travaux-production-par-infographe",
       version: "2026.12",
       title: "Nouveauté — Direction générale : « Mes travaux de production » montre la charge de chaque infographe",
-      body: "Pour la Direction générale, l'écran « Mes travaux de production » était vide (normal : le DG n'exécute pas la production). Désormais, quand le DG l'ouvre, il voit la charge RÉELLE de chaque infographe / maquettiste, l'un après l'autre, avec les mêmes colonnes (En attente / En cours / Livrés) et le détail par étape — exactement ce que chaque personne voit de son côté. C'est une vue de supervision en LECTURE SEULE : pour valider un ouvrage (BAT Final, contractualisation…), le DG continue d'utiliser « Mes validations de production » dans le pôle Pilotage. Les infographes, eux, gardent leur tableau personnel inchangé.",
+      body: "Pour la Direction générale, l'écran « Mes travaux de production » était vide (normal : le DG n'exécute pas la production). Désormais, quand le DG l'ouvre, il voit la LISTE des infographes / maquettistes, chacun avec un petit récapitulatif (en attente / en cours / livrés). Il touche un nom pour DÉPLIER le détail de sa charge, étape par étape (mêmes colonnes que la vue personnelle) — exactement ce que chaque personne voit de son côté. C'est une vue de supervision en LECTURE SEULE : pour valider un ouvrage (BAT Final, contractualisation…), le DG continue d'utiliser « Mes validations de production » dans le pôle Pilotage. Les infographes, eux, gardent leur tableau personnel inchangé.",
       departmentCodes: ["DG"],
     },
     {

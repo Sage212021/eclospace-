@@ -28,6 +28,7 @@ const ManuscriptDetail = lazy(() => import("./pages/ManuscriptDetail").then((m) 
 const MyReadings = lazy(() => import("./pages/MyReadings").then((m) => ({ default: m.MyReadings })));
 const MyDossiers = lazy(() => import("./pages/MyDossiers").then((m) => ({ default: m.MyDossiers })));
 const MyProductionWork = lazy(() => import("./pages/MyProductionWork").then((m) => ({ default: m.MyProductionWork })));
+const ProductionWorkOverview = lazy(() => import("./pages/ProductionWorkOverview").then((m) => ({ default: m.ProductionWorkOverview })));
 const MyStockWork = lazy(() => import("./pages/MyStockWork").then((m) => ({ default: m.MyStockWork })));
 const MyProductionValidations = lazy(() => import("./pages/MyProductionValidations").then((m) => ({ default: m.MyProductionValidations })));
 const ContractualisationInbox = lazy(() => import("./pages/ContractualisationPage").then((m) => ({ default: m.ContractualisationInbox })));
@@ -935,7 +936,12 @@ export function App() {
           <MyDossiers onOpenManuscript={openManuscript} canOpen={permissions.has("manuscripts:consultation")} />
         )}
         {leaf && "page" in leaf && leaf.page === "my-production-work" && (
-          <MyProductionWork onOpenManuscript={openManuscript} onOpenIntegration={openIntegration} onNavigate={(target) => setView({ kind: "leaf", key: target === "contrats" ? "jf-contrats" : "pr-impression" })} canOpen={permissions.has("manuscripts:consultation")} />
+          // Le DG n'exécute pas la production : son tableau PERSONNEL serait vide.
+          // On lui présente donc la vue de SUPERVISION par infographe (D-138) ;
+          // les exécutants gardent leur tableau personnel.
+          (roles.has("DIR_GENERAL") || roles.has("ADMIN_GENERAL"))
+            ? <ProductionWorkOverview />
+            : <MyProductionWork onOpenManuscript={openManuscript} onOpenIntegration={openIntegration} onNavigate={(target) => setView({ kind: "leaf", key: target === "contrats" ? "jf-contrats" : "pr-impression" })} canOpen={permissions.has("manuscripts:consultation")} />
         )}
         {leaf && "page" in leaf && leaf.page === "my-stock-work" && (
           <MyStockWork onOpenManuscript={openManuscript} canOpen={permissions.has("manuscripts:consultation") || permissions.has("stock:consultation")} />

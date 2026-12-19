@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Manuscript, TaskType } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { requirePermission, requireAnyPermission, requireAuth } from "../lib/permissions.js";
+import { requirePermission, requireAnyPermission, requireAuth, requireAnyRole, loadEffectiveUser, type EffectiveUser } from "../lib/permissions.js";
 import { missingRequiredCorrectionPhases, missingRequiredCoverPhases, correctionCycleState } from "../lib/correctionCycle.js";
 import { closeCorrectionCycle, ensureOpenCorrectionCycle } from "../lib/correctionCycleEntity.js";
 import { isDeliverableRequired, hasStepDeliverable, DELIVERABLE_LABELS } from "../lib/stepDeliverables.js";
@@ -1547,8 +1547,12 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
   // active et une progression. Ne crée aucune logique parallèle : on lit les
   // étapes du workflow existant (manuscript_steps) et on réutilise les contrôles
   // de pré-requis (convergence, complétude ISBN) pour détecter « en attente ».
-  fastify.get("/api/v1/my-production-work", { preHandler: requireAuth }, async (request, reply) => {
-    const me = request.user!.id;
+  // Construit le tableau « travaux de production » POUR UN utilisateur donné (le
+  // viewer). Réutilisé TEL QUEL par l'écran personnel (viewer = moi) ET par la vue
+  // de SUPERVISION du DG (appelée pour chaque infographe), afin que le DG voie
+  // EXACTEMENT ce que chaque infographe voit — aucune logique parallèle.
+  async function ownProductionWork(viewer: EffectiveUser) {
+    const me = viewer.id;
     // Segment « production » du workflow (vraies étapes, dans l'ordre). Sert à la
     // progression X/N et à ne montrer ici que les travaux de production.
     const SEGMENT = ["MISE_EN_PAGE", "INFOGRAPHIE", "ATTRIBUTION_REFERENCES", "VALIDATION_BAT", "IMPRESSION", "CONTROLE_QUALITE_IMPRESSION"];
@@ -1728,7 +1732,7 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     // pour lesquels je détiens le droit de pré-validation. La contre-validation
     // (2e signature) reste, elle, dans « Mes validations de production » (DG).
     const myDoubleCodes = Object.entries(DOUBLE_VALIDATION_STEPS)
-      .filter(([, perm]) => request.user!.permissions.has(perm))
+      .filter(([, perm]) => viewer.permissions.has(perm))
       .map(([code]) => code);
     let pendingDoubleRows: typeof activeRows = [];
     if (myDoubleCodes.length) {
@@ -1779,7 +1783,7 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     //     « Ouvrir » mène au tableau Stock & magasin.
     // Ces deux étapes étant gérées ici globalement, on les retire des bacs
     // personnels (évite les doublons).
-    const u = request.user!;
+    const u = viewer;
     const canBat = isDirectionGenerale(u) || u.permissions.has("bat:saisie");
     const canContract = isDirectionGenerale(u) || CONTRACTUALISATION_DELEGATE_ROLES.some((r) => u.roles.includes(r));
     const canImpression = isDirectionGenerale(u) || u.roles.includes("RESP_FINANCE") || u.permissions.has("stock:saisie") || u.permissions.has("printing:saisie");
@@ -1894,15 +1898,45 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
     // On retire les étapes de fin de chaîne (BAT, Impression) des bacs personnels :
     // elles sont gérées globalement par la chaîne ci-dessus (évite les doublons).
     const notInChain = <T extends { step_code: string }>(rows: T[]) => rows.filter((r) => !CHAIN_CODES.has(r.step_code));
-    return reply.send([
+    return [
       ...notInChain(activeRowsDeduped),
       ...integrationRows,
       ...closedIntegrationRows,
       ...notInChain(pendingDoubleRows),
       ...notInChain(doneRows),
       ...chainRows,
-    ]);
+    ];
+  }
+
+  // Écran personnel : les travaux de production de l'utilisateur connecté.
+  fastify.get("/api/v1/my-production-work", { preHandler: requireAuth }, async (request, reply) => {
+    return reply.send(await ownProductionWork(request.user!));
   });
+
+  // Vue de SUPERVISION (Direction générale, D-138) : la charge de production de
+  // CHAQUE infographe / maquettiste (départements INFOG & MAQ), pour que le DG
+  // voie le travail réel des pôles au lieu d'un tableau personnel vide. On réutilise
+  // le MÊME calcul par personne (ownProductionWork), donc le DG voit exactement ce
+  // que chaque infographe voit. Lecture seule : le DG AGIT via « Mes validations de
+  // production » (Pilotage) ; ici il OBSERVE.
+  fastify.get(
+    "/api/v1/production-work/overview",
+    { preHandler: requireAnyRole(["DIR_GENERAL", "ADMIN_GENERAL"]) },
+    async (_request, reply) => {
+      const people = await prisma.user.findMany({
+        where: { status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: { in: ["INFOG", "MAQ"] } } } } } },
+        select: { id: true, username: true, employee: { select: { firstName: true, lastName: true } } },
+        orderBy: { username: "asc" },
+      });
+      const out: { id: string; name: string; items: Awaited<ReturnType<typeof ownProductionWork>> }[] = [];
+      for (const p of people) {
+        const viewer = await loadEffectiveUser(p.id);
+        const name = p.employee ? `${p.employee.firstName} ${p.employee.lastName}` : p.username;
+        out.push({ id: p.id, name, items: viewer ? await ownProductionWork(viewer) : [] });
+      }
+      return reply.send({ people: out });
+    },
+  );
 
   // « Mes validations de production » (demande opérateur 03/10) — TABLEAU DE BORD
   // de la DIRECTION, pendant de « Mes travaux de production » mais orienté

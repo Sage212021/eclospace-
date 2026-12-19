@@ -1661,6 +1661,13 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-dg-travaux-production-par-infographe",
+      version: "2026.12",
+      title: "Nouveauté — Direction générale : « Mes travaux de production » montre la charge de chaque infographe",
+      body: "Pour la Direction générale, l'écran « Mes travaux de production » était vide (normal : le DG n'exécute pas la production). Désormais, quand le DG l'ouvre, il voit la charge RÉELLE de chaque infographe / maquettiste, l'un après l'autre, avec les mêmes colonnes (En attente / En cours / Livrés) et le détail par étape — exactement ce que chaque personne voit de son côté. C'est une vue de supervision en LECTURE SEULE : pour valider un ouvrage (BAT Final, contractualisation…), le DG continue d'utiliser « Mes validations de production » dans le pôle Pilotage. Les infographes, eux, gardent leur tableau personnel inchangé.",
+      departmentCodes: ["DG"],
+    },
+    {
       slug: "2026-12-bat-visualiseur-scan-integre",
       version: "2026.12",
       title: "Nouveauté — Consulter le BAT signé sans quitter la page (fenêtre avec zoom)",

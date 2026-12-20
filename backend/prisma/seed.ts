@@ -1668,6 +1668,14 @@ async function main() {
       audienceAll: true,
     },
     {
+      slug: "2026-12-bat-contre-validation-dg-revue",
+      version: "2026.12",
+      title: "Nouveauté — BAT Final : un écran clair pour la contre-validation de la Direction générale",
+      body: "Quand la Direction générale ouvre un BAT à contre-valider, elle voit maintenant tout dans l'ordre, sans avoir à descendre : d'abord les ALERTES en rouge (par exemple un fichier de couverture qui ne porte pas le même titre que l'intérieur, un point du contrôle qualité non coché, un scan manquant), puis CE QUI A ÉTÉ FAIT (fichiers déposés, contrôle qualité, BAT signé par l'auteur, 1re signature de l'infographe), puis les 3 pièces à regarder, chacune avec un bouton « Ouvrir » qui s'affiche dans l'application : intérieur, couverture, scan signé. Ensuite vient la décision : « Contre-valider » ou, nouveau, « Refuser et renvoyer à l'infographie » avec un commentaire obligatoire — la 1re signature est alors retirée, le bon à tirer signé annulé, et l'infographe reçoit le motif. Pour la CONTRACTUALISATION, la liste « Transmettre à » propose désormais le Responsable juridique, le Directeur éditorial et le Directeur général lui-même (« Moi-même »), avec tous les rôles de chaque personne. Petites corrections au passage : « 1re signature du BAT » (et non « de le BAT »), l'étape 3/3 s'appelle « Signé par l'auteur » (l'impression n'est autorisée qu'après la contre-validation), et les points facultatifs de la liste de contrôle sont maintenant marqués « facultatif ».",
+      permissionModules: ["bat"],
+      departmentCodes: ["DG", "JURID", "DIRED", "INFOG"],
+    },
+    {
       slug: "2026-12-dg-travaux-production-par-infographe",
       version: "2026.12",
       title: "Nouveauté — Direction générale : « Mes travaux de production » montre la charge de chaque infographe",

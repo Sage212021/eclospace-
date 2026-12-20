@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-ebooks-amazon-kdp",
+      version: "2026.12",
+      title: "Nouveauté — Ebooks Amazon KDP : un espace pour publier nos livres numériques sur Amazon",
+      body: "Nouvel écran dans Marketing, Communication & Distribution → « Ebooks — Amazon KDP ». En haut, le compte Amazon de la maison : des boutons pour ouvrir directement le tableau de bord KDP, les rapports de ventes et les pages auteurs (dans un nouvel onglet), et une liste à cocher pour suivre l'ouverture du compte (compte créé, société, banque, questionnaire fiscal). Aucun mot de passe n'est enregistré dans Eclospace : il reste dans le coffre-fort de la Direction générale. En dessous, la liste des ouvrages dont le contrat autorise le numérique. Pour chacun, une fiche ebook se remplit toute seule avec le titre, l'auteur et le résumé ; vous complétez les 7 mots-clés, les catégories et le prix, vous déposez l'EPUB et la couverture, et chaque champ a un bouton « Copier » pour le coller dans KDP. Eclospace vérifie tout avant le dépôt (droits numériques, prix dans la fourchette, fichiers…) et vous dit exactement ce qui manque. Ensuite : « J'ai déposé le livre sur KDP », puis « Le livre est en ligne » avec son numéro ASIN. Important : Amazon ne permet pas de publier automatiquement depuis un autre logiciel, le dépôt final se fait donc sur le site d'Amazon.",
+      permissionModules: ["marketing"],
+      departmentCodes: ["DG", "MKT"],
+    },
+    {
       slug: "2026-12-bat-contre-validation-dg-revue",
       version: "2026.12",
       title: "Nouveauté — BAT Final : un écran clair pour la contre-validation de la Direction générale",

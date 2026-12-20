@@ -8501,3 +8501,108 @@ export function ecrireRh(body: { objet: string; message: string; priorite: strin
   return request<{ id: string; numero: string | null; etat: string }>("/api/v1/courrier/ecrire-rh", { method: "POST", body: JSON.stringify(body) });
 }
 export function getMesDemandesRh() { return request<MaDemandeRh[]>("/api/v1/courrier/mes-demandes-rh"); }
+
+// ── Pôle Marketing — Ebooks Amazon KDP (D-141) ─────────────────────────────
+// Amazon n'offre pas d'API de publication : l'écran prépare, contrôle et suit ;
+// le dépôt sur kdp.amazon.com reste manuel. Aucun mot de passe n'est stocké.
+export type EbookStatus = "a_preparer" | "pret" | "depose" | "en_ligne" | "retire";
+export type KdpRoyalty = "r35" | "r70";
+export interface KdpAccount {
+  exists: boolean;
+  account_email: string | null;
+  responsable: { id: string; name: string } | null;
+  amazon_created_at: string | null;
+  step_account: boolean;
+  step_company: boolean;
+  step_bank: boolean;
+  step_tax: boolean;
+  withholding_rate: number | null;
+  notes: string | null;
+  complete: boolean;
+  updated_at: string | null;
+}
+export interface KdpAccountInput {
+  account_email?: string | null;
+  responsable_id?: string | null;
+  amazon_created_at?: string | null;
+  step_account?: boolean;
+  step_company?: boolean;
+  step_bank?: boolean;
+  step_tax?: boolean;
+  withholding_rate?: number | null;
+  notes?: string | null;
+}
+export interface EbookListItem {
+  manuscript: { id: string; reference: string; title: string; authors: string[] };
+  status: EbookStatus | null;
+  digital_rights: boolean;
+  asin: string | null;
+  amazon_url: string | null;
+  updated_at: string | null;
+}
+export interface EbookCheck { key: string; label: string; ok: boolean; message: string | null }
+export interface EbookFileInfo { version_id: string; version: number; size: number; uploaded_at: string }
+export interface EbookDetail {
+  manuscript: { id: string; reference: string; title: string; subtitle: string | null; authors: string[]; isbn_epub: string | null };
+  listing: {
+    id: string | null;
+    status: EbookStatus;
+    description: string | null;
+    keywords: string[];
+    categories: string[];
+    price_usd: number | null;
+    price_eur: number | null;
+    royalty_option: KdpRoyalty;
+    kdp_select: boolean;
+    drm: boolean;
+    asin: string | null;
+    amazon_url: string | null;
+    submitted_at: string | null;
+    live_at: string | null;
+    notes: string | null;
+    updated_at: string | null;
+  };
+  digital_rights: boolean;
+  files: { epub: EbookFileInfo | null; cover: EbookFileInfo | null };
+  checks: EbookCheck[];
+  ready: boolean;
+}
+export interface EbookInput {
+  description?: string | null;
+  keywords?: string[];
+  categories?: string[];
+  price_usd?: number | null;
+  price_eur?: number | null;
+  royalty_option?: KdpRoyalty;
+  kdp_select?: boolean;
+  drm?: boolean;
+  notes?: string | null;
+}
+export function getKdpAccount() {
+  return request<KdpAccount>("/api/v1/marketing/kdp/account");
+}
+export function saveKdpAccount(input: KdpAccountInput) {
+  return request<KdpAccount>("/api/v1/marketing/kdp/account", { method: "PATCH", body: JSON.stringify(input) });
+}
+export function listEbooks() {
+  return request<{ items: EbookListItem[] }>("/api/v1/marketing/ebooks");
+}
+export function getEbook(manuscriptId: string) {
+  return request<EbookDetail>(`/api/v1/marketing/ebooks/${manuscriptId}`);
+}
+export function saveEbook(manuscriptId: string, input: EbookInput) {
+  return request<EbookDetail>(`/api/v1/marketing/ebooks/${manuscriptId}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function setEbookStatus(manuscriptId: string, status: EbookStatus, extra?: { asin?: string; amazon_url?: string }) {
+  return request<EbookDetail>(`/api/v1/marketing/ebooks/${manuscriptId}/status`, { method: "POST", body: JSON.stringify({ status, ...extra }) });
+}
+export async function uploadEbookFile(manuscriptId: string, kind: "epub" | "cover", file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API_BASE}/api/v1/marketing/ebooks/${manuscriptId}/files/${kind}`, { method: "POST", credentials: "include", body: form });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message ?? "Dépôt impossible.");
+  return response.json() as Promise<EbookDetail>;
+}
+export function ebookFileUrl(manuscriptId: string, kind: "epub" | "cover") {
+  return `${API_BASE}/api/v1/marketing/ebooks/${manuscriptId}/files/${kind}`;
+}

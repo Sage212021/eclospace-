@@ -42,6 +42,7 @@ const CataloguePage = lazy(() => import("./pages/CataloguePage").then((m) => ({ 
 const MarketingPlansPage = lazy(() => import("./pages/MarketingPlansPage").then((m) => ({ default: m.MarketingPlansPage })));
 const MarketingPartnersPage = lazy(() => import("./pages/MarketingPartnersPage").then((m) => ({ default: m.MarketingPartnersPage })));
 const MarketingCampaignsPage = lazy(() => import("./pages/MarketingCampaignsPage").then((m) => ({ default: m.MarketingCampaignsPage })));
+const EbooksKdpPage = lazy(() => import("./pages/EbooksKdpPage").then((m) => ({ default: m.EbooksKdpPage })));
 const MarketingDashboardPage = lazy(() => import("./pages/MarketingDashboardPage").then((m) => ({ default: m.MarketingDashboardPage })));
 const FinancePage = lazy(() => import("./pages/FinancePage").then((m) => ({ default: m.FinancePage })));
 const MonthlyStatementPage = lazy(() => import("./pages/MonthlyStatementPage").then((m) => ({ default: m.MonthlyStatementPage })));
@@ -123,6 +124,7 @@ type PageId =
   | "marketing-partners"
   | "marketing-campaigns"
   | "marketing-dashboard"
+  | "ebooks-kdp"
   | "finance"
   | "monthly-statement"
   | "hr"
@@ -250,6 +252,8 @@ const NAV_POLES: NavPole[] = [
       { key: "md-fiches", label: "Fiches marketing", permission: "marketing:consultation" },
       { key: "md-campagnes", label: "Campagnes", permission: "marketing:consultation" },
       { key: "md-partenaires", label: "Réseau de partenaires", permission: "marketing:consultation" },
+      // Ebooks Amazon KDP (D-141) : compte KDP de la maison + fiche ebook par ouvrage.
+      { key: "md-ebooks-kdp", label: "Ebooks — Amazon KDP", permission: "marketing:consultation" },
     ],
   },
   {
@@ -369,6 +373,7 @@ const LEAF_VIEWS: Record<string, LeafView> = {
   "md-catalogue": { page: "catalogue" },
   "md-fiches": { page: "marketing-plans" },
   "md-campagnes": { page: "marketing-campaigns" },
+  "md-ebooks-kdp": { page: "ebooks-kdp" },
   "md-partenaires": { page: "marketing-partners" },
   "co-stock": { page: "stock" },
   "co-ventes": { page: "commercial" },
@@ -992,6 +997,7 @@ export function App() {
           <MarketingCampaignsPage canManage={permissions.has("marketing:saisie")} />
         )}
         {leaf && "page" in leaf && leaf.page === "marketing-dashboard" && <MarketingDashboardPage />}
+        {leaf && "page" in leaf && leaf.page === "ebooks-kdp" && <EbooksKdpPage canManage={permissions.has("marketing:saisie")} userId={user.id} />}
         {leaf && "page" in leaf && leaf.page === "finance" && (
           <FinancePage canManage={permissions.has("finance:saisie")} canAdminister={permissions.has("finance:administration")} canInitiateOrder={canInitiateOrder} canValidateCancellation={permissions.has("pilotage:administration")} canCounterValidate={permissions.has("finance:administration") || roles.has("DIR_GENERAL")} />
         )}

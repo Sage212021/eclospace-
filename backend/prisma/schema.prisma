@@ -2072,6 +2072,7 @@ model Manuscript {
   schoolRoyaltyEntries SchoolRoyaltyEntry[]
   financeRequests      ManuscriptFinanceRequest[]
   marketingPlan        MarketingPlan?
+  ebookListing         EbookListing?
   marketingCampaigns   MarketingCampaign[]
   authorReceipts       AuthorReceipt[]
   correctionCycles     CorrectionCycle[]
@@ -6854,4 +6855,80 @@ model CourrierPieceText {
 
   @@index([courrierId])
   @@map("courrier_piece_texts")
+}
+
+// ============================================================
+// Pôle Marketing, Communication & Distribution — Ebooks Amazon KDP (D-141).
+// Amazon n'offre AUCUNE API de publication KDP : Eclospace prépare la fiche,
+// contrôle sa complétude, conserve les fichiers (GED versionnée) et suit le
+// résultat (ASIN, lien) ; le dépôt sur kdp.amazon.com reste un geste manuel.
+// ============================================================
+
+// Compte KDP de la maison (une seule ligne, clé « singleton »). AUCUN mot de
+// passe n'est stocké : il reste dans le coffre-fort de la Direction générale.
+model KdpAccount {
+  id              String    @id @default(uuid())
+  singleton       String    @unique @default("eclosion")
+  accountEmail    String?   @map("account_email")
+  responsableId   String?   @map("responsable_id")
+  amazonCreatedAt DateTime? @map("amazon_created_at")
+  // Suivi de l'ouverture du compte (4 étapes).
+  stepAccount     Boolean   @default(false) @map("step_account")
+  stepCompany     Boolean   @default(false) @map("step_company")
+  stepBank        Boolean   @default(false) @map("step_bank")
+  stepTax         Boolean   @default(false) @map("step_tax")
+  withholdingRate Decimal?  @map("withholding_rate") @db.Decimal(5, 2)
+  notes           String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("kdp_account")
+}
+
+enum EbookListingStatus {
+  a_preparer
+  pret
+  depose
+  en_ligne
+  retire
+}
+
+enum KdpRoyaltyOption {
+  r35
+  r70
+}
+
+// Fiche ebook KDP d'un ouvrage (une par ouvrage, rattachée à la fiche centrale).
+// Les fichiers (EPUB, couverture) vivent dans la GED : Document
+// entity_type = « ebook_listing », entity_id = id de cette fiche.
+model EbookListing {
+  id            String             @id @default(uuid())
+  manuscriptId  String             @unique @map("manuscript_id")
+  manuscript    Manuscript         @relation(fields: [manuscriptId], references: [id])
+  status        EbookListingStatus @default(a_preparer)
+  description   String?
+  keywords      String[]           @default([])
+  categories    String[]           @default([])
+  priceUsd      Decimal?           @map("price_usd") @db.Decimal(8, 2)
+  priceEur      Decimal?           @map("price_eur") @db.Decimal(8, 2)
+  royaltyOption KdpRoyaltyOption   @default(r70) @map("royalty_option")
+  kdpSelect     Boolean            @default(false) @map("kdp_select")
+  drm           Boolean            @default(false)
+  asin          String?
+  amazonUrl     String?            @map("amazon_url")
+  submittedAt   DateTime?          @map("submitted_at")
+  liveAt        DateTime?          @map("live_at")
+  notes         String?
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  createdBy String?   @map("created_by")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  updatedBy String?   @map("updated_by")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([status])
+  @@map("ebook_listings")
 }

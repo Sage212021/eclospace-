@@ -39,6 +39,7 @@ import authorCopyRoutes from "./routes/authorCopies.js";
 import commercialRoutes from "./routes/commercial.js";
 import catalogueRoutes from "./routes/catalogue.js";
 import marketingRoutes from "./routes/marketing.js";
+import ebooksKdpRoutes from "./routes/ebooksKdp.js";
 import financeRoutes from "./routes/finance.js";
 import financeRequestRoutes from "./routes/financeRequests.js";
 import editorialQuoteRoutes from "./routes/editorialQuotes.js";
@@ -224,6 +225,7 @@ export async function buildApp() {
   await app.register(commercialRoutes);
   await app.register(catalogueRoutes);
   await app.register(marketingRoutes);
+  await app.register(ebooksKdpRoutes);
   await app.register(financeRoutes);
   await app.register(financeRequestRoutes);
   await app.register(editorialQuoteRoutes);

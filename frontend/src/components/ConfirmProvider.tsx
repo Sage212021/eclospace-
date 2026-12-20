@@ -64,7 +64,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           }
         >
           <p style={{ margin: 0, fontSize: 14, color: "var(--ink)" }}>{pending.message}</p>
-          {pending.detail && <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--muted)" }}>{pending.detail}</p>}
+          {pending.detail && <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--muted)", whiteSpace: "pre-line" }}>{pending.detail}</p>}
         </Modal>
       )}
     </ConfirmContext.Provider>

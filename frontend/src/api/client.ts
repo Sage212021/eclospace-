@@ -705,6 +705,16 @@ export function getBatValidationState(manuscriptId: string) {
   return request<BatValidationState>(`/api/v1/manuscripts/${manuscriptId}/bat-validation-state`);
 }
 
+// Refus motivé de la contre-validation du BAT Final par la Direction générale
+// (D-140) : retire la 1re signature, annule le bon à tirer signé, prévient
+// l'infographe avec le motif. L'ouvrage reste à l'étape BAT Final.
+export function refuseBatCounterValidation(manuscriptId: string, reason: string) {
+  return request<{ refused: boolean; bat_cancelled: boolean; message: string }>(
+    `/api/v1/manuscripts/${manuscriptId}/bat-counter-validation/refuse`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );
+}
+
 // Paramètre : mode (facultative / obligatoire) des étapes « à option ».
 export interface WorkflowStepModesConfig {
   modes: Record<"EXPERTISE" | "REECRITURE" | "PLANIFICATION", "facultative" | "obligatoire">;
@@ -723,6 +733,10 @@ export interface NextAssignee {
   id: string;
   username: string;
   role: string | null;
+  // Tous les rôles actifs de la personne (ex. « Directeur général · Responsable
+  // juridique ») et « c'est moi » (affiché « Moi-même ») — D-140.
+  roles?: string[];
+  is_me?: boolean;
 }
 export function getNextAssignees(manuscriptId: string) {
   return request<{ next_step: { code: string; label: string } | null; assignees: NextAssignee[] }>(

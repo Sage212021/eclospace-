@@ -44,6 +44,7 @@ import {
   getNextAssignees,
   getOptionalStep,
   getBatValidationState,
+  refuseBatCounterValidation,
   type BatValidationState,
   listGenres,
   listUsers,
@@ -58,6 +59,7 @@ import {
   type UserSummary,
 } from "../api/client";
 import { useConfirm } from "../components/ConfirmProvider";
+import { BatCounterValidationReview, type BatReviewSummary } from "../components/BatCounterValidationReview";
 import { DocPrintMenu } from "../components/DocPrintMenu";
 import { printEditorialDecisionLetter, type PrintOpts } from "../lib/print";
 import { Spine } from "../components/Spine";
@@ -960,6 +962,7 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
           <>
             <GenericStepValidation
               manuscriptId={manuscript.id}
+              manuscriptTitle={manuscript.title}
               stepCode={manuscript.status.code}
               authorAccount={manuscript.economicModel === "compte_auteur"}
               reloadToken={reloadToken}
@@ -998,7 +1001,33 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
 
         {/* Retour arrière : corriger une étape validée par erreur. Réservé aux
             profils habilités à valider (comme la validation elle-même). */}
-        {canValidate && manuscript.status.stepOrder > 1 && (
+        {canValidate && manuscript.status.stepOrder > 1 && manuscript.status.code === "VALIDATION_BAT" && (
+          // Au BAT Final, la décision de la DG est « Contre-valider » ou « Refuser »
+          // (D-140) : le retour arrière n'est qu'une correction technique, on le
+          // garde accessible mais discret pour ne pas le confondre avec un refus.
+          <div style={{ marginTop: 14, textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() =>
+                confirmThen(
+                  {
+                    title: "Revenir à l'étape précédente ?",
+                    message: `Confirmez-vous de ramener « ${manuscript.title} » à l'étape précédant « ${manuscript.status.label} » ?`,
+                    detail: "⚠ À n'utiliser que pour corriger une validation faite PAR ERREUR (pour un BAT qui ne convient pas, utilisez plutôt « Refuser et renvoyer à l'infographie »). L'étape « " + manuscript.status.label + " » est annulée et l'étape précédente redevient active. Action tracée au journal.",
+                    tone: "danger",
+                    confirmLabel: "Oui, revenir en arrière",
+                  },
+                  () => revertManuscriptStep(manuscript.id),
+                  "Manuscrit ramené à l'étape précédente.",
+                )
+              }
+              style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 12.5, textDecoration: "underline", cursor: "pointer", minHeight: 40, padding: "4px 8px" }}
+            >
+              Autres actions : revenir à l'étape précédente (correction d'erreur)
+            </button>
+          </div>
+        )}
+        {canValidate && manuscript.status.stepOrder > 1 && manuscript.status.code !== "VALIDATION_BAT" && (
           <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px dashed var(--line)" }}>
             <button
               onClick={() =>
@@ -1605,7 +1634,9 @@ function ActionButton({ children, onClick, disabled, title }: { children: React.
       onClick={onClick}
       disabled={disabled}
       title={title}
-      style={{ background: "var(--eclosion)", color: "#fff", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.55 : 1 }}
+      // Texte NOIR sur or (D-140) : le blanc sur #D9B21A est trop peu contrasté
+      // (≈ 2:1), illisible en plein soleil sur téléphone. Charte : or + noir.
+      style={{ background: "var(--eclosion)", color: "#0B0B0C", border: "none", borderRadius: 6, padding: "8px 14px", minHeight: 40, fontSize: 13, fontWeight: 700, cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.55 : 1 }}
     >
       {children}
     </button>
@@ -2352,8 +2383,10 @@ function GenericStepValidation({
   prereqCanSee = false,
   prereqOpen = false,
   onGoToPrereq,
+  manuscriptTitle = null,
 }: {
   manuscriptId: string;
+  manuscriptTitle?: string | null;
   stepCode: string;
   authorAccount?: boolean;
   reloadToken?: number;
@@ -2386,6 +2419,15 @@ function GenericStepValidation({
   const [batState, setBatState] = useState<BatValidationState | null>(null);
   // Nom affiché de l'acte selon l'étape (« le BAT » / « l'impression »).
   const doubleNoun = isImpression ? "l'impression" : "le BAT";
+  // Complément de nom (« la 1re signature DU BAT », pas « de le BAT »).
+  const ofNoun = isImpression ? "de l'impression" : "du BAT";
+  // CONTRE-VALIDATION DU BAT par la Direction générale (D-140) : écran de revue
+  // organisé (alertes → chronologie → 3 pièces à ouvrir → décision), motif
+  // possible et refus motivé.
+  const counterMode = isBat && !!batState?.pre_validated && !!batState?.can_counter_validate;
+  const [review, setReview] = useState<BatReviewSummary | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [refusing, setRefusing] = useState(false);
 
   const doubleLabel =
     batState == null
@@ -2428,6 +2470,40 @@ function GenericStepValidation({
   async function handleValidate() {
     const chosen = assignees.find((a) => a.id === assigneeId);
     const passing = isOptional && decision === "passe";
+    if (counterMode) {
+      // Confirmation de la CONTRE-VALIDATION (D-140) : on récapitule ce qui a été
+      // regardé et les alertes encore ouvertes. Elles ne bloquent pas (c'est la
+      // décision de la DG), mais elles doivent être acceptées en connaissance de
+      // cause — et elles sont inscrites dans la trace de la validation.
+      const alerts = review?.alerts ?? [];
+      const viewed = review?.viewed ?? [];
+      const total = review?.total ?? 0;
+      const ok = await confirm({
+        title: "Autoriser l'impression ?",
+        message: `Vous contre-validez le BAT${chosen ? ` et confiez la contractualisation à ${chosen.is_me ? "vous-même" : chosen.username}` : ""}.`,
+        detail: [
+          `Pièces consultées : ${viewed.length} sur ${total}${viewed.length > 0 ? ` (${viewed.join(", ")})` : ""}.`,
+          alerts.length > 0 ? `⚠ ${alerts.length} alerte${alerts.length > 1 ? "s" : ""} non résolue${alerts.length > 1 ? "s" : ""} : ${alerts.join(" ")}` : "Aucune alerte.",
+        ].join("\n"),
+        confirmLabel: alerts.length > 0 ? "Je valide malgré l'alerte" : "Confirmer la contre-validation",
+      });
+      if (!ok) return;
+      const trace = [
+        decisionNote.trim() ? `Commentaire DG : ${decisionNote.trim()}` : null,
+        `Pièces consultées avant contre-validation : ${viewed.length}/${total}${viewed.length > 0 ? ` (${viewed.join(", ")})` : ""}.`,
+        alerts.length > 0 ? `Alertes acceptées : ${alerts.join(" ")}` : null,
+      ].filter(Boolean).join("\n");
+      setLocalError(null);
+      try {
+        const result = await validateStep(manuscriptId, stepCode, { observations: trace, ...(assigneeId ? { assignee_id: assigneeId } : {}) });
+        onValidated(result.status, { confided: Boolean(assigneeId) });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Échec de la contre-validation.";
+        setLocalError(msg);
+        onError(msg);
+      }
+      return;
+    }
     const ok = await confirm({
       title: passing ? "Passer l'étape" : "Valider l'étape",
       message: passing ? `Passer l'étape « ${optMeta && optMeta.is_optional ? optMeta.label : ""} » ?` : `${label} ?`,
@@ -2464,6 +2540,34 @@ function GenericStepValidation({
       const msg = err instanceof Error ? err.message : "Échec de la validation.";
       setLocalError(msg);
       onError(msg);
+    }
+  }
+
+  async function handleRefuse() {
+    const reason = decisionNote.trim();
+    if (reason.length < 5) {
+      setLocalError("Écrivez dans « Commentaire » ce qui ne va pas (au moins 5 caractères) : l'infographe doit savoir quoi corriger.");
+      return;
+    }
+    const ok = await confirm({
+      title: "Refuser le BAT ?",
+      message: "Le BAT sera renvoyé à l'infographie avec votre commentaire.",
+      detail: `La 1re signature est retirée et le bon à tirer signé est annulé (il reste consultable dans l'historique). L'infographe devra corriger, rouvrir un bon à tirer, le faire signer et signer à nouveau.\n\nVotre commentaire : « ${reason} »`,
+      confirmLabel: "Refuser le BAT",
+    });
+    if (!ok) return;
+    setRefusing(true);
+    setLocalError(null);
+    try {
+      const r = await refuseBatCounterValidation(manuscriptId, reason);
+      setDecisionNote("");
+      onPending?.(r.message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Échec du refus.";
+      setLocalError(msg);
+      onError(msg);
+    } finally {
+      setRefusing(false);
     }
   }
 
@@ -2524,7 +2628,10 @@ function GenericStepValidation({
           Cette version nécessite une réécriture avant de poursuivre
         </label>
       )}
-      {isDouble && batState && (
+      {counterMode && batState && (
+        <BatCounterValidationReview manuscriptId={manuscriptId} manuscriptTitle={manuscriptTitle} batState={batState} onSummary={setReview} />
+      )}
+      {isDouble && batState && !counterMode && (
         <div style={{
           background: batState.pre_validated ? "var(--eclosion-soft, #FAF3DA)" : "var(--amber-soft, #F6E7D2)",
           border: `1px solid ${batState.pre_validated ? "var(--eclosion, #D9B21A)" : "#E7C98A"}`,
@@ -2549,12 +2656,12 @@ function GenericStepValidation({
             </span>
           ) : batState.can_counter_validate ? (
             <span>
-              La <strong>1re signature</strong> de {doubleNoun} a été posée{batState.pre_validator ? ` par ${batState.pre_validator.username}` : ""}.
+              La <strong>1re signature</strong> {ofNoun} a été posée{batState.pre_validator ? ` par ${batState.pre_validator.username}` : ""}.
               <strong> Votre contre-validation autorisera l'impression.</strong>
             </span>
           ) : (
             <span>
-              La <strong>1re signature</strong> de {doubleNoun} a été posée{batState.pre_validator ? ` par ${batState.pre_validator.username}` : ""}.
+              La <strong>1re signature</strong> {ofNoun} a été posée{batState.pre_validator ? ` par ${batState.pre_validator.username}` : ""}.
               <strong> En attente de la contre-validation de la Direction générale.</strong>
             </span>
           )}
@@ -2592,20 +2699,42 @@ function GenericStepValidation({
           <div style={{ marginTop: 6 }}>Préparez le bon à tirer dans l'encadré <strong>« BAT Final et contrôle qualité »</strong> affiché <strong>juste en dessous</strong> : déposez le fichier final (intérieur + couverture), cochez la liste de contrôle, déposez le scan signé par l'auteur, puis signez. La 1re signature deviendra alors possible.</div>
         </div>
       )}
+      {counterMode && (
+        <div style={{ fontSize: 15, fontWeight: 700, margin: "4px 0 8px", paddingTop: 10, borderTop: "2px solid var(--eclosion, #D9B21A)" }}>Votre décision</div>
+      )}
       {assignees.length > 0 && (!isDouble || (!!batState?.pre_validated && !!batState?.can_counter_validate)) && (
         <label style={{ display: "block", fontSize: 13, marginBottom: 10 }}>
           <span style={{ display: "block", color: "var(--muted)", marginBottom: 4 }}>
             Transmettre à{nextLabel ? ` (${nextLabel})` : ""} :
           </span>
-          <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} style={{ padding: "7px 10px", border: "1px solid var(--line)", borderRadius: 6, fontSize: 13, minWidth: 240 }}>
-            <option value="">Tout le service (au choix)</option>
-            {assignees.map((a) => (
-              <option key={a.id} value={a.id}>{a.username}{a.role ? ` — ${a.role}` : ""}</option>
-            ))}
+          <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} style={{ padding: "9px 10px", border: "1px solid var(--line)", borderRadius: 6, fontSize: 13, minWidth: 240, maxWidth: "100%", minHeight: 44 }}>
+            <option value="">{counterMode ? "Toutes les personnes habilitées (personne désignée)" : "Tout le service (personne désignée)"}</option>
+            {assignees.map((a) => {
+              // Tous les rôles de la personne (D-140) : on sait à quel titre elle
+              // reçoit le dossier ; « Moi-même » pour s'attribuer l'étape.
+              const roles = a.roles && a.roles.length > 0 ? a.roles.join(" · ") : a.role;
+              return (
+                <option key={a.id} value={a.id}>{a.is_me ? `Moi-même — ${a.username}` : a.username}{roles ? ` — ${roles}` : ""}</option>
+              );
+            })}
           </select>
           <span style={{ display: "block", color: "var(--muted)", fontSize: 11.5, marginTop: 3 }}>
-            Sans choix, tout le service est notifié. En désignant une personne, elle seule est prévenue et devient responsable de l'étape.
+            Sans choix, toutes les personnes habilitées sont prévenues. En désignant une personne, elle seule est prévenue et devient responsable de l'étape.
           </span>
+        </label>
+      )}
+      {counterMode && (
+        <label style={{ display: "block", fontSize: 13, marginBottom: 10 }}>
+          <span style={{ display: "block", color: "var(--muted)", marginBottom: 4 }}>
+            Commentaire <span style={{ fontSize: 11.5 }}>(obligatoire si vous refusez)</span>
+          </span>
+          <textarea
+            rows={3}
+            value={decisionNote}
+            onChange={(e) => setDecisionNote(e.target.value)}
+            placeholder="Ex. : la couverture ne correspond pas à l'intérieur"
+            style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 6, fontSize: 13, resize: "vertical", fontFamily: "inherit" }}
+          />
         </label>
       )}
       {prereqLabel && (
@@ -2642,6 +2771,21 @@ function GenericStepValidation({
           </ActionButton>
         );
       })()}
+      {counterMode && (
+        <div style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            onClick={handleRefuse}
+            disabled={refusing}
+            style={{ background: "#fff", color: "var(--alert)", border: "1px solid var(--alert)", borderRadius: 6, padding: "8px 14px", minHeight: 40, fontSize: 13, fontWeight: 600, cursor: refusing ? "wait" : "pointer", opacity: refusing ? 0.6 : 1 }}
+          >
+            Refuser et renvoyer à l'infographie
+          </button>
+          <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+            Retire la 1re signature et annule le bon à tirer signé : l'infographe reçoit votre commentaire et refait le BAT. L'ouvrage reste au BAT Final.
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -103,9 +103,13 @@ export async function buildApp() {
         imgSrc: ["'self'", "data:", "blob:"],
         fontSrc: ["'self'", "data:"],
         connectSrc: ["'self'"],
-        workerSrc: ["'self'"],
+        workerSrc: ["'self'", "blob:"],
         manifestSrc: ["'self'"],
-        objectSrc: ["'none'"],
+        // Aperçu intégré d'un scan/PDF chargé localement (blob:) dans la fenêtre
+        // de consultation (ScanViewerModal). Sans `blob:` ici, le navigateur
+        // affiche « Ce contenu est bloqué » au lieu du document.
+        frameSrc: ["'self'", "blob:"],
+        objectSrc: ["'self'", "blob:"],
         baseUri: ["'self'"],
         frameAncestors: ["'self'"],
         formAction: ["'self'"],

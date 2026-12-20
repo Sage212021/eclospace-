@@ -33,6 +33,11 @@ const STEP_ASSIGNABLE_ROLES: Record<string, string[]> = {
   // opérateur 01/10/2026). Ils reçoivent le droit ISBN au seed pour pouvoir le
   // faire réellement une fois le dossier transmis.
   ATTRIBUTION_REFERENCES: ["ASSISTANT_EDITORIAL", "DIR_EDITORIAL", "MAQUETTISTE", "RESP_INFOGRAPHIE"],
+  // Contractualisation (demande opérateur 20/12/2026, D-140) : le dossier peut
+  // être confié au Responsable juridique, au Directeur éditorial OU au Directeur
+  // général lui-même — et plus seulement au service juridique. La liste suit
+  // donc une habilitation explicite, pas le seul rattachement au service.
+  CONTRACTUALISATION: ["RESP_JURIDIQUE", "DIR_EDITORIAL", "DIR_GENERAL"],
 };
 
 // Filtre Prisma sur `userRoles` désignant les personnes affectables à cette
@@ -1323,11 +1328,20 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         select: { id: true, username: true, userRoles: { where: { revokedAt: null }, select: { role: { select: { label: true, departmentId: true } } } } },
         orderBy: { username: "asc" },
       });
-      const assignees = users.map((u) => ({
-        id: u.id,
-        username: u.username,
-        role: u.userRoles.find((r) => r.role.departmentId === nextStatus.departmentId)?.role.label ?? u.userRoles[0]?.role.label ?? null,
-      }));
+      const meId = request.user!.id;
+      const assignees = users
+        .map((u) => ({
+          id: u.id,
+          username: u.username,
+          role: u.userRoles.find((r) => r.role.departmentId === nextStatus.departmentId)?.role.label ?? u.userRoles[0]?.role.label ?? null,
+          // TOUS les rôles actifs (D-140) : une même personne peut cumuler
+          // (ex. « Directeur général · Responsable juridique ») — l'écran les
+          // affiche tous pour qu'on sache à quel titre elle reçoit le dossier.
+          roles: [...new Set(u.userRoles.map((r) => r.role.label))],
+          is_me: u.id === meId,
+        }))
+        // « Moi-même » en tête de liste (le DG peut s'attribuer l'étape).
+        .sort((a, b) => Number(b.is_me) - Number(a.is_me));
       return reply.send({ next_step: { code: nextStatus.code, label: nextStatus.label }, assignees });
     },
   );
@@ -1463,6 +1477,88 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         can_counter_validate: atDouble && preValidated && hasFinalAuthority && step?.preValidatedBy !== request.user!.id,
         is_pre_validator: Boolean(step?.preValidatedBy && step.preValidatedBy === request.user!.id),
         ...(bat ?? {}),
+      });
+    },
+  );
+
+  // REFUS DE LA CONTRE-VALIDATION du BAT Final (demande opérateur 20/12/2026,
+  // D-140). Avant, la Direction générale n'avait que « Contre-valider » ou
+  // « Revenir à l'étape précédente » : rien pour dire « ce BAT ne va pas, on le
+  // reprend ». Ici, la DG refuse AVEC un motif obligatoire :
+  //   • la 1re signature (pré-validation) est retirée — l'ouvrage reste au BAT
+  //     Final, il n'avance pas ;
+  //   • le bon à tirer signé est annulé (statut « cancelled », jamais supprimé)
+  //     pour que l'infographe puisse en rouvrir un avec les bons fichiers ;
+  //   • l'infographe qui avait signé est prévenu avec le motif ; tout est tracé.
+  fastify.post(
+    "/api/v1/manuscripts/:id/bat-counter-validation/refuse",
+    { preHandler: requirePermission("manuscripts", "validation") },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const parsed = z.object({ reason: z.string().trim().min(5).max(1000) }).safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ code: "validation_error", message: "Indiquez le motif du refus (au moins 5 caractères) : l'infographe doit savoir quoi corriger." });
+      }
+      const reason = parsed.data.reason;
+      const manuscript = await prisma.manuscript.findFirst({
+        where: { id, deletedAt: null },
+        select: { id: true, title: true, manuscriptNumber: true, statusId: true, status: { select: { code: true } } },
+      });
+      if (!manuscript) return reply.code(404).send({ code: "not_found", message: "Manuscrit introuvable." });
+      if (manuscript.status?.code !== "VALIDATION_BAT") {
+        return reply.code(409).send({ code: "invalid_step", message: "Le refus de contre-validation ne s'applique qu'à l'étape BAT Final." });
+      }
+      const step = await prisma.manuscriptStep.findUnique({
+        where: { manuscriptId_statusId: { manuscriptId: id, statusId: manuscript.statusId } },
+        select: { preValidatedAt: true, preValidatedBy: true },
+      });
+      if (!step?.preValidatedAt || !step.preValidatedBy) {
+        return reply.code(409).send({ code: "not_pre_validated", message: "Aucune 1re signature à refuser : le BAT n'a pas encore été validé par l'infographie." });
+      }
+      if (step.preValidatedBy === request.user!.id) {
+        return reply.code(409).send({ code: "same_signatory", message: "Vous avez posé la 1re signature : le refus revient à la Direction générale." });
+      }
+      const preValidatorId = step.preValidatedBy;
+      const latestBat = await prisma.batRecord.findFirst({
+        where: { manuscriptId: id },
+        orderBy: { cycleNumber: "desc" },
+        select: { id: true, status: true, cycleNumber: true },
+      });
+
+      await prisma.$transaction(async (tx) => {
+        await tx.manuscriptStep.update({
+          where: { manuscriptId_statusId: { manuscriptId: id, statusId: manuscript.statusId } },
+          data: { preValidatedAt: null, preValidatedBy: null },
+        });
+        if (latestBat && latestBat.status === "signed") {
+          await tx.batRecord.update({ where: { id: latestBat.id }, data: { status: "cancelled" } });
+        }
+      });
+
+      await writeAuditLog({
+        userId: request.user!.id,
+        action: "update",
+        entityType: "manuscript",
+        entityId: id,
+        oldValues: { preValidatedBy: preValidatorId, batStatus: latestBat?.status ?? null },
+        newValues: { counterValidation: "refused", reason, batCancelled: latestBat?.status === "signed" ? latestBat.id : null },
+        ipAddress: request.ip,
+      });
+
+      await notifyUsers({
+        userIds: [preValidatorId],
+        type: "validation",
+        priority: "high",
+        title: `BAT refusé par la Direction générale — ${manuscript.manuscriptNumber}`,
+        body: `La Direction générale n'a pas contre-validé le BAT de « ${manuscript.title} ». Motif : ${reason}. Votre 1re signature est retirée${latestBat?.status === "signed" ? " et le bon à tirer signé est annulé" : ""} : corrigez, ouvrez un nouveau bon à tirer, faites-le signer, puis signez à nouveau.`,
+        entityType: "manuscript",
+        entityId: id,
+      });
+
+      return reply.send({
+        refused: true,
+        bat_cancelled: latestBat?.status === "signed",
+        message: "BAT refusé : l'infographe est prévenu avec votre motif. L'ouvrage reste à l'étape BAT Final.",
       });
     },
   );

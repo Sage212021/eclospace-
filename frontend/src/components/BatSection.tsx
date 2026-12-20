@@ -30,7 +30,9 @@ const STATUS_LABELS: Record<BatRecord["status"], string> = {
   in_control: "Étape 1/3 — Vérification en cours",
   corrections_requested: "Renvoyé en correction",
   awaiting_signature: "Étape 2/3 — En attente de signature",
-  signed: "Étape 3/3 — Signé (bon pour impression)",
+  // « Signé par l'auteur » et non « bon pour impression » (D-140) : tant que la
+  // Direction générale n'a pas contre-validé, rien ne part à l'impression.
+  signed: "Étape 3/3 — Signé par l'auteur",
   cancelled: "Annulé",
 };
 
@@ -386,11 +388,11 @@ function BatCycle({
               onChange={(e) => handleToggle(item.id, e.target.checked)}
             />
             <span style={{ flex: 1 }}>{item.label}</span>
-            {item.isBlocking && (
-              done
-                ? <span style={{ fontSize: 10.5, color: "#2F7D4A", fontWeight: 600, whiteSpace: "nowrap" }}>✓ fait</span>
-                : <span style={{ fontSize: 10, color: "var(--muted)", whiteSpace: "nowrap" }}>obligatoire</span>
-            )}
+            {/* Points facultatifs aussi étiquetés (D-140) : avant, une ligne sans
+                mention laissait croire à un oubli d'affichage. */}
+            {done
+              ? <span style={{ fontSize: 10.5, color: "#2F7D4A", fontWeight: 600, whiteSpace: "nowrap" }}>✓ fait</span>
+              : <span style={{ fontSize: 10, color: item.isBlocking ? "var(--alert)" : "var(--muted)", whiteSpace: "nowrap" }}>{item.isBlocking ? "obligatoire" : "facultatif"}</span>}
           </label>
         );
       })}

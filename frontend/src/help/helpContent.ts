@@ -89,8 +89,8 @@ export const HELP_CONTENT: HelpPole[] = [
         title: "Les codes couleur et les messages",
         purpose: "Les couleurs ont toujours le même sens dans toute l'application.",
         procedure: [
-          "Or : positif, en cours, mis en avant. Bleu marine : fait / validé.",
-          "Orange : retard ou à confirmer. Rouge : critique, erreur ou suppression.",
+          "Or : positif, en cours, mis en avant. Noir : structure et texte. Vert : validé / export.",
+          "Ambre : retard ou à confirmer. Rouge : critique, erreur ou suppression. (Aucun bleu : la charte Éclosion est or / noir / blanc.)",
           "Les chiffres sont en police à chasse fixe (alignés) ; un chiffre rouge ou orange est une alerte.",
         ],
         stuck: [

@@ -1661,6 +1661,13 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-charte-fin-du-bleu-restant",
+      version: "2026.12",
+      title: "Nouveauté — Charte « Noir souverain » : on enlève les derniers restes de bleu",
+      body: "Rappel de la vraie identité Éclosion : OR (#D9B21A) + NOIR + BLANC/ivoire — l'or est la seule couleur d'accent, aucun bleu. Quelques restes de l'ancien bleu marine traînaient encore : la couleur de thème du téléphone (barre d'état quand l'app est installée) était restée en bleu marine — remise en noir ; une petite pastille d'étape « à venir » dans l'espace Auteur était bleutée — remise en gris neutre ; et l'aide en ligne disait encore « bleu marine : fait/validé » — corrigée (or / noir / vert, jamais de bleu). Les documents générés par EclosPace (lettres, factures…) utilisaient déjà le bon or #D9B21A et le vrai logo.",
+      audienceAll: true,
+    },
+    {
       slug: "2026-12-bat-contre-validation-dg-revue",
       version: "2026.12",
       title: "Nouveauté — BAT Final : un écran clair pour la contre-validation de la Direction générale",

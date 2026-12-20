@@ -63,10 +63,24 @@ export function ScanViewerModal({ url, title, onClose }: { url: string; title: s
         </div>
       )}
       {blobUrl && kind === "pdf" && (
-        <iframe title={title} src={blobUrl} style={{ width: "100%", height: "72vh", border: "none", borderRadius: 8 }} />
+        <div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 8 }}>
+            <button type="button" onClick={() => blobUrl && window.open(blobUrl, "_blank", "noopener")} style={{ ...btn, background: "var(--or, #D9B21A)", borderColor: "var(--or, #D9B21A)", color: "#0B0B0C", fontWeight: 600 }}>
+              Ouvrir le document en plein écran
+            </button>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>Si l'aperçu ci-dessous ne s'affiche pas (surtout sur téléphone), touchez ce bouton.</span>
+          </div>
+          <iframe title={title} src={blobUrl} style={{ width: "100%", height: "66vh", border: "1px solid var(--line)", borderRadius: 8, background: "#fff" }} />
+        </div>
       )}
       {blobUrl && kind === "other" && (
-        <div style={{ fontSize: 13, color: "var(--muted)" }}>Aperçu indisponible pour ce type de fichier. Utilisez « Télécharger » ci-dessous.</div>
+        <div style={{ textAlign: "center", padding: "24px 12px" }}>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Ce type de fichier ne s'affiche pas en aperçu intégré.</div>
+          <button type="button" onClick={() => blobUrl && window.open(blobUrl, "_blank", "noopener")} style={{ ...btn, background: "var(--or, #D9B21A)", borderColor: "var(--or, #D9B21A)", color: "#0B0B0C", fontWeight: 600 }}>
+            Ouvrir le document en plein écran
+          </button>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>ou utilisez « Télécharger » ci-dessous.</div>
+        </div>
       )}
     </Modal>
   );

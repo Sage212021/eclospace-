@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 20/12/2026 (suite) — Consultation d'un scan/PDF : débloquer l'aperçu (« Ce contenu est bloqué ») + bouton « Ouvrir en plein écran » (D-141)
+- **Constat opérateur** (2 captures) : en consultant une pièce (Intérieur BOOK GD.pdf, Couverture BAT 02.pdf) dans la fenêtre de consultation (la lightbox `ScanViewerModal` de D-137, réutilisée par la revue DG de contre-validation D-140), rien ne s'affiche — « Ce contenu est bloqué. Pour résoudre le problème, contactez le propriétaire du site. » ou une icône de fichier cassé — et il faut cliquer « Télécharger » pour vraiment consulter. « Il faut corriger cela, ça empêche de consulter directement. »
+- **Diagnostic — deux causes** : (1) **CSP** (`backend/src/app.ts`, `@fastify/helmet`) sans `frameSrc` déclaré → repli sur `'self'`, qui **bloque les `blob:` dans un `<iframe>`** (message « Ce contenu est bloqué ») ; `objectSrc` valait `'none'`. (2) Les navigateurs **mobiles** (Chrome/Android, PWA installée) n'affichent souvent pas un PDF en `<iframe>`, même CSP autorisée — d'où l'obligation de télécharger. Les images passaient déjà (`imgSrc` autorisait `blob:`).
+- **Correctif** : (1) CSP — `frameSrc: ["'self'","blob:"]`, `objectSrc: ["'self'","blob:"]`, `workerSrc: ["'self'","blob:"]`. (2) `ScanViewerModal.tsx` — le PDF garde son aperçu `<iframe>` (desktop) mais une barre ajoute un bouton **or** « Ouvrir le document en plein écran » (`window.open(blobUrl,"_blank","noopener")` — fiable sur téléphone, n'oblige plus à télécharger) + l'indication « si l'aperçu ne s'affiche pas… touchez ce bouton » ; le type « autre » montre le même bouton au lieu d'un aperçu illisible. « Télécharger » / « Fermer » conservés.
+- **Validation** : backend `tsc` + frontend `tsc` + `npm run build` au vert ; tests `bat-counter-validation-review` + `notify-push` au vert (l'app démarre bien avec la CSP modifiée). Aucune migration.
+- **Suivi** : note « Nouveauté » diffusée (Infographie/Maquette/CQ/Direction éditoriale/DG). Décision **D-141**. ⚠️ La CSP étant côté serveur, c'est visible **après redéploiement** d'eclospace-recette.
+
 ### 15/12/2026 (suite) — Production : compteur « Livrés » par étape, Maquette ne reste plus à 0 (D-121)
 - **Constat opérateur** (capture) : Maquette / Mise en page = 0 partout, alors que tout livre y passe. Doit refléter le nombre réel.
 - **Diagnostic** : donnée OK (étape validée au passage). Bug de comptage : `doneRows` gardait une seule ligne par ouvrage (dernière étape franchie) → l'étape amont Maquette était avalée.

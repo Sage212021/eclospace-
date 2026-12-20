@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-consultation-scan-ouvrir-plein-ecran",
+      version: "2026.12",
+      title: "Nouveauté — Consulter un scan ou un PDF : l'aperçu ne se bloque plus, et un bouton « Ouvrir en plein écran »",
+      body: "Vous nous avez signalé qu'en consultant une pièce (un PDF d'intérieur, une couverture…) la fenêtre affichait « Ce contenu est bloqué » ou une icône de fichier cassé, et qu'il fallait cliquer sur « Télécharger » pour vraiment voir le document. C'est corrigé. L'aperçu s'affiche maintenant directement dans l'application. Et pour que ça marche à coup sûr, surtout sur téléphone, nous avons ajouté un bouton doré « Ouvrir le document en plein écran » : si jamais l'aperçu ne s'affiche pas sur votre appareil, touchez ce bouton et le document s'ouvre en grand, sans que vous ayez à le télécharger. Les boutons « Télécharger » et « Fermer » restent là. À noter : cette correction sera active après le prochain déploiement de l'application.",
+      permissionModules: ["bat"],
+      departmentCodes: ["DG", "INFOG", "MAQ", "CQ", "DIRED"],
+    },
+    {
       slug: "2026-12-bat-contre-validation-dg-revue",
       version: "2026.12",
       title: "Nouveauté — BAT Final : un écran clair pour la contre-validation de la Direction générale",

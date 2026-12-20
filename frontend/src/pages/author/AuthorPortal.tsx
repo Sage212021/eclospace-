@@ -226,7 +226,7 @@ export function AuthorPortal({ userName, onLogout }: { userName: string; onLogou
             <h4 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--marine, #0b0b0c)", marginTop: 18 }}>{t("author.progress", "Avancement")}</h4>
             <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {detail.timeline.map((s, i) => {
-                const color = s.state === "done" ? "var(--or, #d9b21a)" : s.state === "current" ? "var(--marine, #0b0b0c)" : "var(--line, #E3DECF)";
+                const color = s.state === "done" ? "var(--or, #d9b21a)" : s.state === "current" ? "var(--marine, #0b0b0c)" : "#CBD2DE";
                 return (
                   <li key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", paddingBottom: 14 }}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>

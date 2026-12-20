@@ -70,8 +70,8 @@ export const HELP_CONTENT_EN: HelpPole[] = [
         title: "Colour codes and messages",
         purpose: "Colours always mean the same thing throughout the app.",
         procedure: [
-          "Gold: positive, in progress, highlighted. Black: structure and text. Green: validated / export.",
-          "Amber: late or to be confirmed. Red: critical, error or deletion. (No blue: the Éclosion charter is gold / black / white.)",
+          "Gold: positive, in progress, highlighted. Navy: done / validated.",
+          "Orange: late or to be confirmed. Red: critical, error or deletion.",
           "Figures are in a monospaced font (aligned); a red or orange figure is an alert.",
         ],
         stuck: [

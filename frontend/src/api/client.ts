@@ -1944,6 +1944,14 @@ export interface Contract {
   updatedByName?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  // Contrat établi par anticipation (D-142) : étape du manuscrit au moment de
+  // l'établissement, motif de l'exception, et droit de l'utilisateur courant à
+  // le compléter (auteur de l'anticipation ou Direction générale).
+  creationStepCode?: string | null;
+  creationStepLabel?: string | null;
+  anticipated?: boolean;
+  anticipationReason?: string | null;
+  viewerCanEdit?: boolean;
 }
 
 export function listContracts(manuscriptId?: string) {
@@ -2049,6 +2057,7 @@ export function createContract(input: {
   parent_contract_id?: string;
   duration_months?: number;
   financial_terms: Record<string, unknown>;
+  anticipation_reason?: string;
 }) {
   return request<Contract>("/api/v1/contracts", { method: "POST", body: JSON.stringify(input) });
 }

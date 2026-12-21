@@ -2700,6 +2700,14 @@ model Contract {
   // Modifiables tant que le contrat n'est pas signé.
   articleOverrides   Json?          @map("article_overrides")
   status             ContractStatus @default(preparation)
+  // Traçabilité de l'étape (D-142) : étape du manuscrit au moment où le contrat
+  // a été établi (code + libellé figé), et contrat « établi par anticipation »
+  // quand c'est AVANT la Contractualisation — avec le motif de l'exception.
+  // Date et auteur : createdAt / createdBy.
+  creationStepCode   String?        @map("creation_step_code")
+  creationStepLabel  String?        @map("creation_step_label")
+  anticipated        Boolean        @default(false)
+  anticipationReason String?        @map("anticipation_reason")
 
   createdAt DateTime  @default(now()) @map("created_at")
   createdBy String?   @map("created_by")

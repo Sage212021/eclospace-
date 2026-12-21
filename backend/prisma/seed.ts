@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-contrat-par-anticipation",
+      version: "2026.12",
+      title: "Nouveauté — Contrats : le Directeur éditorial peut établir un contrat d'auteur par anticipation",
+      body: "Certains auteurs demandent leur contrat alors que leur livre est encore en production. C'est maintenant possible, à titre exceptionnel. Sur la fiche de l'ouvrage, rubrique « Contrats », le Directeur éditorial voit le bouton « Établir le contrat d'auteur (par anticipation) » dès la Planification et jusqu'à la Contractualisation. Il indique simplement le motif (par exemple : « l'auteur en a besoin pour un dossier de subvention »). Le contrat garde une trace claire : « Établi par anticipation le …, manuscrit à l'étape « Correction éditoriale » — par … », avec le motif. La Direction générale reçoit une notification et tout est inscrit au journal. Rien ne change pour la suite : à la Contractualisation, le contrat signé est repris tel quel et la validation finale reste à la Direction générale.",
+      permissionModules: ["contracts"],
+      departmentCodes: ["DG", "DIRED", "JURID"],
+    },
+    {
       slug: "2026-12-ebooks-amazon-kdp",
       version: "2026.12",
       title: "Nouveauté — Ebooks Amazon KDP : un espace pour publier nos livres numériques sur Amazon",

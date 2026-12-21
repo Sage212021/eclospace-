@@ -63,3 +63,67 @@ export async function canPrepareContractForManuscript(
   const delegateId = await contractualisationDelegateId(manuscriptId);
   return !!delegateId && delegateId === user.id;
 }
+
+// ── Contrat d'auteur établi PAR ANTICIPATION (D-142) ─────────────────────────
+// Certains auteurs demandent leur contrat alors que le manuscrit est encore en
+// production. Exception encadrée : le Directeur éditorial (et la Direction
+// générale) peut établir un contrat d'ÉDITION avant l'étape Contractualisation,
+// à partir de la Planification (décision éditoriale prise), avec un MOTIF
+// obligatoire. Le contrat garde l'étape à laquelle il a été établi, la date et
+// l'auteur (createdAt/createdBy) ; tout est journalisé et la DG est prévenue.
+// La Contractualisation reste inchangée : le contrat signé (scan) y est repris,
+// et le clic final reste réservé à la Direction générale.
+export const ANTICIPATION_MIN_STEP_ORDER = 5; // Planification du projet
+
+export function isContractAnticipator(user: EffectiveUser): boolean {
+  return isDirectionGenerale(user) || user.roles.includes("DIR_EDITORIAL");
+}
+
+export interface ManuscriptStepInfo {
+  code: string;
+  label: string;
+  stepOrder: number;
+}
+
+export async function manuscriptStepInfo(manuscriptId: string): Promise<ManuscriptStepInfo | null> {
+  const m = await prisma.manuscript.findUnique({
+    where: { id: manuscriptId },
+    select: { status: { select: { code: true, label: true, stepOrder: true } } },
+  });
+  return m?.status ?? null;
+}
+
+let contractualisationOrder: number | null = null;
+export async function getContractualisationStepOrder(): Promise<number | null> {
+  if (contractualisationOrder != null) return contractualisationOrder;
+  const status = await prisma.workflowStatus.findUnique({ where: { code: CONTRACTUALISATION_CODE }, select: { stepOrder: true } });
+  contractualisationOrder = status?.stepOrder ?? null;
+  return contractualisationOrder;
+}
+
+// Le manuscrit est-il AVANT la Contractualisation ? (→ contrat « par anticipation »)
+export function isBeforeContractualisation(step: ManuscriptStepInfo | null, ctrOrder: number | null): boolean {
+  return !!step && ctrOrder != null && step.stepOrder < ctrOrder;
+}
+
+// Fenêtre d'anticipation : de la Planification jusqu'à la veille de la
+// Contractualisation. Renvoie null si ouverte, sinon le motif du refus.
+export function anticipationRefusal(step: ManuscriptStepInfo | null, ctrOrder: number | null): string | null {
+  if (!step) return "Ouvrage introuvable.";
+  if (step.stepOrder < ANTICIPATION_MIN_STEP_ORDER) {
+    return `Le manuscrit n'a pas encore franchi la décision éditoriale (étape actuelle : « ${step.label} ») : un contrat ne peut pas encore être établi.`;
+  }
+  if (!isBeforeContractualisation(step, ctrOrder)) {
+    return `Le manuscrit est à l'étape « ${step.label} » : le contrat s'établit dans le circuit normal de contractualisation.`;
+  }
+  return null;
+}
+
+export async function canAnticipateContractForManuscript(
+  user: EffectiveUser,
+  manuscriptId: string | null | undefined,
+): Promise<boolean> {
+  if (!manuscriptId || !isContractAnticipator(user)) return false;
+  const [step, ctrOrder] = await Promise.all([manuscriptStepInfo(manuscriptId), getContractualisationStepOrder()]);
+  return anticipationRefusal(step, ctrOrder) === null;
+}

@@ -4,7 +4,17 @@ import { z } from "zod";
 import { ContractDispatchChannel, ContractDocumentKind, ContractType, ContractStatus, EconomicModel, RoyaltyBase, SignatureParty, StatementPeriodicity } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requirePermission } from "../lib/permissions.js";
-import { canPrepareContractForManuscript } from "../lib/contractualisation.js";
+import {
+  anticipationRefusal,
+  canAnticipateContractForManuscript,
+  canPrepareContractForManuscript,
+  getContractualisationStepOrder,
+  isBeforeContractualisation,
+  isContractAnticipator,
+  isDirectionGenerale,
+  manuscriptStepInfo,
+} from "../lib/contractualisation.js";
+import { notifyRole } from "../lib/notify.js";
 import { writeAuditLog } from "../lib/audit.js";
 
 // Autorisation « saisie » des contrats avec ACCÈS SCOPÉ pour la
@@ -25,13 +35,32 @@ function allowContractSaisie() {
     const params = request.params as { id?: string };
     let manuscriptId: string | null = null;
     if (params.id) {
-      const contract = await prisma.contract.findUnique({ where: { id: params.id }, select: { manuscriptId: true } });
+      const contract = await prisma.contract.findUnique({ where: { id: params.id }, select: { manuscriptId: true, anticipated: true, createdBy: true } });
       manuscriptId = contract?.manuscriptId ?? null;
+      // Contrat établi PAR ANTICIPATION (D-142) : son auteur (Directeur
+      // éditorial) — ou la Direction générale — peut le compléter ensuite
+      // (clauses, pièces, scan signé), quelle que soit l'étape du manuscrit.
+      if (contract?.anticipated && isContractAnticipator(request.user) && (isDirectionGenerale(request.user) || contract.createdBy === request.user.id)) return;
     } else {
       const body = request.body as { manuscript_id?: string } | undefined;
       manuscriptId = body?.manuscript_id ?? null;
     }
     if (await canPrepareContractForManuscript(request.user, manuscriptId)) return;
+    // Création PAR ANTICIPATION (D-142) : Directeur éditorial / DG, manuscrit
+    // entre la Planification et la Contractualisation. Le motif et le type
+    // (édition) sont contrôlés dans la route de création.
+    if (!params.id && (await canAnticipateContractForManuscript(request.user, manuscriptId))) {
+      (request as FastifyRequest & { contractViaAnticipation?: boolean }).contractViaAnticipation = true;
+      return;
+    }
+    // Directeur éditorial hors fenêtre d'anticipation : message explicite.
+    if (!params.id && manuscriptId && isContractAnticipator(request.user)) {
+      const refusal = anticipationRefusal(await manuscriptStepInfo(manuscriptId), await getContractualisationStepOrder());
+      if (refusal) {
+        reply.code(403).send({ code: "forbidden", message: refusal });
+        return;
+      }
+    }
     void writeAuditLog({ userId: request.user.id, action: "access_denied", entityType: "permission", entityId: "contracts:saisie", newValues: { method: request.method, url: request.url }, ipAddress: request.ip }).catch(() => {});
     reply.code(403).send({ code: "forbidden", message: "Action non autorisée : droit « contrats (saisie) » requis — ou dossier non délégué / hors contractualisation." });
   };
@@ -148,6 +177,9 @@ const createContractSchema = z.object({
   formats: z.array(z.string()).default([]),
   duration_months: z.number().int().positive().optional(),
   financial_terms: financialTermsSchema,
+  // Motif d'un contrat établi par anticipation (D-142) — obligatoire pour le
+  // Directeur éditorial hors circuit normal, facultatif pour le Juridique.
+  anticipation_reason: z.string().trim().max(1000).optional(),
 });
 
 // Libellés lisibles des types de contrat (pour les messages d'erreur).
@@ -197,6 +229,27 @@ export default async function contractRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ code: "validation_error", message: "Champs invalides.", details: parsed.error.issues });
     }
     const body = parsed.data;
+
+    // Étape du manuscrit au moment de l'établissement (D-142) : figée sur le
+    // contrat. Avant la Contractualisation → contrat « établi par anticipation ».
+    const creationStep = body.manuscript_id ? await manuscriptStepInfo(body.manuscript_id) : null;
+    const anticipated = isBeforeContractualisation(creationStep, await getContractualisationStepOrder());
+    const viaAnticipation = Boolean((request as FastifyRequest & { contractViaAnticipation?: boolean }).contractViaAnticipation);
+    const anticipationReason = body.anticipation_reason?.trim() || null;
+    if (viaAnticipation) {
+      if (body.type !== "edition") {
+        return reply.code(403).send({
+          code: "forbidden",
+          message: `Par anticipation, seul un contrat d'édition (contrat d'auteur) peut être établi — le type « ${CONTRACT_TYPE_LABELS[body.type] ?? body.type} » suit le circuit normal du Juridique.`,
+        });
+      }
+      if (!anticipationReason || anticipationReason.length < 5) {
+        return reply.code(400).send({
+          code: "anticipation_reason_required",
+          message: `Contrat établi par anticipation (manuscrit à l'étape « ${creationStep?.label ?? "?"} ») : indiquez le motif de l'exception (par exemple « l'auteur demande son contrat avant la fin de la production »).`,
+        });
+      }
+    }
 
     // Contrôle serveur des taux de droits d'auteur. Garde-fou générique d'abord
     // (un taux reste une fraction entre 0 et 100 %), puis la fourchette 8–15 %
@@ -270,6 +323,10 @@ export default async function contractRoutes(fastify: FastifyInstance) {
           formats: body.formats,
           durationMonths: body.duration_months,
           financialTerms: JSON.parse(JSON.stringify(body.financial_terms)),
+          creationStepCode: creationStep?.code ?? null,
+          creationStepLabel: creationStep?.label ?? null,
+          anticipated,
+          anticipationReason: anticipated ? anticipationReason : null,
           createdBy: request.user!.id,
           updatedBy: request.user!.id,
         },
@@ -297,9 +354,29 @@ export default async function contractRoutes(fastify: FastifyInstance) {
       action: "create",
       entityType: "contract",
       entityId: contract.id,
-      newValues: { contractNumber, type: body.type, partnerId: body.partner_id },
+      newValues: {
+        contractNumber, type: body.type, partnerId: body.partner_id,
+        creationStep: creationStep ? { code: creationStep.code, label: creationStep.label } : null,
+        ...(anticipated ? { anticipated: true, anticipationReason } : {}),
+      },
       ipAddress: request.ip,
     });
+
+    // Exception tracée : la Direction générale est prévenue de tout contrat
+    // établi PAR ANTICIPATION par le Directeur éditorial (pas quand c'est elle,
+    // ni pour le Juridique qui garde son fonctionnement habituel).
+    if (viaAnticipation && !isDirectionGenerale(request.user!)) {
+      const ms = await prisma.manuscript.findUnique({ where: { id: body.manuscript_id! }, select: { manuscriptNumber: true, title: true } });
+      await notifyRole({
+        roleCode: "DIR_GENERAL",
+        type: "autre",
+        priority: "medium",
+        title: `Contrat établi par anticipation — ${ms?.manuscriptNumber ?? contractNumber}`,
+        body: `${request.user!.username} a établi le contrat ${contractNumber} pour « ${ms?.title ?? "?"} » alors que le manuscrit est à l'étape « ${creationStep?.label ?? "?"} » (avant la Contractualisation).${anticipationReason ? ` Motif : ${anticipationReason}` : ""}`,
+        entityType: "manuscript",
+        entityId: body.manuscript_id!,
+      }).catch(() => {});
+    }
 
     return reply.code(201).send(contract);
   });
@@ -334,10 +411,16 @@ export default async function contractRoutes(fastify: FastifyInstance) {
 
     // Traçabilité : qui a saisi / modifié en dernier chaque contrat.
     const actorNames = await resolveActorNames(filtered.flatMap((c) => [c.createdBy, c.updatedBy]));
+    const u = request.user!;
     const withTrace = filtered.map((c) => ({
       ...c,
       createdByName: c.createdBy ? actorNames.get(c.createdBy) ?? null : null,
       updatedByName: c.updatedBy ? actorNames.get(c.updatedBy) ?? null : null,
+      // L'utilisateur courant peut-il compléter ce contrat ? (droit de saisie, ou
+      // contrat établi par anticipation par lui / Direction générale — D-142).
+      viewerCanEdit:
+        u.permissions.has("contracts:saisie") ||
+        (c.anticipated && isContractAnticipator(u) && (isDirectionGenerale(u) || c.createdBy === u.id)),
     }));
 
     return reply.send(withTrace);

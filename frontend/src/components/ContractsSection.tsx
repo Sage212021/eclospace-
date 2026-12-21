@@ -132,13 +132,17 @@ interface ContractsSectionProps {
   canCreate: boolean;
   canValidate: boolean;
   canRemitAuthor?: boolean;
+  // Contrat d'auteur PAR ANTICIPATION (D-142) : ouvert au Directeur éditorial
+  // (et à la DG) entre la Planification et la Contractualisation.
+  anticipation?: { open: boolean; stepLabel: string; reasonRequired: boolean };
 }
 
 // Juridique et contrats (Ch. 9) — circuit de validation affiché comme une
 // suite d'étapes, cohérent avec la frise du manuscrit (guide de style §5.1).
 // La contrepartie du contrat est un Partenaire (fiche unique auteur +
 // prestataires externes — décision opérateur du 04/07/2026).
-export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, canValidate, canRemitAuthor = false }: ContractsSectionProps) {
+export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, canValidate, canRemitAuthor = false, anticipation }: ContractsSectionProps) {
+  const canAnticipate = !canCreate && !!anticipation?.open;
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -200,9 +204,9 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
             📝 Modèles de contrats
           </button>
         )}
-        {canCreate && (
+        {(canCreate || canAnticipate) && (
           <button onClick={() => setShowForm((v) => !v)} style={secondaryButtonStyle}>
-            {showForm ? "Annuler" : "+ Nouveau contrat"}
+            {showForm ? "Annuler" : canAnticipate ? "+ Établir le contrat d'auteur (par anticipation)" : "+ Nouveau contrat"}
           </button>
         )}
       </div>
@@ -211,7 +215,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
 
       {/* Joindre un contrat signé en indiquant explicitement le n° de contrat :
           le fichier est attribué au contrat portant ce numéro (sécurité). */}
-      {canCreate && contracts.length > 0 && (
+      {(canCreate || contracts.some((c) => c.viewerCanEdit)) && contracts.length > 0 && (
         <SignedScanByNumber contracts={contracts} onDone={refresh} onError={setError} />
       )}
 
@@ -219,6 +223,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
         <NewContractForm
           manuscriptId={manuscriptId}
           defaultPartnerId={defaultPartnerId}
+          anticipation={anticipation?.open ? anticipation : undefined}
           onCreated={() => {
             setShowForm(false);
             refresh();
@@ -229,13 +234,14 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
 
       {contracts.length === 0 && !showForm && <p style={{ color: "var(--muted)", fontSize: 13 }}>Aucun contrat pour ce manuscrit.</p>}
 
-      {contracts.map((contract) => (
+      {contracts.map((contract) => { const canEditC = canCreate || !!contract.viewerCanEdit; return (
         <div key={contract.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginTop: 10, fontSize: 13 }}>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--muted)" }}>{contract.contractNumber}</div>
           <div>
             {contract.type}
             {contract.economicModel ? ` (${ECONOMIC_MODEL_LABELS[contract.economicModel] ?? contract.economicModel})` : ""} — {contract.partner.firstName} {contract.partner.lastName}
           </div>
+          <AnticipationTrace contract={contract} />
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
             <span style={{ background: "var(--eclosion-soft)", color: "var(--eclosion)", borderRadius: 999, padding: "2px 10px", fontSize: 11 }}>
               {STATUS_LABELS[contract.status]}
@@ -276,12 +282,12 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
               extras={[
                 { label: "Transférer (messagerie / WhatsApp)", onSelect: () => setTransferContract(contract) },
                 ...(canCreate ? [{ label: "Ajouter un avenant", onSelect: () => setAmendContract(contract) }] : []),
-                ...(canCreate && !["active", "terminated", "expired"].includes(contract.status) ? [{ label: "👁 Aperçu & modifier le contrat (clauses)", onSelect: () => setArticleContract(contract) }] : []),
+                ...(canEditC && !["active", "terminated", "expired"].includes(contract.status) ? [{ label: "👁 Aperçu & modifier le contrat (clauses)", onSelect: () => setArticleContract(contract) }] : []),
               ]}
             />
             {/* « Modifier » VISIBLE (plus seulement dans le menu) : revenir sur les
                 renseignements du contrat tant qu'il n'est pas signé. */}
-            {canCreate && !["active", "terminated", "expired"].includes(contract.status) && (
+            {canEditC && !["active", "terminated", "expired"].includes(contract.status) && (
               <button onClick={() => setEditContract(contract)} style={secondaryButtonStyle}>
                 ✏️ Modifier
               </button>
@@ -321,13 +327,13 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
           )}
 
           {/* Coordonnées de la contrepartie — e-mail et WhatsApp pour les notifications. */}
-          <ContactBlock partner={contract.partner} canEdit={canCreate} onChanged={refresh} onError={setError} />
+          <ContactBlock partner={contract.partner} canEdit={canEditC} onChanged={refresh} onError={setError} />
 
           {/* Identité civile de l'auteur reprise en tête du contrat d'édition. */}
-          {contract.type === "edition" && <AuthorIdentityBlock partner={contract.partner} canEdit={canCreate} onChanged={refresh} onError={setError} />}
+          {contract.type === "edition" && <AuthorIdentityBlock partner={contract.partner} canEdit={canEditC} onChanged={refresh} onError={setError} />}
 
           {/* Contrat physique signé, numérisé (PDF ou images) + annexes. */}
-          <DocumentsBlock contractId={contract.id} canManage={canCreate} partnerWhatsapp={contract.partner.whatsapp} onDispatched={bumpDispatch} onError={setError} />
+          <DocumentsBlock contractId={contract.id} canManage={canEditC} partnerWhatsapp={contract.partner.whatsapp} onDispatched={bumpDispatch} onError={setError} />
 
           {/* Journal d'envoi : preuve de transmission du contrat à l'auteur. */}
           <DispatchJournal contractId={contract.id} refreshToken={dispatchVersion} />
@@ -338,7 +344,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
               contractId={contract.id}
               partnerId={contract.partner.id}
               manuscriptId={manuscriptId}
-              canManage={canCreate}
+              canManage={canEditC}
               canRemit={canRemitAuthor}
               onError={setError}
             />
@@ -347,7 +353,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
           {/* Traçabilité : qui a saisi / modifié en dernier. */}
           <TraceabilityLine contract={contract} />
         </div>
-      ))}
+      ); })}
 
       {signing && (
         <SignatureModal
@@ -1439,6 +1445,24 @@ function ContractTemplatesModal({ templates, canEdit, onClose, onSaved, onError 
 
 // Traçabilité (contrainte d'intégrité — modèle §13) : chaque contrat conserve
 // qui l'a saisi et qui l'a modifié en dernier. Ligne informative, non modifiable.
+// Trace d'un contrat établi PAR ANTICIPATION (D-142) : quand, à quelle étape
+// du manuscrit, par qui et pourquoi. Pour les autres contrats, l'étape
+// d'établissement reste visible discrètement.
+function AnticipationTrace({ contract }: { contract: Contract }) {
+  if (!contract.creationStepLabel) return null;
+  const date = contract.createdAt ? new Date(contract.createdAt).toLocaleDateString("fr-FR") : "—";
+  if (!contract.anticipated) {
+    return <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Établi à l'étape « {contract.creationStepLabel} »</div>;
+  }
+  return (
+    <div style={{ background: "var(--eclosion-soft)", borderLeft: "3px solid var(--eclosion)", borderRadius: 6, padding: "6px 10px", marginTop: 6, fontSize: 12 }}>
+      <strong style={{ color: "var(--eclosion-dark, #9a7a12)" }}>Établi par anticipation</strong> le <span style={{ fontFamily: "var(--font-mono)" }}>{date}</span>, manuscrit à l'étape « <strong>{contract.creationStepLabel}</strong> »
+      {contract.createdByName ? <> — par {contract.createdByName}</> : null}
+      {contract.anticipationReason ? <div style={{ color: "var(--ink)", marginTop: 2 }}>Motif : {contract.anticipationReason}</div> : null}
+    </div>
+  );
+}
+
 function TraceabilityLine({ contract }: { contract: Contract }) {
   if (!contract.createdByName && !contract.updatedByName) return null;
   const created = contract.createdAt ? new Date(contract.createdAt).toLocaleDateString("fr-FR") : null;
@@ -1668,15 +1692,19 @@ function PartnerFormModal({
 function NewContractForm({
   manuscriptId,
   defaultPartnerId,
+  anticipation,
   onCreated,
   onError,
 }: {
   manuscriptId: string;
   defaultPartnerId: string;
+  anticipation?: { stepLabel: string; reasonRequired: boolean };
   onCreated: () => void;
   onError: (m: string) => void;
 }) {
   const [type, setType] = useState("edition");
+  // Motif d'un contrat établi par anticipation (D-142).
+  const [anticipationReason, setAnticipationReason] = useState("");
   // Modèle économique (D-054) — axe distinct du type. Pilote l'affichage :
   // droits d'auteur quand ils s'appliquent, sinon champs de prestation.
   const [economicModel, setEconomicModel] = useState<"compte_editeur" | "compte_auteur" | "compte_demi" | "autre">("compte_editeur");
@@ -1803,6 +1831,7 @@ function NewContractForm({
         ...(royaltiesApply && durationYears > 0 ? { duration_months: durationYears * 12 } : {}),
         // Date de signature (commune à tous les modèles) si renseignée.
         financial_terms: { ...financial_terms, ...(signingDate.trim() ? { signing_date: signingDate.trim() } : {}) },
+        ...(anticipation && anticipationReason.trim() ? { anticipation_reason: anticipationReason.trim() } : {}),
       });
       onCreated();
     } catch (err) {
@@ -1812,10 +1841,31 @@ function NewContractForm({
 
   return (
     <form onSubmit={handleSubmit} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginBottom: 10 }}>
+      {anticipation && (
+        <div style={{ background: "var(--eclosion-soft)", border: "1px solid var(--eclosion)", borderRadius: 8, padding: "10px 12px", marginBottom: 10, fontSize: 12.5 }}>
+          <div style={{ fontWeight: 700, color: "var(--eclosion-dark, #9a7a12)" }}>Contrat établi par anticipation</div>
+          <div style={{ marginTop: 2 }}>
+            Le manuscrit est à l'étape « <strong>{anticipation.stepLabel}</strong> », avant la Contractualisation. Ce contrat sera marqué « établi par anticipation » avec cette étape, la date et votre nom ; la Direction générale en sera informée.
+            La Contractualisation reprendra ce contrat (scan signé), et sa validation finale reste réservée à la Direction générale.
+          </div>
+          <label style={{ display: "block", fontSize: 12, marginTop: 8 }}>
+            Motif de l'exception {anticipation.reasonRequired ? "(obligatoire)" : "(facultatif)"}
+            <textarea
+              value={anticipationReason}
+              onChange={(e) => setAnticipationReason(e.target.value)}
+              rows={2}
+              required={anticipation.reasonRequired}
+              minLength={anticipation.reasonRequired ? 5 : undefined}
+              placeholder="ex. L'auteur demande son contrat pour un dossier de subvention, avant la fin de la production."
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontFamily: "inherit" }}
+            />
+          </label>
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
         <label style={{ fontSize: 12 }}>
           Type
-          <select value={type} onChange={(e) => setType(e.target.value)} style={inputStyle}>
+          <select value={type} onChange={(e) => setType(e.target.value)} style={inputStyle} disabled={!!anticipation?.reasonRequired} title={anticipation?.reasonRequired ? "Par anticipation, seul le contrat d'édition (contrat d'auteur) peut être établi." : undefined}>
             <option value="edition">Édition</option>
             <option value="coedition">Coédition</option>
             <option value="cession">Cession de droits</option>

@@ -149,6 +149,10 @@ const FOCUS_LABELS: Record<string, string> = {
 type ManuscriptWithExtras = ManuscriptDetailData;
 
 const CONTRACTUALISATION_STEP_ORDER = 5;
+// Contrat par anticipation (D-142) : fenêtre Planification (5) → veille de la
+// Contractualisation (13, ordre réel de l'étape dans le circuit).
+const ANTICIPATION_MIN_STEP_ORDER = 5;
+const CONTRACTUALISATION_WORKFLOW_ORDER = 13;
 const PLANIFICATION_STEP_ORDER = 6;
 const MISE_EN_PAGE_STEP_ORDER = 10;
 
@@ -1091,6 +1095,16 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
           canCreate={permissions.has("contracts:saisie")}
           canValidate={permissions.has("contracts:validation")}
           canRemitAuthor={permissions.has("stock:saisie")}
+          // Contrat d'auteur PAR ANTICIPATION (D-142) : Directeur éditorial / DG,
+          // de la Planification jusqu'à la veille de la Contractualisation.
+          anticipation={{
+            open:
+              (permissions.has("contracts:saisie") || (!!roles && (roles.has("DIR_EDITORIAL") || roles.has("DIR_GENERAL") || roles.has("ADMIN_GENERAL")))) &&
+              manuscript.status.stepOrder >= ANTICIPATION_MIN_STEP_ORDER &&
+              manuscript.status.stepOrder < CONTRACTUALISATION_WORKFLOW_ORDER,
+            stepLabel: manuscript.status.label,
+            reasonRequired: !permissions.has("contracts:saisie"),
+          }}
         />
       )}
 

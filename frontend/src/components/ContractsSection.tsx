@@ -206,7 +206,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
         )}
         {(canCreate || canAnticipate) && (
           <button onClick={() => setShowForm((v) => !v)} style={secondaryButtonStyle}>
-            {showForm ? "Annuler" : canAnticipate ? "+ Établir le contrat d'auteur (par anticipation)" : "+ Nouveau contrat"}
+            {showForm ? "Annuler" : canAnticipate ? "+ Établir spécialement le contrat d'auteur" : "+ Nouveau contrat"}
           </button>
         )}
       </div>
@@ -223,7 +223,7 @@ export function ContractsSection({ manuscriptId, defaultPartnerId, canCreate, ca
         <NewContractForm
           manuscriptId={manuscriptId}
           defaultPartnerId={defaultPartnerId}
-          anticipation={anticipation?.open ? anticipation : undefined}
+          anticipation={canAnticipate && anticipation ? anticipation : undefined}
           onCreated={() => {
             setShowForm(false);
             refresh();
@@ -1445,18 +1445,16 @@ function ContractTemplatesModal({ templates, canEdit, onClose, onSaved, onError 
 
 // Traçabilité (contrainte d'intégrité — modèle §13) : chaque contrat conserve
 // qui l'a saisi et qui l'a modifié en dernier. Ligne informative, non modifiable.
-// Trace d'un contrat établi PAR ANTICIPATION (D-142) : quand, à quelle étape
-// du manuscrit, par qui et pourquoi. Pour les autres contrats, l'étape
-// d'établissement reste visible discrètement.
+// Mention « Établi spécialement » d'un contrat établi par anticipation (D-142,
+// D-143) : quand, à quelle étape du manuscrit, par qui et pourquoi. Les
+// contrats établis selon la procédure normale n'affichent rien de plus.
 function AnticipationTrace({ contract }: { contract: Contract }) {
-  if (!contract.creationStepLabel) return null;
+  // Procédure normale : aucune mention (D-143).
+  if (!contract.anticipated) return null;
   const date = contract.createdAt ? new Date(contract.createdAt).toLocaleDateString("fr-FR") : "—";
-  if (!contract.anticipated) {
-    return <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Établi à l'étape « {contract.creationStepLabel} »</div>;
-  }
   return (
     <div style={{ background: "var(--eclosion-soft)", borderLeft: "3px solid var(--eclosion)", borderRadius: 6, padding: "6px 10px", marginTop: 6, fontSize: 12 }}>
-      <strong style={{ color: "var(--eclosion-dark, #9a7a12)" }}>Établi par anticipation</strong> le <span style={{ fontFamily: "var(--font-mono)" }}>{date}</span>, manuscrit à l'étape « <strong>{contract.creationStepLabel}</strong> »
+      <strong style={{ color: "var(--eclosion-dark, #9a7a12)" }}>Établi spécialement</strong> (par anticipation) le <span style={{ fontFamily: "var(--font-mono)" }}>{date}</span>, manuscrit à l'étape « <strong>{contract.creationStepLabel}</strong> »
       {contract.createdByName ? <> — par {contract.createdByName}</> : null}
       {contract.anticipationReason ? <div style={{ color: "var(--ink)", marginTop: 2 }}>Motif : {contract.anticipationReason}</div> : null}
     </div>
@@ -1843,9 +1841,9 @@ function NewContractForm({
     <form onSubmit={handleSubmit} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginBottom: 10 }}>
       {anticipation && (
         <div style={{ background: "var(--eclosion-soft)", border: "1px solid var(--eclosion)", borderRadius: 8, padding: "10px 12px", marginBottom: 10, fontSize: 12.5 }}>
-          <div style={{ fontWeight: 700, color: "var(--eclosion-dark, #9a7a12)" }}>Contrat établi par anticipation</div>
+          <div style={{ fontWeight: 700, color: "var(--eclosion-dark, #9a7a12)" }}>Contrat établi spécialement</div>
           <div style={{ marginTop: 2 }}>
-            Le manuscrit est à l'étape « <strong>{anticipation.stepLabel}</strong> », avant la Contractualisation. Ce contrat sera marqué « établi par anticipation » avec cette étape, la date et votre nom ; la Direction générale en sera informée.
+            Le manuscrit est à l'étape « <strong>{anticipation.stepLabel}</strong> », avant la Contractualisation. Ce contrat portera la mention « Établi spécialement » avec cette étape, la date et votre nom ; la Direction générale en sera informée.
             La Contractualisation reprendra ce contrat (scan signé), et sa validation finale reste réservée à la Direction générale.
           </div>
           <label style={{ display: "block", fontSize: 12, marginTop: 8 }}>

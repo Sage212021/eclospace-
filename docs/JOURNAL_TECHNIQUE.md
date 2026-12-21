@@ -1250,3 +1250,11 @@ Demande opérateur : des ~100 ouvrages importés au catalogue ont des fiches inc
 - **Non-régression** : l'étape Contractualisation cherche toujours « un contrat du manuscrit avec scan signé » → le contrat anticipé est repris tel quel ; clic final DG inchangé. Contrats existants : colonnes nulles / `anticipated = false` (aucune reprise de données).
 - **Front** : la fenêtre est recalculée côté écran (ordre 5 → 13) pour afficher le bouton ; le serveur reste la référence (message explicite en cas d'écart).
 - Tests : `contract-anticipation.test.ts` (8) + `contractualisation`, `contract-duplicate`, `contract-documents-contact` au vert. Vérifié dans le navigateur avec un compte Directeur éditorial.
+
+
+## 21/12/2026 — Ajustement D-143 : mention « Établi spécialement » réservée au chemin exceptionnel
+
+- `anticipated` n'est plus déduit de l'étape (`isBeforeContractualisation`) mais vaut `viaAnticipation` : seul le chemin ouvert par `allowContractSaisie` pour un Directeur éditorial / DG sans `contracts:saisie` le positionne. Le motif n'est conservé que dans ce cas.
+- `creation_step_code` / `creation_step_label` restent renseignés pour tous les contrats (trace interne, audit) mais ne sont affichés que pour un contrat `anticipated` : le composant `AnticipationTrace` ne rend plus rien pour un contrat normal.
+- Frontend : le bandeau + motif du formulaire ne sont transmis à `NewContractForm` que si `canAnticipate` (utilisateur sans droit de saisie) ; `ManuscriptDetail` n'ouvre la fenêtre qu'aux rôles DIR_EDITORIAL / DIR_GENERAL.
+- Pas de migration : seules les données nouvellement créées sont concernées (la note de version n'est pas encore diffusée en production).

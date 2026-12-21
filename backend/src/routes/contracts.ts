@@ -9,7 +9,6 @@ import {
   canAnticipateContractForManuscript,
   canPrepareContractForManuscript,
   getContractualisationStepOrder,
-  isBeforeContractualisation,
   isContractAnticipator,
   isDirectionGenerale,
   manuscriptStepInfo,
@@ -231,10 +230,13 @@ export default async function contractRoutes(fastify: FastifyInstance) {
     const body = parsed.data;
 
     // Étape du manuscrit au moment de l'établissement (D-142) : figée sur le
-    // contrat. Avant la Contractualisation → contrat « établi par anticipation ».
+    // contrat (trace interne). Seul le contrat établi EXCEPTIONNELLEMENT (chemin
+    // d'anticipation du Directeur éditorial / DG) porte la mention « Établi
+    // spécialement » ; dans tous les autres cas, la procédure reste normale
+    // (aucune mention, aucun motif, aucune notification) — décision D-143.
     const creationStep = body.manuscript_id ? await manuscriptStepInfo(body.manuscript_id) : null;
-    const anticipated = isBeforeContractualisation(creationStep, await getContractualisationStepOrder());
     const viaAnticipation = Boolean((request as FastifyRequest & { contractViaAnticipation?: boolean }).contractViaAnticipation);
+    const anticipated = viaAnticipation;
     const anticipationReason = body.anticipation_reason?.trim() || null;
     if (viaAnticipation) {
       if (body.type !== "edition") {
@@ -246,7 +248,7 @@ export default async function contractRoutes(fastify: FastifyInstance) {
       if (!anticipationReason || anticipationReason.length < 5) {
         return reply.code(400).send({
           code: "anticipation_reason_required",
-          message: `Contrat établi par anticipation (manuscrit à l'étape « ${creationStep?.label ?? "?"} ») : indiquez le motif de l'exception (par exemple « l'auteur demande son contrat avant la fin de la production »).`,
+          message: `Contrat établi spécialement (manuscrit à l'étape « ${creationStep?.label ?? "?"} ») : indiquez le motif de l'exception (par exemple « l'auteur demande son contrat avant la fin de la production »).`,
         });
       }
     }
@@ -371,8 +373,8 @@ export default async function contractRoutes(fastify: FastifyInstance) {
         roleCode: "DIR_GENERAL",
         type: "autre",
         priority: "medium",
-        title: `Contrat établi par anticipation — ${ms?.manuscriptNumber ?? contractNumber}`,
-        body: `${request.user!.username} a établi le contrat ${contractNumber} pour « ${ms?.title ?? "?"} » alors que le manuscrit est à l'étape « ${creationStep?.label ?? "?"} » (avant la Contractualisation).${anticipationReason ? ` Motif : ${anticipationReason}` : ""}`,
+        title: `Contrat établi spécialement — ${ms?.manuscriptNumber ?? contractNumber}`,
+        body: `${request.user!.username} a établi SPÉCIALEMENT (par anticipation) le contrat ${contractNumber} pour « ${ms?.title ?? "?"} » alors que le manuscrit est à l'étape « ${creationStep?.label ?? "?"} » (avant la Contractualisation).${anticipationReason ? ` Motif : ${anticipationReason}` : ""}`,
         entityType: "manuscript",
         entityId: body.manuscript_id!,
       }).catch(() => {});

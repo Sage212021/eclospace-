@@ -1099,7 +1099,7 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
           // de la Planification jusqu'à la veille de la Contractualisation.
           anticipation={{
             open:
-              (permissions.has("contracts:saisie") || (!!roles && (roles.has("DIR_EDITORIAL") || roles.has("DIR_GENERAL") || roles.has("ADMIN_GENERAL")))) &&
+              !!roles && (roles.has("DIR_EDITORIAL") || roles.has("DIR_GENERAL")) &&
               manuscript.status.stepOrder >= ANTICIPATION_MIN_STEP_ORDER &&
               manuscript.status.stepOrder < CONTRACTUALISATION_WORKFLOW_ORDER,
             stepLabel: manuscript.status.label,

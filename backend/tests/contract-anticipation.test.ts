@@ -15,7 +15,7 @@ async function loginCookie(app: FastifyInstance, username: string, password: str
 // établir un contrat d'édition avant la Contractualisation (à partir de la
 // Planification), avec un motif ; l'étape est figée sur le contrat, tout est
 // journalisé, la DG est prévenue ; la Contractualisation reste inchangée.
-describe("Contrat établi par anticipation (D-142)", () => {
+describe("Contrat établi spécialement, par anticipation (D-142, D-143)", () => {
   let app: FastifyInstance;
   let adminCookie: string;
   let adminId: string;
@@ -78,7 +78,7 @@ describe("Contrat établi par anticipation (D-142)", () => {
     expect(JSON.stringify(audit?.newValues)).toContain("anticipated");
 
     const notif = await prisma.notification.findFirst({ where: { userId: dgId, entityId: manuscriptId } });
-    expect(notif?.title).toContain("par anticipation");
+    expect(notif?.title).toContain("établi spécialement");
     expect(notif?.body).toContain("Correction éditoriale");
   });
 
@@ -124,17 +124,18 @@ describe("Contrat établi par anticipation (D-142)", () => {
     expect(listOther[0].viewerCanEdit).toBe(false);
   });
 
-  it("le Juridique garde son fonctionnement : motif facultatif, étape tracée, pas de notification DG", async () => {
+  it("D-143 — le Juridique reste en procédure normale : aucune mention « établi spécialement », aucun motif, pas de notification DG", async () => {
     const { manuscriptId, partnerId } = await manuscriptAt("CORRECTION");
     const before = await prisma.notification.count({ where: { userId: dgId, entityId: manuscriptId } });
-    const res = await create(juridiqueCookie, { type: "edition", manuscript_id: manuscriptId, partner_id: partnerId, financial_terms: {} });
+    const res = await create(juridiqueCookie, { type: "edition", manuscript_id: manuscriptId, partner_id: partnerId, financial_terms: {}, anticipation_reason: "ne doit pas être conservé" });
     expect(res.statusCode).toBe(201);
-    expect(res.json().anticipated).toBe(true);
+    expect(res.json().anticipated).toBe(false);
+    expect(res.json().anticipationReason).toBeNull();
     expect(res.json().creationStepLabel).toBe("Correction éditoriale");
     expect(await prisma.notification.count({ where: { userId: dgId, entityId: manuscriptId } })).toBe(before);
   });
 
-  it("un contrat établi à la Contractualisation n'est pas marqué « par anticipation »", async () => {
+  it("un contrat établi à la Contractualisation n'est pas marqué « établi spécialement »", async () => {
     const { manuscriptId, partnerId } = await manuscriptAt("CONTRACTUALISATION");
     const res = await create(juridiqueCookie, { type: "edition", manuscript_id: manuscriptId, partner_id: partnerId, financial_terms: {} });
     expect(res.statusCode).toBe(201);

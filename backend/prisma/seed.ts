@@ -1661,6 +1661,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-contrat-compte-auteur-valeurs-pre-remplies",
+      version: "2026.12",
+      title: "Nouveauté — Contrat « à compte d'auteur » : les valeurs maison se remplissent toutes seules",
+      body: "Quand vous créez un contrat et que vous choisissez « À compte d'auteur » dans « Modèle économique », les conditions habituelles de la maison sont désormais DÉJÀ remplies : frais éditoriaux 375 000 FCFA, 1er tirage 200 exemplaires, fabrication 10 000 FCFA par exemplaire, prix de vente minimum 20 000 FCFA, part éditeur 10 % (logo) + 25 % (distribution si le stock est confié), durée 5 ans, territoire Cameroun. Vous ne modifiez que ce qui change pour cet auteur-là. Petit rappel important : le « 10 000 » est le COÛT de fabrication par exemplaire (200 × 10 000 = 2 000 000 FCFA le tirage), pas le prix de vente — le prix de vente minimum est bien 20 000 FCFA. Les exemplaires exempts (5 dépôt légal, 3 presse, 2 justificatifs) restent inscrits automatiquement au contrat.",
+      permissionModules: ["contracts"],
+      departmentCodes: ["DG", "JURID", "DIRED"],
+    },
+    {
       slug: "2026-12-consultation-scan-ouvrir-plein-ecran",
       version: "2026.12",
       title: "Nouveauté — Consulter un scan ou un PDF : l'aperçu ne se bloque plus, et un bouton « Ouvrir en plein écran »",

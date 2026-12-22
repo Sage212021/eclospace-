@@ -1687,10 +1687,15 @@ function NewContractForm({
   const [serviceDeposit, setServiceDeposit] = useState(0);
   const [serviceCopies, setServiceCopies] = useState(0);
   const [serviceDelivery, setServiceDelivery] = useState("");
-  // Champs du contrat À COMPTE D'AUTEUR (modèle BIKORO) — valeurs par défaut maison.
-  const [editorialFees, setEditorialFees] = useState(0);
-  const [printCopies, setPrintCopies] = useState(0);
-  const [printUnitCost, setPrintUnitCost] = useState(0);
+  // Champs du contrat À COMPTE D'AUTEUR (modèle BIKORO) — valeurs par défaut maison
+  // pré-remplies (D-142) : l'opérateur ne retape que ce qui change d'un auteur à
+  // l'autre. Toutes restent modifiables case par case avant « Créer le contrat ».
+  //   frais éditoriaux 375 000 · 1er tirage 200 ex. · fabrication 10 000 FCFA/ex.
+  //   prix de vente min. 20 000 · éditeur 10 % (logo) + 25 % (distribution si stock confié)
+  //   durée 5 ans · territoire Cameroun.
+  const [editorialFees, setEditorialFees] = useState(375000);
+  const [printCopies, setPrintCopies] = useState(200);
+  const [printUnitCost, setPrintUnitCost] = useState(10000);
   const [salePriceMin, setSalePriceMin] = useState(20000);
   const [logoPct, setLogoPct] = useState(10);
   const [distributionPct, setDistributionPct] = useState(25);
@@ -1974,6 +1979,7 @@ function NewContractForm({
             {/* Contrat d'édition À COMPTE D'AUTEUR (modèle BIKORO) : l'auteur
                 finance l'édition ; l'éditeur est rémunéré par % (logo / distribution). */}
             <div style={{ fontSize: 12, marginTop: 12, fontWeight: 600 }}>Conditions du contrat à compte d'auteur</div>
+            <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>Valeurs maison pré-remplies — ne modifiez que ce qui change pour cet auteur.</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 6 }}>
               <label style={{ fontSize: 12 }}>Frais éditoriaux (FCFA)
                 <input type="number" min={0} value={editorialFees} onChange={(e) => setEditorialFees(Math.max(0, Number(e.target.value) || 0))} style={inputStyle} />

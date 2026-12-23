@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-verrou-infographe-avant-correction",
+      version: "2026.12",
+      title: "Nouveauté — Impossible d'envoyer un ouvrage en correction sans infographe désigné",
+      body: "Vous nous avez signalé que des ouvrages arrivaient en correction éditoriale avec « Infographe : non désigné ». C'est corrigé et verrouillé : le système refuse désormais de faire entrer un ouvrage en correction tant qu'aucun infographe de production n'a été désigné. Si vous essayez, un message clair le dit et vous demande de désigner l'infographe d'abord. Pour vous aider, aux étapes éditoriales (planification, correction), un encadré « Infographe de production non désigné » apparaît directement sur la fiche quand il manque : vous choisissez l'infographe et cliquez « Désigner » — l'ouvrage peut alors partir en correction. Cet encadré sert aussi à régulariser les ouvrages déjà en correction sans infographe. (Le verrou existait déjà à l'envoi en évaluation ; il couvre maintenant aussi l'entrée en correction.)",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["DIRED", "DG", "INFOG", "MAQ", "CQ"],
+    },
+    {
       slug: "2026-12-dir-editorial-contrats-droits-auteur",
       version: "2026.12",
       title: "Nouveauté — Le Directeur éditorial gère désormais les contrats et les droits d'auteur",

@@ -72,4 +72,37 @@ describe("blocage d'étape : vérification administrative incomplète", () => {
     const m = await prisma.manuscript.findUniqueOrThrow({ where: { id }, select: { coverIntegratorId: true } });
     expect(m.coverIntegratorId).toBe(infographeId);
   });
+
+  // D-144 : SECOND verrou — un ouvrage ne doit JAMAIS entrer en CORRECTION sans
+  // infographe désigné (des manuscrits y arrivaient « non désigné », contournant
+  // le 1er verrou posé à l'évaluation). On vérifie le refus à l'entrée en
+  // correction, puis l'autorisation une fois l'infographe désigné sur le passage.
+  it("refuse l'entrée en correction sans infographe désigné, puis l'autorise une fois désigné (D-144)", async () => {
+    const id = await create({ evaluation_fee_choice: "sans_frais" }, { first_name: "Sans", last_name: "Info", email: "b@example.com", id_type: "CNI", id_number: "999999" });
+    // On place l'ouvrage juste avant la correction (Réécriture, facultative →
+    // l'étape suivante applicable est la Correction) et SANS infographe désigné.
+    const reecriture = await prisma.workflowStatus.findFirstOrThrow({ where: { code: "REECRITURE" } });
+    await prisma.manuscript.update({ where: { id }, data: { statusId: reecriture.id, coverIntegratorId: null } });
+
+    const blocked = await app.inject({
+      method: "POST",
+      url: `/api/v1/manuscripts/${id}/steps/REECRITURE/validate`,
+      headers: { cookie },
+      payload: { step_decision: "passe", skip_reason: "non requise pour cet ouvrage" },
+    });
+    expect(blocked.statusCode).toBe(400);
+    expect(blocked.json().code).toBe("infographe_required");
+    expect(blocked.json().message as string).toContain("correction");
+
+    const ok = await app.inject({
+      method: "POST",
+      url: `/api/v1/manuscripts/${id}/steps/REECRITURE/validate`,
+      headers: { cookie },
+      payload: { step_decision: "passe", skip_reason: "non requise pour cet ouvrage", infographe_id: infographeId },
+    });
+    expect(ok.statusCode).toBe(200);
+    const m = await prisma.manuscript.findUniqueOrThrow({ where: { id }, select: { coverIntegratorId: true, status: { select: { code: true } } } });
+    expect(m.coverIntegratorId).toBe(infographeId);
+    expect(m.status.code).toBe("CORRECTION");
+  });
 });

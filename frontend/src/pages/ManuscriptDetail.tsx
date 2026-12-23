@@ -41,6 +41,7 @@ import {
   relaunchManuscriptCircuit,
   getCoverIntegrators,
   getCoverIntegrator,
+  setCoverIntegrator,
   getNextAssignees,
   getOptionalStep,
   getBatValidationState,
@@ -678,6 +679,20 @@ export function ManuscriptDetail({ manuscriptId, permissions, roles, originKey, 
             infographe — sans passer par la liste par étape. L'encart se masque
             tout seul aux étapes qui ne se confient pas nominativement. */}
         {canValidate && <StepAssigneeControl manuscriptId={manuscript.id} canAssign={canValidate} display="block" />}
+
+        {/* Infographe de production OBLIGATOIRE avant la correction (D-144). Aux
+            étapes éditoriales (planification → correction), si l'infographe n'est
+            pas désigné, on l'exige ici — l'ouvrage ne peut pas partir en correction
+            sans lui (verrou backend). Corrige aussi les ouvrages déjà en correction
+            sans infographe. Désignation à VERIF_ADMIN gérée par son propre champ. */}
+        {["PLANIFICATION", "EXPERTISE", "REECRITURE", "CORRECTION"].includes(manuscript.status.code) && (
+          <ProductionInfographeDesigner
+            manuscriptId={manuscript.id}
+            canEdit={canValidate || permissions.has("manuscripts:saisie") || permissions.has("tasks:saisie")}
+            onChanged={refresh}
+            onError={setError}
+          />
+        )}
 
         {/* Un manuscrit resté à « Réception » (donnée ancienne : la création
             fait normalement passer directement à la vérification) : bouton pour
@@ -2244,6 +2259,97 @@ const STEP_PREREQ: Record<string, { label: string; anchor: string; perm: string 
 // passer) sans avoir à « prendre le dossier » — sinon le carré de décision
 // (comme en Expertise) disparaît dès qu'un responsable est désigné (constat
 // opérateur 01/10 sur la Réécriture).
+// Désignation de l'INFOGRAPHE DE PRODUCTION sur la fiche (D-144). Un ouvrage ne
+// doit JAMAIS entrer en correction sans infographe désigné (verrou backend :
+// « infographe_required »). Ce panneau s'affiche aux étapes éditoriales (avant la
+// correction et pendant) quand l'infographe manque : l'éditeur le désigne ici, en
+// un clic, puis l'ouvrage peut partir en correction. Silencieux quand il existe
+// déjà (petite ligne de confirmation). Corrige aussi les ouvrages déjà en
+// correction sans infographe (données/parcours antérieurs au verrou).
+function ProductionInfographeDesigner({ manuscriptId, canEdit, onChanged, onError }: { manuscriptId: string; canEdit: boolean; onChanged: () => void; onError: (m: string) => void }) {
+  const [list, setList] = useState<{ id: string; name: string }[]>([]);
+  const [current, setCurrent] = useState<{ id: string; name: string } | null>(null);
+  const [choice, setChoice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const [l, c] = await Promise.all([getCoverIntegrators(), getCoverIntegrator(manuscriptId).catch(() => null)]);
+        if (!alive) return;
+        setList(l);
+        setCurrent(c?.integrator ?? null);
+        setChoice(c?.integrator?.id ?? "");
+      } catch {
+        /* liste indisponible : on reste silencieux */
+      } finally {
+        if (alive) setLoaded(true);
+      }
+    })();
+    return () => { alive = false; };
+  }, [manuscriptId]);
+
+  async function save() {
+    if (!choice) return;
+    setBusy(true);
+    try {
+      await setCoverIntegrator(manuscriptId, choice);
+      const picked = list.find((u) => u.id === choice) ?? null;
+      setCurrent(picked);
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "Désignation impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!loaded) return null;
+
+  // Infographe déjà désigné : simple ligne de confirmation (modifiable).
+  if (current && !editing) {
+    return (
+      <div style={{ marginTop: 10, fontSize: 12.5, color: "var(--muted)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span>🎨 Infographe de production : <strong style={{ color: "var(--ink)" }}>{current.name}</strong></span>
+        {canEdit && <button onClick={() => setEditing(true)} style={{ ...smallBtnStyle, color: "var(--eclosion)", border: "none", background: "transparent", textDecoration: "underline" }}>Changer</button>}
+      </div>
+    );
+  }
+
+  // Infographe manquant : alerte + sélecteur (bloquant pour le passage en correction).
+  if (!canEdit) {
+    return (
+      <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--alert-soft, #F7E6E3)", color: "var(--alert, #B23A2E)", fontSize: 12.5 }}>
+        ⚠️ Aucun infographe de production n'est désigné pour cet ouvrage.
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 10, padding: 12, borderRadius: 8, border: "1px solid var(--alert, #B23A2E)", background: "var(--alert-soft, #F7E6E3)" }}>
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--alert, #B23A2E)", marginBottom: 8 }}>
+        ⚠️ Infographe de production non désigné — obligatoire avant d'envoyer l'ouvrage en correction.
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+        <label style={{ fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+          <span>Infographe en charge de la production</span>
+          <select value={choice} onChange={(e) => setChoice(e.target.value)} style={{ padding: "7px 9px", border: "1px solid var(--line)", borderRadius: 8, fontSize: 13, minWidth: 220 }}>
+            <option value="">— Choisir l'infographe —</option>
+            {list.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+        </label>
+        <button onClick={save} disabled={!choice || busy} style={{ ...smallBtnStyle, padding: "7px 12px", fontSize: 12.5, background: "var(--eclosion)", color: "#fff", border: "none", opacity: !choice || busy ? 0.6 : 1 }}>
+          {busy ? "Désignation…" : "Désigner l'infographe"}
+        </button>
+        {current && <button onClick={() => setEditing(false)} disabled={busy} style={{ ...smallBtnStyle, padding: "7px 12px", fontSize: 12.5 }}>Annuler</button>}
+      </div>
+    </div>
+  );
+}
+
 const OPTIONAL_DECISION_STEPS = ["EXPERTISE", "REECRITURE", "PLANIFICATION"];
 
 const GENERIC_VALIDATION_STEPS = [

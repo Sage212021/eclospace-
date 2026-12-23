@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 23/12/2026 — Verrou : pas de correction sans infographe désigné (D-144)
+- **Constat opérateur** (3 captures) : des ouvrages arrivaient en Correction éditoriale avec « Infographe : non désigné ». Le verrou demandé (bloquer l'envoi en correction sans infographe) n'existait qu'au passage en **évaluation** (→ Comité de lecture) ; les ouvrages antérieurs/ayant contourné filaient en correction sans infographe.
+- **Fait — backend** (`workflow.ts`) : le verrou « infographe obligatoire » couvre maintenant `nextStatus.code ∈ {COMITE_LECTURE, CORRECTION}`. À l'entrée en correction sans `coverIntegratorId` (et sans `infographe_id` au passage) → refus **400 `infographe_required`** (message « …avant de l'envoyer en correction »). Désignation acceptée au fil de l'eau (persistée sur `coverIntegratorId`).
+- **Fait — frontend** (`ManuscriptDetail.tsx`) : nouveau composant `ProductionInfographeDesigner` affiché aux étapes éditoriales (PLANIFICATION/EXPERTISE/REECRITURE/CORRECTION) — encadré d'alerte + sélecteur + bouton « Désigner l'infographe » (via `PUT /manuscripts/:id/cover-integrator`) quand il manque ; ligne de confirmation discrète sinon. Régularise aussi les ouvrages déjà en correction sans infographe.
+- **Validation** : `manuscript-step-gate.test.ts` étendu (refus 400 à l'entrée en correction, puis succès avec infographe → statut CORRECTION) → 5/5 ; tsc back + front + build front au vert. Aucune migration.
+- **Suivi** : note « Nouveauté » diffusée (DIRED/DG/INFOG/MAQ/CQ). Décision **D-144**. ⚠️ Visible après **redéploiement** d'eclospace-recette.
+
 ### 23/12/2026 — Directeur éditorial : accès contrats + droits d'auteur (D-143)
 - **Demande opérateur** : c'est désormais le directeur éditorial qui établit/gère les contrats de droit d'auteur et traite les droits d'auteur. Donner aux comptes « Yannick » et « Yannick 1 » (ce dernier tient le rôle de directeur éditorial) l'accès, dans l'espace juridique, à **contrats** + **droits d'auteur**, « uniquement à ça ».
 - **Diagnostic** : les permissions sont 100 % par rôle (pas de droit par compte). La cible correcte est le rôle `DIR_EDITORIAL`, que ces comptes portent.

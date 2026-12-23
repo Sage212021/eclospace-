@@ -863,13 +863,18 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         }
       }
 
-      // INFOGRAPHE OBLIGATOIRE POUR L'ENVOI EN ÉVALUATION (demande opérateur
-      // 29/10) : on ne met pas un ouvrage en évaluation (→ Comité de lecture)
-      // sans avoir désigné l'infographe qui le traitera en production. L'écran
-      // propose un champ « infographe » ; on accepte sa désignation ici (ou on
-      // exige qu'elle existe déjà sur le manuscrit), sinon le passage est refusé.
+      // INFOGRAPHE OBLIGATOIRE — DEUX VERROUS (demande opérateur 29/10 puis 23/12) :
+      //  (1) envoi en ÉVALUATION (→ Comité de lecture) ;
+      //  (2) entrée en CORRECTION éditoriale — car des ouvrages arrivaient en
+      //      correction SANS infographe désigné (données/parcours antérieurs au
+      //      1er verrou le contournaient). On ne laisse plus un ouvrage entrer en
+      //      correction tant que l'infographe de production n'est pas désigné.
+      // Dans les deux cas : on accepte la désignation ici (champ « infographe » de
+      // l'écran), ou on exige qu'elle existe déjà sur le manuscrit (coverIntegratorId) ;
+      // sinon le passage est refusé avec un message explicite.
+      const INFOGRAPHE_REQUIRED_NEXT = new Set(["COMITE_LECTURE", "CORRECTION"]);
       let setInfographeId: string | null = null;
-      if (nextStatus?.code === "COMITE_LECTURE") {
+      if (nextStatus && INFOGRAPHE_REQUIRED_NEXT.has(nextStatus.code)) {
         if (infographe_id) {
           const info = await prisma.user.findFirst({
             where: { id: infographe_id, status: "active", deletedAt: null, userRoles: { some: { revokedAt: null, role: { department: { code: "INFOG" } } } } },
@@ -882,9 +887,10 @@ export default async function workflowRoutes(fastify: FastifyInstance) {
         }
         const effectiveInfographe = setInfographeId ?? manuscript.coverIntegratorId;
         if (!effectiveInfographe) {
+          const dest = nextStatus.code === "CORRECTION" ? "en correction" : "en évaluation";
           return reply.code(400).send({
             code: "infographe_required",
-            message: "Désignez l'infographe qui traitera l'ouvrage en production avant de l'envoyer en évaluation.",
+            message: `Désignez l'infographe qui traitera l'ouvrage en production avant de l'envoyer ${dest}.`,
           });
         }
       }

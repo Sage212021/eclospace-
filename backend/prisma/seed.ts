@@ -361,6 +361,13 @@ async function main() {
   // « manuscripts:validation » en plus de l'administration.
   await grant("DIR_GENERAL", ["contracts:consultation", "contracts:validation", "manuscripts:administration", "manuscripts:validation"]);
   await grant("RESP_FINANCE", ["contracts:consultation"]);
+  // Le Directeur éditorial ÉTABLIT et GÈRE désormais les contrats de droit d'auteur
+  // (demande opérateur 23/12/2026 : comptes « Yannick » / « Yannick 1 », qui tiennent
+  // le rôle de directeur éditorial). On lui ouvre, dans l'espace juridique, DEUX
+  // modules seulement — contrats et droits d'auteur (« uniquement à ça », cf. droits
+  // d'auteur plus bas). Contrats : il avait déjà la consultation, on ajoute la saisie
+  // et la validation (créer + gérer). Aucun autre module juridique accordé.
+  await grant("DIR_EDITORIAL", ["contracts:saisie", "contracts:validation"]);
 
   // Correction éditoriale (Ch. 10) : le correcteur voit et exécute ses tâches.
   await grant("CORRECTEUR", ["tasks:consultation", "tasks:saisie"]);
@@ -486,6 +493,12 @@ async function main() {
   await grant("COMPTABLE", ["royalties:consultation", "royalties:saisie"]);
   await grant("DIR_GENERAL", ["royalties:consultation", "royalties:validation"]);
   await grant("RESP_JURIDIQUE", ["royalties:consultation"]);
+  // Le Directeur éditorial traite désormais les droits d'auteur rattachés aux
+  // contrats qu'il gère (demande opérateur 23/12/2026, cf. contrats plus haut) :
+  // consultation + saisie (voir et établir/traiter les droits). La VALIDATION
+  // financière (intégration comptable, royalties:validation) reste à la Finance
+  // et à la Direction générale — non accordée au Directeur éditorial.
+  await grant("DIR_EDITORIAL", ["royalties:consultation", "royalties:saisie"]);
 
   // ─────────────────────────────────────────────────────────────────────────
   // Module COURRIER (Bureau d'ordre / Service de courrier) — Lot 1, D-123.
@@ -1660,6 +1673,14 @@ async function main() {
   // c'est le critère principal. `departmentCodes` reste un complément (« ou le
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
+    {
+      slug: "2026-12-dir-editorial-contrats-droits-auteur",
+      version: "2026.12",
+      title: "Nouveauté — Le Directeur éditorial gère désormais les contrats et les droits d'auteur",
+      body: "Le Directeur éditorial peut maintenant établir et gérer les contrats (créer, compléter, valider) et traiter les droits d'auteur (consulter et saisir). Ces deux accès s'ajoutent dans l'espace juridique — et uniquement ces deux-là. La validation financière des droits d'auteur (l'intégration en comptabilité) reste, elle, du ressort de la Finance et de la Direction générale. Rappel pratique : pour qu'un compte en profite, il doit porter le rôle « Directeur éditorial » (à vérifier dans Administration des comptes).",
+      permissionModules: ["contracts", "royalties"],
+      departmentCodes: ["DIRED", "DG", "JURID"],
+    },
     {
       slug: "2026-12-contrat-compte-auteur-valeurs-pre-remplies",
       version: "2026.12",

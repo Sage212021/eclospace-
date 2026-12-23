@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 23/12/2026 — Directeur éditorial : accès contrats + droits d'auteur (D-143)
+- **Demande opérateur** : c'est désormais le directeur éditorial qui établit/gère les contrats de droit d'auteur et traite les droits d'auteur. Donner aux comptes « Yannick » et « Yannick 1 » (ce dernier tient le rôle de directeur éditorial) l'accès, dans l'espace juridique, à **contrats** + **droits d'auteur**, « uniquement à ça ».
+- **Diagnostic** : les permissions sont 100 % par rôle (pas de droit par compte). La cible correcte est le rôle `DIR_EDITORIAL`, que ces comptes portent.
+- **Fait** (`seed.ts`, `grant()` additif, appliqué en direct aux porteurs du rôle au reseed) : `contracts:saisie` + `contracts:validation` ajoutés (il avait déjà `contracts:consultation`) ; `royalties:consultation` + `royalties:saisie` ajoutés. **Non accordé** : `royalties:validation` (intégration comptable = finance) — laissé à Finance/DG par prudence d'intégrité financière.
+- **Validation** : test `users-roles.test.ts` étendu (DIR_EDITORIAL a contrats consultation/saisie/validation + royalties consultation/saisie, et PAS royalties:validation) → 13/13 au vert ; tsc back au vert. Aucune migration.
+- **Suivi** : note « Nouveauté » diffusée (Contrats + Droits d'auteur ; DIRED/DG/JURID). Décision **D-143**. ⚠️ Pour qu'un compte en bénéficie, il doit porter le rôle « Directeur éditorial » (Administration des comptes). Effet après **redéploiement**/reseed d'eclospace-recette.
+
 ### 22/12/2026 — Contrat « à compte d'auteur » : valeurs maison pré-remplies (D-142)
 - **Contexte** : l'opérateur fournit le contrat réel BIKORO (.docx — « La révision constitutionnelle du 14 avril 2026 au Cameroun ») et 2 captures du formulaire « Nouveau contrat ». Il veut « renseigner les cases » et pense qu'il manque des cases.
 - **Diagnostic** : aucune case ne manque. Le formulaire porte déjà tout le modèle « à compte d'auteur » (dit « modèle BIKORO » dans le code). Sur ses captures, le **Modèle économique** était resté sur « À compte d'éditeur » → il voyait les mauvaises cases (Base de calcul, Paliers 8-15 %, Prix public HT). Il suffit de basculer sur « À compte d'auteur ».

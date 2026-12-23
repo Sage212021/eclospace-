@@ -148,6 +148,24 @@ describe("utilisateurs & rôles (écran d'administration)", () => {
     }
   });
 
+  // Le Directeur éditorial établit et gère désormais les contrats de droit d'auteur
+  // et traite les droits d'auteur (demande opérateur 23/12/2026, D-143) — accès
+  // limité à CES DEUX modules juridiques. La validation financière des droits
+  // (intégration comptable) reste à la Finance / Direction générale.
+  it("la Direction éditoriale gère les contrats et traite les droits d'auteur (sans la validation financière)", async () => {
+    const s = Math.random().toString(36).slice(2, 7);
+    const perms = await meFor(`dired_contrats_${s}`, "DirEdContrats123!", "DIR_EDITORIAL");
+    // Contrats : créer + gérer (consultation déjà acquise auparavant).
+    expect(perms).toContain("contracts:consultation");
+    expect(perms).toContain("contracts:saisie");
+    expect(perms).toContain("contracts:validation");
+    // Droits d'auteur : voir + établir/traiter.
+    expect(perms).toContain("royalties:consultation");
+    expect(perms).toContain("royalties:saisie");
+    // …mais PAS la validation financière des droits (reste Finance / DG).
+    expect(perms).not.toContain("royalties:validation");
+  });
+
   it("le RH et la Direction gardent bien l'accès RH et Rapports", async () => {
     const s = Math.random().toString(36).slice(2, 7);
     const rh = await meFor(`rh_ok_${s}`, "RhAcces123!", "RESP_RH");

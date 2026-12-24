@@ -12,11 +12,15 @@ import { createUserWithRole, extractSessionCookie, seedStepDeliverable, realizat
 const ADMIN_PASSWORD = process.env.ADMIN_INITIAL_PASSWORD ?? "TestAdmin123!";
 const rnd = () => Math.random().toString(36).slice(2, 7);
 
-async function manuscriptAt(code: string) {
+// coverIntegratorId : l'infographe de production. Depuis D-144, aucun ouvrage
+// n'entre en CORRECTION sans infographe désigné — on en pose donc un sur les
+// manuscrits de test dont l'étape suivante est la correction (le correcteur
+// « confié » est un rôle distinct de l'infographe). Sans effet sur les autres.
+async function manuscriptAt(code: string, coverIntegratorId?: string) {
   const status = await prisma.workflowStatus.findFirstOrThrow({ where: { code } });
   const admin = await prisma.user.findFirstOrThrow({ where: { username: "admin" } });
   const m = await prisma.manuscript.create({
-    data: { manuscriptNumber: `MS-AFF-${rnd()}`, title: `Affectation ${rnd()}`, statusId: status.id, ownerId: admin.id, origin: "soumission", language: "fr", receivedAt: new Date() },
+    data: { manuscriptNumber: `MS-AFF-${rnd()}`, title: `Affectation ${rnd()}`, statusId: status.id, ownerId: admin.id, origin: "soumission", language: "fr", receivedAt: new Date(), ...(coverIntegratorId ? { coverIntegratorId } : {}) },
   });
   // Les étapes soumises au verrou « livrable de sortie » (PLANIFICATION…) ne se
   // valident qu'avec leur livrable déposé : on le sème pour tester l'affectation.
@@ -29,6 +33,7 @@ describe("affectation nominative de l'étape suivante", () => {
   let adminCookie: string;
   let correcteurId: string;
   let magasinierId: string;
+  let infographeId: string;
 
   beforeAll(async () => {
     app = await buildApp();
@@ -36,6 +41,7 @@ describe("affectation nominative de l'étape suivante", () => {
     adminCookie = extractSessionCookie(res.cookies.map((c) => `${c.name}=${c.value}`));
     correcteurId = (await createUserWithRole(`corr_${rnd()}`, "CORRECTEUR", "Corr123!")).id;
     magasinierId = (await createUserWithRole(`mag_${rnd()}`, "MAGASINIER", "Mag123!")).id;
+    infographeId = (await createUserWithRole(`info_${rnd()}`, "RESP_INFOGRAPHIE", "Info123!")).id;
   });
 
   afterAll(async () => {
@@ -54,7 +60,7 @@ describe("affectation nominative de l'étape suivante", () => {
   });
 
   it("confie le dossier à une personne : elle seule est notifiée et devient responsable", async () => {
-    const m = await manuscriptAt("REECRITURE");
+    const m = await manuscriptAt("REECRITURE", infographeId);
     const before = await prisma.notification.count({ where: { userId: correcteurId, entityId: m.id } });
 
     const res = await app.inject({
@@ -97,7 +103,7 @@ describe("affectation nominative de l'étape suivante", () => {
     const login = await app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { username: (await prisma.user.findUniqueOrThrow({ where: { id: correcteurId } })).username, password: "Corr123!" } });
     const corrCookie = extractSessionCookie(login.cookies.map((c) => `${c.name}=${c.value}`));
 
-    const m = await manuscriptAt("REECRITURE");
+    const m = await manuscriptAt("REECRITURE", infographeId);
     // Avant affectation : absent de mes dossiers.
     const before = await app.inject({ method: "GET", url: "/api/v1/my-dossiers", headers: { cookie: corrCookie } });
     expect((before.json() as { manuscript_id: string }[]).some((d) => d.manuscript_id === m.id)).toBe(false);
@@ -113,7 +119,7 @@ describe("affectation nominative de l'étape suivante", () => {
   });
 
   it("sans désignation, l'affectation reste facultative (le service est notifié)", async () => {
-    const m = await manuscriptAt("REECRITURE");
+    const m = await manuscriptAt("REECRITURE", infographeId);
     const res = await app.inject({ method: "POST", url: `/api/v1/manuscripts/${m.id}/steps/REECRITURE/validate`, headers: { cookie: adminCookie }, payload: realizationPayload("REECRITURE") });
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe("CORRECTION");

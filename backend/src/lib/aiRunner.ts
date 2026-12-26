@@ -12,6 +12,7 @@ import { withThinking } from "./aiThinking.js";
 import { sanitizeEditorialReport } from "./reportSanitizer.js";
 import { continueUntilComplete } from "./longAnswer.js";
 import { parseAnomaliesJson, ANOMALY_EXTRACTION_SYSTEM, anomalyExtractionUser, splitReportForExtraction, mergeAnomalyLists, reportLooksLikeItHasAnomalies, type ParsedAnomaly } from "./correctionAnomalies.js";
+import { verifyAnomalies, verifySweepReleve, buildPagesFromTexts, type SourcePage } from "./correctionVerify.js";
 
 // Moteur de relecture assistée (Lot IA-1). Orchestration : préparer le manuscrit,
 // appeler Claude AU NOM du relecteur d'Éclosion, générer le rapport .docx, le
@@ -109,6 +110,12 @@ function docxToText(buffer: Buffer): string {
   // clair après inflation de chaque entrée.
   const xml = extractDocxXml(buffer);
   if (!xml) return "";
+  return docxXmlToText(xml);
+}
+
+// Extrait le TEXTE d'un fragment de XML Word (paragraphe par paragraphe). Factorisé
+// de docxToText pour être réutilisé par la reconstruction de pages (.docx).
+function docxXmlToText(xml: string): string {
   const paras = xml.split(/<\/w:p>/).map((p) => {
     // Avant d'extraire le texte, on matérialise les séparateurs INTERNES au
     // paragraphe pour ne PAS coller deux mots : tabulation → espace, saut de
@@ -149,6 +156,23 @@ export function extractDocxXml(buffer: Buffer): string | null {
     offset = dataStart + compSize;
   }
   return null;
+}
+
+// Reconstruit le TEXTE PAGE PAR PAGE d'un .docx à partir des repères de saut de
+// page rendus par Word (« lastRenderedPageBreak ») — la pagination réelle du
+// document. Renvoie un tableau (page 1, page 2, …) ou null si le document ne
+// porte aucun repère de page fiable (on ne devine alors jamais de numéro). Sert
+// au garde-fou anti-fabrication : donner la VRAIE page d'une citation.
+export function extractDocxPageTexts(buffer: Buffer): string[] | null {
+  const xml = extractDocxXml(buffer);
+  if (!xml) return null;
+  const bodyMatch = /<w:body\b[\s\S]*?<\/w:body>/.exec(xml);
+  const body = bodyMatch ? bodyMatch[0] : xml;
+  const chunks = body.split(/<w:lastRenderedPageBreak\b[^>]*\/?>/);
+  if (chunks.length < 2) return null; // aucun repère de page → pagination non fiable
+  const pages = chunks.map((c) => normalizeText(docxXmlToText(c)).trim());
+  while (pages.length && !pages[pages.length - 1]) pages.pop();
+  return pages.length ? pages : null;
 }
 
 // Parcourt les entrées d'un ZIP (en-têtes locaux) et renvoie leur contenu inflaté.
@@ -234,7 +258,7 @@ function isPdfBuffer(mime: string, buffer: Buffer): boolean {
 // PDF de PLUS de 100 pages — que l'IA refuse en pièce jointe — en les envoyant
 // comme TEXTE. Renvoie null si le PDF est illisible ou sans texte (PDF scanné/
 // image) : on retombe alors sur l'envoi du PDF tel quel.
-export async function extractPdfText(buffer: Buffer, charBudget: number): Promise<{ text: string; pages: number } | null> {
+export async function extractPdfText(buffer: Buffer, charBudget: number): Promise<{ text: string; pages: number; pageTexts: string[] } | null> {
   try {
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, useSystemFonts: true, disableFontFace: true }).promise;
@@ -257,7 +281,10 @@ export async function extractPdfText(buffer: Buffer, charBudget: number): Promis
     // recollage des mots coupés en fin de ligne (césures → fin des fausses
     // « coupures de mot »).
     const text = dejoinHyphenation(normalizeText(parts.join("\n\n")));
-    return { text, pages: doc.numPages };
+    // Texte PAGE PAR PAGE (même nettoyage) : donne la pagination réelle au
+    // garde-fou anti-fabrication (vraie page d'une citation).
+    const pageTexts = parts.map((p) => dejoinHyphenation(normalizeText(p)));
+    return { text, pages: doc.numPages, pageTexts };
   } catch {
     return null;
   }
@@ -1135,12 +1162,16 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // de plus de 100 pages, refusés par l'IA en pièce jointe). Si le PDF n'a pas
     // de texte exploitable (scanné/image), on retombe sur l'envoi du PDF tel quel.
     let prepared: ManuscriptInput;
+    // Texte PAGE PAR PAGE de la source (pagination réelle) pour le garde-fou
+    // anti-fabrication : il permet de donner la VRAIE page d'une citation.
+    let sourcePageTexts: string[] | null = null;
     if (isPdfBuffer(version.mimeType, buffer)) {
       const extracted = await extractPdfText(buffer, MANUSCRIT_CHAR_BUDGET);
       if (extracted && extracted.text.replace(/\s/g, "").length > 200) {
         // Le texte extrait est déjà plafonné par extractPdfText (budget) ; il
         // repasse par capManuscriptText plus bas pour la marge finale.
         prepared = { kind: "text", text: extracted.text };
+        sourcePageTexts = extracted.pageTexts && extracted.pageTexts.length ? extracted.pageTexts : null;
       } else {
         // PDF SANS texte exploitable (scanné/image) : on l'envoie tel quel, mais
         // un PDF-image volumineux ferait exploser la fenêtre de contexte (chaque
@@ -1184,7 +1215,17 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
       }
     } else {
       prepared = await prepareVisualOrText(version.mimeType, buffer);
+      // .docx : on reconstruit la pagination réelle (sauts de page rendus par Word).
+      if ((version.mimeType || "").includes("wordprocessingml") || (version.filePath || "").toLowerCase().endsWith(".docx")) {
+        try { sourcePageTexts = extractDocxPageTexts(buffer); } catch { sourcePageTexts = null; }
+      }
     }
+
+    // Référence pour le garde-fou anti-fabrication : le TEXTE réellement lu
+    // (prepared.text, intégral) et la pagination réelle si disponible. Capturés
+    // AVANT toute libération mémoire de prepared.text (phase manuscrit corrigé).
+    const sourceFullText = prepared.kind === "text" ? prepared.text : "";
+    const sourcePages: SourcePage[] | null = sourcePageTexts && sourcePageTexts.length ? buildPagesFromTexts(sourcePageTexts) : null;
 
     const author = manuscript.workContributors.find((c) => c.role === "author")?.partner;
     const authorName = author ? `${author.firstName} ${author.lastName}`.trim() : "—";
@@ -1316,12 +1357,23 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
         console.error(`[ai-reading] couverture incomplète job=${jobId} manuscrit=${manuscript.id} : ${sweep.coveredSegments}/${sweep.totalSegments} segments analysés.`);
         throw new AiRunError("coverage_incomplete", `Lecture incomplète : ${sweep.coveredSegments}/${sweep.totalSegments} segments analysés malgré une nouvelle tentative. Le rapport n'est pas produit — relancez la relecture.`);
       }
+      // GARDE-FOU ANTI-FABRICATION (demande opérateur 26/12/2026) : on ne garde,
+      // dans le relevé qui alimente le rapport, QUE les anomalies dont la phrase
+      // citée se retrouve RÉELLEMENT dans le manuscrit ; les autres (inventées)
+      // sont retirées. Et quand la pagination réelle est connue, la page citée est
+      // corrigée en sa vraie valeur (sinon « page à confirmer » plutôt qu'une page
+      // fausse). Le rapport est ainsi rédigé à partir d'un relevé fiable.
+      const verifiedSweep = verifySweepReleve(sweep.releve, { fullText: sourceFullText, pages: sourcePages });
+      if (verifiedSweep.stats.dropped || verifiedSweep.stats.relocated) {
+        console.info(`[ai-reading] garde-fou relevé job=${jobId} : ${verifiedSweep.stats.dropped} citation(s) introuvable(s) retirée(s), ${verifiedSweep.stats.relocated} page(s) corrigée(s) (sur ${verifiedSweep.stats.kept + verifiedSweep.stats.dropped} vérifiées).`);
+      }
       userText +=
         `\n\n=== RELEVÉ D'ANOMALIES — LECTURE INTÉGRALE PAR SEGMENTS (${sweep.coveredSegments}/${sweep.totalSegments} segments) ===\n` +
-        "Le manuscrit a été lu INTÉGRALEMENT, segment par segment (ci-dessous le relevé consolidé de TOUTES les anomalies trouvées sur l'ENSEMBLE du texte). " +
-        "Ta rubrique d'annotations DOIT reprendre ces anomalies (consolidées, sans doublon, classées par ordre d'apparition), en y ajoutant toute anomalie supplémentaire que tu repères. " +
-        "N'écarte pas une anomalie du relevé sans raison. Ton verdict et ta note doivent être proportionnés à cette lecture intégrale : ne conclus jamais que le manuscrit est « presque prêt » si des anomalies subsistent.\n" +
-        sweep.releve;
+        "Le manuscrit a été lu INTÉGRALEMENT, segment par segment (ci-dessous le relevé consolidé de TOUTES les anomalies trouvées sur l'ENSEMBLE du texte). Chaque citation de ce relevé a été VÉRIFIÉE mot pour mot dans le manuscrit. " +
+        "Ta rubrique d'annotations DOIT reprendre ces anomalies (consolidées, sans doublon, classées par ordre d'apparition). " +
+        "RÈGLE ABSOLUE DE FIDÉLITÉ : tu ne signales AUCUNE faute dont tu ne peux pas citer la phrase exacte telle qu'elle figure dans le manuscrit ; tu n'inventes jamais une faute ni un numéro de page ; tu reprends les localisations fournies (« page à confirmer » reste « page à confirmer », tu ne la remplaces pas par une page devinée). " +
+        "Ton verdict et ta note doivent être proportionnés à cette lecture intégrale : ne conclus jamais que le manuscrit est « presque prêt » si des anomalies subsistent.\n" +
+        verifiedSweep.releve;
       await prisma.aiReadingJob.update({ where: { id: jobId }, data: { progressLabel: "Rédaction du rapport de relecture…", progressDone: null, progressTotal: null, progressAt: new Date() } }).catch(() => {});
     }
 
@@ -1519,7 +1571,20 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
         const ex = await extractAnomaliesFromReport(client, modelId, reportText);
         totalInput += ex.inputTokens;
         totalOutput += ex.outputTokens;
-        if (ex.anomalies.length) await saveAnomalies(job.id, manuscript.id, ex.anomalies);
+        // GARDE-FOU ANTI-FABRICATION : avant d'enregistrer les fiches d'anomalies
+        // (panneau de validation), on rejette celles dont la citation est
+        // introuvable dans le manuscrit et on corrige la page des autres (vraie
+        // page si connue, sinon « page à confirmer »). Même méthode déterministe
+        // que pour le relevé — aucune faute, aucune page inventée ne subsiste.
+        let anomaliesToSave = ex.anomalies;
+        if (sourceFullText) {
+          const vr = verifyAnomalies(ex.anomalies, { fullText: sourceFullText, pages: sourcePages });
+          if (vr.stats.dropped || vr.stats.relocated) {
+            console.info(`[anomalies] garde-fou fiches job=${jobId} : ${vr.stats.dropped} introuvable(s) rejetée(s), ${vr.stats.relocated} page(s) corrigée(s) (sur ${ex.anomalies.length}).`);
+          }
+          anomaliesToSave = vr.kept;
+        }
+        if (anomaliesToSave.length) await saveAnomalies(job.id, manuscript.id, anomaliesToSave);
         // Battement : l'extraction a pu prendre du temps, on rafraîchit le
         // horodatage d'avancement pour ne pas être déclaré « interrompu ».
         await prisma.aiReadingJob.update({ where: { id: jobId }, data: { progressAt: new Date() } }).catch(() => {});

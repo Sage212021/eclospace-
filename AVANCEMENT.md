@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 26/12/2026 (suite) — Rapports de relecture Word : numéros d'annotation coupés dans la colonne « N° »
+- **Constat** : au-delà de 99 annotations, la colonne « N° » du rapport .docx était trop étroite ; « 542 » s'affichait un chiffre par ligne. Les en-têtes « Sévérité » et « Page/emplacement » étaient coupés aussi.
+- **Fait** (`columnWidths`, `aiRunner.ts`) : largeur minimale N° 480 → 760, Sévérité 680 → 1100, Page/emplacement 1300 → 1500 (DXA). Aucun autre changement de présentation, aucune migration.
+- **Validation** : test ajouté dans `report-docx.test.ts` (numéro à trois chiffres sur une ligne) ; rendu contrôlé sur un rapport réel de 542 annotations ; tsc back au vert.
+- **Suivi** : note « Nouveauté » diffusée (manuscrits ; DIRED/DG/CQ). ⚠️ Visible après **redéploiement** d'eclospace-recette.
+- **À trancher (non fait)** : D-145 déduit les pages d'un .docx des repères `lastRenderedPageBreak`. Sur le manuscrit S. D. MOTH, ces repères sont périmés : écart de 1 à 12 pages avec les numéros imprimés. Pages fiables seulement à partir d'un PDF.
+
 ### 26/12/2026 — Relecture IA : garde-fou anti-fabrication (zéro faute et zéro page inventée) (D-145)
 - **Constat opérateur** (manuscrit « Ténacité congénitale… » de S. D. MOTH + son rapport de correction IA) : le rapport signalait des fautes **absentes** du manuscrit (ex. « commissariat du 10e », espacements inexistants) et leur donnait de **faux numéros de page**. Demande : un rapport **fidèle**, qui n'invente ni faute ni espacement, et se fie à la **numérotation réelle** du document.
 - **Fait — module pur** `backend/src/lib/correctionVerify.ts` : `normalizeForMatch` (comparaison insensible apostrophes `’/'`, guillemets, œ→oe, espaces insécables/fines, casse) ; `locatePage` (page RÉELLE d'une citation) ; `verifyAnomalies` (fiches) et `verifySweepReleve` (relevé) qui **rejettent** toute anomalie dont la phrase citée est introuvable mot pour mot dans le manuscrit et **corrigent la page** (vraie page si connue, sinon « (page à confirmer) »). Garde-fou de sécurité : si > 60 % des citations vérifiables seraient rejetées (décalage d'extraction présumé), on ne rejette RIEN (journalisé).

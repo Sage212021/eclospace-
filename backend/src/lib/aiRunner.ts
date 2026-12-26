@@ -752,7 +752,8 @@ const PAGE_W = 9026;
 const PAGE_W_LANDSCAPE = 12800;
 
 // Largeurs de colonnes (DXA), calées sur le MODÈLE de rapport apprécié (BAT1) :
-// N° et Sévérité très étroits ; colonnes de texte (Élément, Constat, Correction)
+// N° et Sévérité étroits, mais assez larges pour ne jamais couper un numéro à
+// trois chiffres ni leur en-tête (marges de cellule comprises : 300 DXA) ; colonnes de texte (Élément, Constat, Correction)
 // et « Statut »/« Justification » GÉNÉREUSES pour que les mots ne soient pas
 // coupés et que les cases restent lisibles. Chaque colonne a un minimum propre à
 // son type. Si la somme dépasse la largeur de page (tableau d'annotations à 8
@@ -761,10 +762,10 @@ const PAGE_W_LANDSCAPE = 12800;
 function columnWidths(header: string[], pageW: number): number[] {
   const spec = header.map((h) => {
     const t = h.toLowerCase().trim();
-    if (/^n°|^n$/.test(t)) return { min: 480, weight: 0.4 }; // numéro : juste quelques chiffres
-    if (/s[ée]v/.test(t)) return { min: 680, weight: 0.5 }; // « C1/C2/C3/S »
+    if (/^n°|^n$/.test(t)) return { min: 760, weight: 0.4 }; // numéro : 3 chiffres sur UNE ligne (rapports de plus de 99 annotations)
+    if (/s[ée]v/.test(t)) return { min: 1100, weight: 0.5 }; // l'en-tête « Sévérité » tient sur une ligne
     if (/statut/.test(t)) return { min: 1450, weight: 1.2 }; // « À corriger » sur une ligne
-    if (/page|emplacement/.test(t)) return { min: 1300, weight: 1.2 };
+    if (/page|emplacement/.test(t)) return { min: 1500, weight: 1.2 }; // « emplacement » non coupé
     if (/justif/.test(t)) return { min: 1900, weight: 1.9 };
     if (/commentaire|explication|observation|constat|recommandation|correction|texte original|[ée]l[ée]ment|d[ée]tail|améliorat|demand/.test(t)) return { min: 2200, weight: 2.6 };
     if (/coef|^note|^\/1|^\/2|note ?\//.test(t)) return { min: 1000, weight: 0.9 }; // colonnes de note

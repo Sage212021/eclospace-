@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-rapport-colonne-numero-lisible",
+      version: "2026.12",
+      title: "Nouveauté — Rapports de relecture : les numéros d'annotation ne sont plus coupés",
+      body: "Dans les rapports de relecture téléchargés en Word, quand il y avait plus de 99 annotations, les numéros se coupaient dans la colonne « N° » (un chiffre par ligne) et devenaient difficiles à lire. C'est corrigé : la colonne « N° » affiche le numéro entier sur une seule ligne, et les titres « Sévérité » et « Page/emplacement » ne sont plus coupés non plus. Rien à faire de votre côté : téléchargez simplement le rapport de nouveau pour avoir la bonne présentation.",
+      permissionModules: ["manuscripts"],
+      departmentCodes: ["DIRED", "DG", "CQ"],
+    },
+    {
       slug: "2026-12-relecture-ia-zero-faute-inventee",
       version: "2026.12",
       title: "Nouveauté — Rapports de relecture : plus aucune faute ni page inventée",

@@ -38,4 +38,16 @@ describe("Lisibilité du .docx de rapport (tableau d'annotations)", () => {
     expect(x).toContain("Répétition");
     expect(x).toContain("À corriger");
   });
+
+  it("la colonne N° garde un numéro à trois chiffres sur une seule ligne (rapport de plus de 99 annotations)", async () => {
+    const buf = await renderReportDocx("Rapport de relecture", REPORT.replace("| 1 | C2 |", "| 542 | C2 |"), { entete: false });
+    const x = extractDocxXml(buf)!;
+    const grid = [...x.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(grid).toHaveLength(8);
+    // Largeur utile = colonne − marges de cellule (150 + 150 DXA). À 9,5 pt, un
+    // chiffre occupe ≈ 97 DXA et l'en-tête gras « Sévérité » ≈ 740 DXA.
+    expect(grid[0]! - 300).toBeGreaterThanOrEqual(3 * 97 + 60);
+    expect(grid[1]! - 300).toBeGreaterThanOrEqual(740);
+    expect(x).toContain("542");
+  });
 });

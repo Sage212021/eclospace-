@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-relecture-ia-zero-faute-inventee",
+      version: "2026.12",
+      title: "Nouveauté — Rapports de relecture : plus aucune faute ni page inventée",
+      body: "Vous nous avez signalé qu'un rapport de correction pouvait signaler des fautes qui n'existaient PAS dans le manuscrit (par exemple un « commissariat du 10e » absent du texte) et leur donner un FAUX numéro de page. C'est corrigé en profondeur. Désormais, avant d'écrire le rapport, le système vérifie CHAQUE faute : il recherche la phrase citée, mot pour mot, dans le manuscrit (sans se laisser tromper par une apostrophe, un guillemet ou une majuscule). Si la phrase ne s'y trouve pas, la faute est automatiquement retirée — elle ne peut plus être inventée. Pour la page : quand le document a une pagination exploitable (PDF, ou Word avec ses sauts de page), c'est la VRAIE page de la phrase qui est indiquée ; sinon, le rapport écrit « (page à confirmer) » et cite la phrase entière, plutôt que d'afficher une page devinée. Cela vaut à la fois pour le rapport et pour la liste d'anomalies à valider. Le relecteur cite toujours la phrase complète : vous retrouvez l'endroit sans effort. À noter : cette amélioration s'applique aux nouvelles relectures lancées après le prochain déploiement.",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["DIRED", "DG", "INFOG", "MAQ", "CQ"],
+    },
+    {
       slug: "2026-12-verrou-infographe-avant-correction",
       version: "2026.12",
       title: "Nouveauté — Impossible d'envoyer un ouvrage en correction sans infographe désigné",

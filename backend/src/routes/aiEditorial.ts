@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAnyRole, requirePermission, requireAnyPermission } from "../lib/permissions.js";
-import { startAiReading, executeAiReading, AiRunError, extractAnomaliesForJob, autoRepairMissingAnomalies, queueAnomalyRepair, isAnomalyRepairRunning } from "../lib/aiRunner.js";
+import { startAiReading, executeAiReading, AiRunError, extractAnomaliesForJob, autoRepairMissingAnomalies, queueAnomalyRepair, isAnomalyRepairRunning, ingestDepositedReport } from "../lib/aiRunner.js";
 import { SUPPORTS } from "../lib/correctionProfile.js";
 import { isAnomalyStatus } from "../lib/correctionAnomalies.js";
 import { GUIDE_CATEGORY, proposeRewriteForObservation } from "../lib/improvementGuide.js";
@@ -21,6 +21,7 @@ import {
   WORK_TYPES,
   CONFIDENTIALITY_LEVELS,
   type AiEditorialConfig,
+  type WorkType,
 } from "../lib/aiConfig.js";
 
 // IA éditoriale — Lot IA-0 : configuration (compte/clé/modèles) et bibliothèque
@@ -383,6 +384,52 @@ export default async function aiEditorialRoutes(fastify: FastifyInstance) {
           return reply.code(status).send({ code: e.code, message: e.message });
         }
         return reply.code(500).send({ code: "run_failed", message: e instanceof Error ? e.message : "Échec." });
+      }
+    },
+  );
+
+  // — DÉPÔT d'un rapport de relecture fait HORS API (chat Claude, abonnement) —
+  // Le relecteur fait la relecture dans le chat (qualité maximale, sans coût API)
+  // puis dépose ici le .docx/PDF obtenu. On le transforme en relecture TERMINÉE :
+  // le BAT2 le relira et, si l'IA est configurée, les anomalies en sont extraites
+  // puis passées au garde-fou (citation vérifiée, vraie page) pour le panneau.
+  fastify.post(
+    "/api/v1/manuscripts/:id/deposit-relecture-report",
+    { preHandler: requireAnyPermission([
+      { module: "comite_lecture", action: "saisie" },
+      { module: "manuscripts", action: "validation" },
+      { module: "manuscripts", action: "saisie" },
+      { module: "manuscripts", action: "administration" },
+      { module: "tasks", action: "saisie" },
+      { module: "bat", action: "saisie" },
+    ]) },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const file = await request.file();
+      if (!file) return reply.code(400).send({ code: "validation_error", message: "Fichier du rapport requis." });
+      // On lit le fichier AVANT les champs : consommer le flux laisse le parseur
+      // multipart exposer les champs (work_type, cover_pass) quel que soit leur ordre.
+      const buffer = await file.toBuffer();
+      const fields = file.fields as Record<string, { value?: string } | undefined> | undefined;
+      const wt = (fields?.work_type?.value ?? "correction_1").toString();
+      if (!["correction_1", "correction_2", "couverture"].includes(wt)) {
+        return reply.code(400).send({ code: "invalid_work_type", message: "Type de relecture invalide (attendu : 1re correction, 2e relecture ou couverture)." });
+      }
+      const coverPassRaw = fields?.cover_pass?.value?.toString();
+      const coverPass = coverPassRaw === "BAT1" || coverPassRaw === "BAT2" ? coverPassRaw : undefined;
+      try {
+        const r = await ingestDepositedReport({
+          manuscriptId: id, workType: wt as WorkType, coverPass,
+          fileBuffer: buffer, fileName: file.filename || "rapport.docx", mimeType: file.mimetype,
+          userId: request.user!.id, ip: request.ip,
+        });
+        return reply.code(201).send({ job_id: r.jobId, anomalies: r.anomalies, verified: r.verified });
+      } catch (e) {
+        if (e instanceof AiRunError) {
+          const status = e.code === "not_found" ? 404 : (e.code === "empty_file" || e.code === "report_unreadable") ? 400 : 500;
+          return reply.code(status).send({ code: e.code, message: e.message });
+        }
+        return reply.code(500).send({ code: "deposit_failed", message: e instanceof Error ? e.message : "Échec du dépôt du rapport." });
       }
     },
   );

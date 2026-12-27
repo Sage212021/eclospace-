@@ -671,7 +671,12 @@ async function findPreviousReportText(manuscriptId: string, workType: WorkType, 
     where: { manuscriptId, workType, status: "termine", id: { not: currentJobId } },
     orderBy: [{ finishedAt: "desc" }, { launchedAt: "desc" }],
   });
-  const ids = Array.isArray(prev?.producedDocumentIds) ? (prev!.producedDocumentIds as string[]) : [];
+  if (!prev) return null;
+  // Texte du rapport enregistré SUR le job en priorité : il couvre aussi les
+  // rapports DÉPOSÉS (relecture faite hors API, fichier .docx/PDF) dont le
+  // format ne se relit pas toujours comme un .docx. Repli : le document produit.
+  if (prev.reportText && prev.reportText.trim()) return prev.reportText.slice(0, 12000);
+  const ids = Array.isArray(prev.producedDocumentIds) ? (prev.producedDocumentIds as string[]) : [];
   if (!ids.length) return null;
   const version = await prisma.documentVersion.findFirst({ where: { document: { id: ids[0] } }, orderBy: { versionNumber: "desc" } });
   if (!version) return null;
@@ -679,6 +684,130 @@ async function findPreviousReportText(manuscriptId: string, workType: WorkType, 
   const buffer = await readStoredFile(version.filePath);
   const text = docxToText(buffer);
   return text ? text.slice(0, 12000) : null; // borne de sécurité (tokens)
+}
+
+// Lit le TEXTE du manuscrit source d'un ouvrage (la matière réellement relue) +
+// sa pagination, pour le GARDE-FOU anti-fabrication (vérifier qu'une citation
+// existe, donner la vraie page). Réutilisé par le dépôt d'un rapport externe et
+// par le rattrapage d'anomalies. Pagination .docx = approximative (±1).
+export async function readManuscriptSourceForVerify(
+  manuscriptId: string,
+  workType: string,
+  coverPass?: "BAT1" | "BAT2",
+): Promise<{ fullText: string; pages: SourcePage[] | null; approx: boolean }> {
+  try {
+    const version = await resolveAiSourceVersion(manuscriptId, workType, coverPass);
+    if (!version) return { fullText: "", pages: null, approx: false };
+    const { readStoredFile } = await import("./storage.js");
+    const buffer = await readStoredFile(version.filePath);
+    if (isPdfBuffer(version.mimeType, buffer)) {
+      const ex = await extractPdfText(buffer, MANUSCRIT_CHAR_BUDGET);
+      if (ex && ex.text.replace(/\s/g, "").length > 200) {
+        return { fullText: ex.text, pages: ex.pageTexts?.length ? buildPagesFromTexts(ex.pageTexts) : null, approx: false };
+      }
+      return { fullText: "", pages: null, approx: false };
+    }
+    const name = (version.filePath || "").toLowerCase();
+    if ((version.mimeType || "").includes("wordprocessingml") || name.endsWith(".docx")) {
+      const text = await docxToTextRobust(buffer);
+      let pt: string[] | null = null;
+      try { pt = extractDocxPageTexts(buffer); } catch { pt = null; }
+      return { fullText: text, pages: pt?.length ? buildPagesFromTexts(pt) : null, approx: !!(pt && pt.length) };
+    }
+    const prepared = await prepareVisualOrText(version.mimeType, buffer).catch(() => null);
+    return { fullText: prepared && prepared.kind === "text" ? prepared.text : "", pages: null, approx: false };
+  } catch {
+    return { fullText: "", pages: null, approx: false };
+  }
+}
+
+// DÉPÔT D'UN RAPPORT DE RELECTURE FAIT HORS API (demande opérateur 27/12/2026) —
+// « Relire avec Claude (abonnement) puis déposer le rapport ». Le relecteur fait
+// la relecture dans le chat Claude (qualité maximale, sans coût API), puis dépose
+// le .docx/PDF obtenu. On le transforme en relecture TERMINÉE d'Eclospace :
+//   • le fichier est rangé comme pièce d'étape (consultable/téléchargeable) ;
+//   • un AiReadingJob « termine » porte le TEXTE du rapport (reportText) → le BAT2
+//     le relira (suivi des corrections), exactement comme un rapport produit par
+//     l'API ;
+//   • si l'IA est configurée, les anomalies sont extraites puis passées au
+//     GARDE-FOU (citation vérifiée, vraie page) avant d'alimenter le panneau de
+//     validation. Sans clé API, le job et le rapport existent quand même (le
+//     rattrapage d'anomalies, lui aussi vérifié, prendra le relais plus tard).
+export async function ingestDepositedReport(params: {
+  manuscriptId: string;
+  workType: WorkType;
+  coverPass?: "BAT1" | "BAT2";
+  fileBuffer: Buffer;
+  fileName: string;
+  mimeType: string;
+  userId: string;
+  ip?: string;
+}): Promise<{ jobId: string; anomalies: number; verified: boolean }> {
+  const manuscript = await prisma.manuscript.findFirst({ where: { id: params.manuscriptId, deletedAt: null }, select: { id: true, manuscriptNumber: true, title: true } });
+  if (!manuscript) throw new AiRunError("not_found", "Manuscrit introuvable.");
+  if (params.fileBuffer.length === 0) throw new AiRunError("empty_file", "Le fichier déposé est vide.");
+
+  // Texte du rapport déposé (sert au BAT2 et à l'extraction d'anomalies).
+  let reportText = "";
+  const name = (params.fileName || "").toLowerCase();
+  if (isPdfBuffer(params.mimeType, params.fileBuffer)) {
+    const ex = await extractPdfText(params.fileBuffer, 400_000);
+    reportText = ex?.text ?? "";
+  } else if ((params.mimeType || "").includes("wordprocessingml") || name.endsWith(".docx")) {
+    reportText = await docxToTextRobust(params.fileBuffer);
+  } else {
+    const prepared = await prepareVisualOrText(params.mimeType, params.fileBuffer).catch(() => null);
+    reportText = prepared && prepared.kind === "text" ? prepared.text : "";
+  }
+  reportText = reportText.trim();
+  if (reportText.replace(/\s/g, "").length < 50) {
+    throw new AiRunError("report_unreadable", "Le rapport déposé n'a pas de texte exploitable (PDF scanné/image ?). Déposez un .docx ou un PDF dont le texte est sélectionnable.");
+  }
+
+  // Range le fichier déposé tel quel (pièce d'étape consultable).
+  const stored = await storeFile(params.fileBuffer, `rapport-relecture-depose-${params.workType}-${manuscript.manuscriptNumber}-${params.fileName}`);
+  const label = params.workType === "correction_2" ? "BAT2" : "BAT1";
+  const doc = await prisma.document.create({
+    data: {
+      entityType: "manuscript", entityId: manuscript.id, category: "piece_etape", confidentiality: "interne",
+      title: `Rapport de relecture (déposé) — ${label}`, createdBy: params.userId, updatedBy: params.userId,
+      versions: { create: { versionNumber: 1, filePath: stored.filePath, fileSize: stored.fileSize, mimeType: params.mimeType || "application/octet-stream", sha256Hash: stored.sha256Hash, status: "draft", changeSummary: "Rapport de relecture déposé (relecture faite hors API).", uploadedBy: params.userId } },
+    },
+  });
+
+  const prompt = await prisma.aiPrompt.findUnique({ where: { workType: params.workType } }).catch(() => null);
+  const job = await prisma.aiReadingJob.create({
+    data: {
+      manuscriptId: manuscript.id, workType: params.workType,
+      coverPass: params.workType === "couverture" ? (params.coverPass ?? "BAT1") : null,
+      promptKey: params.workType, promptVersion: prompt?.version ?? 0, model: "depot-externe",
+      editorRecommendation: "Rapport de relecture déposé (relecture faite hors API).",
+      status: "termine", finishedAt: new Date(), reportVersion: 1, costEstimate: 0,
+      reportText, producedDocumentIds: [doc.id], launchedBy: params.userId,
+    },
+  });
+  await writeAuditLog({ userId: params.userId, action: "create", entityType: "ai_reading_job", entityId: job.id, newValues: { deposited: true, workType: params.workType, manuscriptId: manuscript.id, documentId: doc.id }, ipAddress: params.ip ?? null });
+
+  // Anomalies (si l'IA est configurée) : extraction du rapport + GARDE-FOU.
+  let anomalies = 0;
+  let verified = false;
+  try {
+    const cfg = await loadConfig();
+    const apiKey = readApiKey(cfg);
+    if (cfg.enabled && apiKey && (params.workType === "correction_1" || params.workType === "correction_2" || params.workType === "couverture")) {
+      const client = new Anthropic({ apiKey });
+      const modelId = resolveModelId(cfg.models[params.workType]);
+      const ex = await extractAnomaliesFromReport(client, modelId, reportText);
+      let list = ex.anomalies;
+      const src = await readManuscriptSourceForVerify(manuscript.id, params.workType, params.coverPass);
+      if (src.fullText) { list = verifyAnomalies(list, { fullText: src.fullText, pages: src.pages, pagesApprox: src.approx }).kept; verified = true; }
+      if (list.length) await saveAnomalies(job.id, manuscript.id, list);
+      anomalies = list.length;
+    }
+  } catch (e) {
+    console.error(`[depot-rapport] extraction des anomalies échouée job=${job.id} :`, e instanceof Error ? e.message : e);
+  }
+  return { jobId: job.id, anomalies, verified };
 }
 
 // Identité visuelle « Noir souverain » d'Éclosion (charte, D-022) appliquée au
@@ -1864,12 +1993,17 @@ export async function extractAnomaliesForJob(jobId: string): Promise<AnomalyRepa
   if (!cfg.enabled || !apiKey) throw new AiRunError("ai_disabled", "L'IA éditoriale est désactivée ou sans clé.");
   const client = new Anthropic({ apiKey });
   const ex = await extractAnomaliesFromReport(client, job.model, reportText);
-  if (!ex.anomalies.length) return { created: 0, skipped: false, reason: "aucune_anomalie" };
+  // GARDE-FOU anti-fabrication AUSSI sur le rattrapage : on rejette les anomalies
+  // dont la citation est introuvable dans le manuscrit et on corrige leur page.
+  let list = ex.anomalies;
+  const src = await readManuscriptSourceForVerify(job.manuscriptId, job.workType, (job.coverPass as "BAT1" | "BAT2" | null) ?? undefined);
+  if (src.fullText) list = verifyAnomalies(list, { fullText: src.fullText, pages: src.pages, pagesApprox: src.approx }).kept;
+  if (!list.length) return { created: 0, skipped: false, reason: "aucune_anomalie" };
   // Re-vérification juste avant l'écriture : un autre rattrapage a pu passer
   // pendant l'extraction (pas de doublons).
   if ((await prisma.correctionAnomaly.count({ where: { jobId } })) > 0) return { created: 0, skipped: true, reason: "deja_faites" };
-  await saveAnomalies(jobId, job.manuscriptId, ex.anomalies);
-  return { created: ex.anomalies.length, skipped: false };
+  await saveAnomalies(jobId, job.manuscriptId, list);
+  return { created: list.length, skipped: false };
 }
 
 // RATTRAPAGE AUTOMATIQUE : relance, en arrière-plan, l'extraction des

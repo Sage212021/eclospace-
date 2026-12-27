@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-deposer-rapport-relecture-claude-abonnement",
+      version: "2026.12",
+      title: "Nouveauté — Relire avec Claude (abonnement) puis déposer le rapport dans le circuit",
+      body: "Vous pouvez désormais faire la relecture d'un manuscrit dans le chat Claude (qualité maximale, sans coût d'API) et déposer le rapport obtenu dans Eclospace : il devient une vraie relecture de l'ouvrage. Comment faire : à l'étape de correction, ouvrez « 🗂️ Relire avec Claude (abonnement) puis déposer le rapport ». Un bouton prépare la consigne (déjà écrite selon notre méthode : citer la phrase entière, vraie page, ne rien inventer, tableau à 8 colonnes) et ouvre le chat ; vous y joignez le manuscrit, lancez la relecture, puis revenez déposer le fichier obtenu (.docx de préférence). Ce rapport est alors enregistré comme une relecture terminée : le BAT2 le relit (suivi des corrections) et, si l'IA est configurée, les anomalies en sont extraites puis passées au garde-fou (chaque citation est vérifiée dans le manuscrit, la page est corrigée) avant d'alimenter votre panneau « Mes intégrations & corrections ». Autrement dit : même branchement que d'habitude, mais avec la qualité du chat. À noter : disponible après le prochain déploiement.",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["DIRED", "DG", "INFOG", "MAQ", "CQ"],
+    },
+    {
       slug: "2026-12-rapport-relecture-colonne-numero-et-page-word",
       title: "Nouveauté — Rapports de relecture : numéros d'annotation lisibles et pages Word honnêtes",
       version: "2026.12",

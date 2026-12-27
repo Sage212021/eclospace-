@@ -1,7 +1,7 @@
 import AiSoftError from "./AiSoftError";
 import { aiErrorText, isCreditError } from "../lib/aiErrorText";
 import { useEffect, useState } from "react";
-import { runAiEditorial, listAiJobs, cancelAiJob, aiJobReportDownloadUrl, aiJobComparison, aiJobDocuments, aiJobDocumentDownloadUrl, listGenres, type AiJob, type AiJobDocument, type AiWorkType, type Genre } from "../api/client";
+import { runAiEditorial, listAiJobs, cancelAiJob, aiJobReportDownloadUrl, aiJobComparison, aiJobDocuments, aiJobDocumentDownloadUrl, depositRelectureReport, listGenres, type AiJob, type AiJobDocument, type AiWorkType, type Genre } from "../api/client";
 
 // Lot IA-1 : lancer une relecture assistée à l'étape courante. Le rapport produit
 // (au nom du relecteur d'Éclosion) est classé dans les Documents de l'ouvrage.
@@ -83,6 +83,39 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
   // Livrables produits (« Générer les livrables ») : sélection + téléchargement.
   const [livrables, setLivrables] = useState<{ jobId: string; docs: AiJobDocument[]; selected: Set<string> } | null>(null);
   const [livBusy, setLivBusy] = useState(false);
+
+  // DÉPÔT d'un rapport fait avec le chat Claude (abonnement) : réservé à la
+  // correction / couverture (le rapport déposé devient une relecture terminée,
+  // relue par le BAT2 + anomalies vérifiées).
+  const canDeposit = workType === "correction_1" || workType === "correction_2" || workType === "couverture";
+  const [depositFile, setDepositFile] = useState<File | null>(null);
+  const [depositBusy, setDepositBusy] = useState(false);
+  // Consigne prête à coller dans le chat : exige la méthode fidèle de la maison
+  // (citer la phrase entière, vraie page, ne rien inventer, tableau à 8 colonnes).
+  const claudePrompt =
+    "Tu es le relecteur éditorial des Éditions Éclosion. Je te joins le manuscrit. Fais une CORRECTION ÉDITORIALE (BAT1) de l'ouvrage ENTIER, lu mot à mot.\n\n" +
+    "Règles absolues : ne signale AUCUNE faute dont tu ne peux pas citer la phrase exacte telle qu'elle figure dans le fichier ; n'invente ni faute ni numéro de page ; pour chaque anomalie, cite la PHRASE ENTIÈRE et donne sa PAGE réelle (celle du document). Ne corrige pas une citation d'auteur ou un texte signé par un tiers sans le signaler « à confirmer ».\n\n" +
+    "Rends un rapport Word (.docx) avec ces rubriques : 0. Informations ; 1. Évaluation globale (grille de notation) ; 2. Suivi des corrections (BAT précédent) ; 3. Points forts ; 4. Annotations de correction — tableau à 8 colonnes : N° | Sévérité (C1/C2/C3/S) | Page/emplacement | Élément (texte original cité) | Constat | Correction proposée | Justification | Statut ; 5. Motifs récurrents ; 6. Verdict.\n\n" +
+    "Le document est produit au nom du Service de relecture des Éditions Éclosion : n'y mentionne jamais qu'il a été produit par une intelligence artificielle.";
+  async function openClaudeChat() {
+    try { await navigator.clipboard?.writeText(claudePrompt); setNote("Consigne copiée. Dans le chat Claude : collez-la, JOIGNEZ le manuscrit (téléchargé depuis les Documents de l'ouvrage), lancez, puis revenez DÉPOSER le .docx obtenu ci-dessous."); } catch { setNote("Ouvrez le chat Claude, collez la consigne affichée, joignez le manuscrit, puis revenez déposer le rapport."); }
+    window.open("https://claude.ai/new", "_blank", "noopener");
+  }
+  async function deposit() {
+    if (!depositFile) return;
+    setDepositBusy(true); setErr(null); setNote(null);
+    try {
+      const wt = workType as "correction_1" | "correction_2" | "couverture";
+      const r = await depositRelectureReport(manuscriptId, wt, depositFile, workType === "couverture" ? coverPass : undefined);
+      setDepositFile(null);
+      setNote(`Rapport déposé et enregistré comme relecture. ${r.anomalies > 0 ? `${r.anomalies} anomalie(s) extraite(s) et vérifiée(s) pour le panneau de validation.` : "Les anomalies seront extraites automatiquement (ouvrez « Mes intégrations & corrections »)."} Le BAT2 relira ce rapport.`);
+      await refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Dépôt du rapport impossible.");
+    } finally {
+      setDepositBusy(false);
+    }
+  }
 
   async function openLivrables(jobId: string) {
     if (livrables?.jobId === jobId) { setLivrables(null); return; }
@@ -325,6 +358,54 @@ export function AiReadingLauncher({ manuscriptId, workType, stepCode, title, hin
           ? (runningPct !== null ? `Analyse en cours… ${runningPct} %` : running ? `Analyse en cours… ~${estimatedPct(running.launchedAt)} %` : "Analyse en cours… (patientez)")
           : "Lancer avec Claude"}
       </button>
+
+      {canDeposit && (
+        // RELECTURE AVEC LE CHAT CLAUDE (abonnement) : qualité maximale, sans coût
+        // API. On fait la relecture dans le chat, puis on DÉPOSE le rapport obtenu —
+        // il devient une relecture terminée (relue par le BAT2, anomalies vérifiées).
+        <details style={{ marginTop: 10, border: "1px dashed var(--line)", borderRadius: 8, background: "var(--bg, #fff)" }}>
+          <summary style={{ cursor: "pointer", padding: "8px 11px", fontSize: 12.5, fontWeight: 700, userSelect: "none", color: "var(--eclosion-dark, #9A7A12)" }}>
+            🗂️ Relire avec Claude (abonnement) puis déposer le rapport
+          </summary>
+          <div style={{ padding: "0 11px 11px" }}>
+            <p style={{ color: "var(--muted)", fontSize: 12, margin: "4px 0 8px", lineHeight: 1.6 }}>
+              Pour une relecture de qualité maximale sans coût d'API : faites-la dans le chat Claude, puis déposez ici le rapport obtenu.
+              Il sera enregistré comme une relecture terminée — <strong>relu par le BAT2</strong> et transformé en anomalies <strong>vérifiées</strong> (citation retrouvée, vraie page).
+            </p>
+            <ol style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 8px", paddingLeft: 18, lineHeight: 1.7 }}>
+              <li>Téléchargez le manuscrit (Documents de l'ouvrage).</li>
+              <li>Cliquez « Préparer la consigne et ouvrir Claude », collez la consigne et <strong>joignez le manuscrit</strong> dans le chat.</li>
+              <li>Récupérez le rapport (.docx de préférence) et déposez-le ci-dessous.</li>
+            </ol>
+            <button
+              type="button"
+              onClick={openClaudeChat}
+              style={{ background: "var(--bg, #fff)", border: "1px solid var(--eclosion, #D9B21A)", color: "var(--eclosion-dark, #9A7A12)", borderRadius: 6, padding: "7px 13px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}
+            >
+              ↗ Préparer la consigne et ouvrir Claude
+            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 10 }}>
+              <input
+                type="file"
+                accept=".docx,.pdf,.txt,.md"
+                onChange={(e) => setDepositFile(e.target.files?.[0] ?? null)}
+                style={{ fontSize: 12.5 }}
+              />
+              <button
+                type="button"
+                onClick={deposit}
+                disabled={!depositFile || depositBusy}
+                style={{ background: "var(--eclosion)", color: "#0B0B0C", border: "none", borderRadius: 6, padding: "7px 14px", fontSize: 12.5, fontWeight: 700, cursor: !depositFile || depositBusy ? "default" : "pointer" }}
+              >
+                {depositBusy ? "Dépôt en cours…" : "Déposer le rapport de relecture"}
+              </button>
+            </div>
+            <p style={{ color: "var(--muted)", fontSize: 11.5, margin: "8px 0 0", lineHeight: 1.5 }}>
+              Formats lus : .docx (recommandé), PDF à texte sélectionnable, .txt. Un PDF scanné (image) n'a pas de texte exploitable.
+            </p>
+          </div>
+        </details>
+      )}
 
       {jobs.length > 0 && (
         <div style={{ marginTop: 12 }}>

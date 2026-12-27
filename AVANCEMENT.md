@@ -615,6 +615,13 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 27/12/2026 (suite) — Déposer un rapport de relecture fait avec Claude (abonnement) → branché sur le circuit (D-147)
+- **Question/décision opérateur** : après comparaison de rapports faits au chat (« 1000 fois mieux »), « pourquoi l'API ne rend pas comme le chat ? » et proposition d'un lien vers le chat + réinjection. Réponse honnête : même modèle (Opus par défaut) ; l'écart vient de la **chaîne de montage** de la correction (découpage/format imposé/ré-extraction) vs lecture d'un seul tenant au chat. Choix (AskUserQuestion) : « Les deux » → PR 1 = dépôt d'un rapport chat ; PR 2 (à suivre) = relecture auto plus globale.
+- **Fait — backend** : `aiRunner.ingestDepositedReport` (fichier déposé → texte + pièce d'étape + `AiReadingJob` « termine » avec `reportText` + doc produit ; anomalies extraites puis **vérifiées** par le garde-fou via `readManuscriptSourceForVerify`). `findPreviousReportText` préfère `job.reportText` → **BAT2 relit** un rapport déposé de tout format. Rattrapage d'anomalies (`extractAnomaliesForJob`) passé aussi au garde-fou. Route `POST /manuscripts/:id/deposit-relecture-report` (multipart).
+- **Fait — frontend** : `AiReadingLauncher` → bloc « 🗂️ Relire avec Claude (abonnement) puis déposer le rapport » (bouton qui prépare la consigne fidèle + ouvre claude.ai, puis dépôt du fichier) ; client `depositRelectureReport`.
+- **Validation** : `deposit-relecture-report.test.ts` (job + rapport + document ; refus illisible/type invalide) ; tsc back+front + build front au vert. Aucune migration.
+- **Suivi** : note « Nouveauté » diffusée (manuscrits/production ; DIRED/DG/INFOG/MAQ/CQ). Décision **D-147**. ⚠️ Un lien web ne porte pas le fichier au chat : l'opérateur joint le manuscrit lui-même ; le gain est le dépôt + branchement. Visible après **redéploiement**.
+
 ### 27/12/2026 — Rapports de relecture : colonne « N° » lisible + pages Word honnêtes (D-146)
 - **Constat opérateur** : après une relecture faite sur Claude Chat (rapport « Dames de lettres », 542 annotations), deux défauts de l'application exposés — (1) la colonne « N° » du tableau d'annotations se **coupe au-delà de 99** ; (2) mon rapport MOTH fait à la main avait **25 pages décalées d'une page** (pagination .docx reconstruite via `lastRenderedPageBreak`, approximative ±1) — même risque dans le correctif D-145 pour les .docx.
 - **Fait — colonne N°** (`aiRunner.ts`, `columnWidths`) : min 480 → **900 DXA** (poids 0,5) → 3-4 chiffres + marges tiennent.

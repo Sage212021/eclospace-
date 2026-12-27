@@ -1453,6 +1453,19 @@ export interface AiJob {
 }
 // L'analyse est désormais lancée EN ARRIÈRE-PLAN : la requête répond aussitôt
 // avec l'identifiant du job (statut suivi via listAiJobs). Fini les erreurs 504.
+// Dépôt d'un rapport de relecture fait HORS API (chat Claude, abonnement) :
+// Eclospace en fait une relecture terminée (rapport relu par le BAT2 ; anomalies
+// extraites + garde-fou si l'IA est configurée).
+export async function depositRelectureReport(manuscriptId: string, workType: "correction_1" | "correction_2" | "couverture", file: File, coverPass?: "BAT1" | "BAT2") {
+  const form = new FormData();
+  form.append("work_type", workType);
+  if (coverPass) form.append("cover_pass", coverPass);
+  form.append("file", file);
+  const response = await fetch(`${API_BASE}/api/v1/manuscripts/${manuscriptId}/deposit-relecture-report`, { method: "POST", credentials: "include", body: form });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message ?? "Dépôt du rapport impossible.");
+  return response.json() as Promise<{ job_id: string; anomalies: number; verified: boolean }>;
+}
+
 export function runAiEditorial(input: { manuscript_id: string; work_type: AiWorkType; step_code?: string; editor_recommendation?: string; cover_pass?: "BAT1" | "BAT2"; grid_genre_id?: string; book_type_code?: string | null; support?: string | null }) {
   return request<{ jobId: string; started: boolean }>(`/api/v1/ai-editorial/run`, { method: "POST", body: JSON.stringify(input) });
 }

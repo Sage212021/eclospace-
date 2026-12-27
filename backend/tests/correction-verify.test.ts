@@ -72,6 +72,12 @@ describe("fixLocationPages", () => {
   it("ajoute la vraie page quand la localisation n'en portait pas", () => {
     expect(fixLocationPages("Chapitre 2", 2)).toBe("Chapitre 2 — page 2");
   });
+  it("marque une page APPROXIMATIVE (.docx) « ≈ N (à confirmer) » et jamais exacte", () => {
+    expect(fixLocationPages("p.4", 2, true)).toBe("page \u2248 2 (\u00E0 confirmer)");
+    expect(fixLocationPages("Chapitre 2", 2, true)).toBe("Chapitre 2 — page \u2248 2 (\u00E0 confirmer)");
+    // PDF (exact) reste « page N ».
+    expect(fixLocationPages("p.4", 2, false)).toBe("page 2");
+  });
 });
 
 describe("verifyAnomalies — fiches structurées", () => {
@@ -90,6 +96,12 @@ describe("verifyAnomalies — fiches structurées", () => {
     // La citation réelle est conservée et sa page corrigée (page 3 réelle).
     expect(kept[0].location).toBe("Chapitre 3, page 3");
     expect(stats.relocated).toBe(1);
+  });
+
+  it("pour une source .docx (pagination approximative), affiche « page ≈ N (à confirmer) »", () => {
+    const anomalies = [mk("elle referma la porte doucement", "Chapitre 3, p.99")];
+    const { kept } = verifyAnomalies(anomalies, { fullText: FULL, pages: PAGES, pagesApprox: true });
+    expect(kept[0].location).toBe("Chapitre 3, page \u2248 3 (\u00E0 confirmer)");
   });
 
   it("neutralise la page inventée quand AUCUNE pagination n'est disponible, mais garde la vraie anomalie", () => {

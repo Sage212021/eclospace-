@@ -93,16 +93,21 @@ export function extractQuotedSentence(line: string): string | null {
 // Réécrit la LOCALISATION : remplace tout numéro de page présent par la vraie
 // page (si connue) ou par « (page à confirmer) » (si la citation existe mais que
 // la page n'a pas pu être établie), en conservant le reste (chapitre, etc.).
-export function fixLocationPages(location: string | null, realPage: number | null): string | null {
+export function fixLocationPages(location: string | null, realPage: number | null, approx = false): string | null {
   const PAGE_TOKEN = /\b(?:pages?|p\.?)\s*\d+(?:\s*[-–]\s*\d+)?/gi;
-  const replacement = realPage != null ? `page ${realPage}` : "(page à confirmer)";
+  // Pagination d'un .docx reconstruite par les repères de Word (lastRenderedPageBreak) :
+  // elle est APPROXIMATIVE (±1 page), on ne l'affiche donc jamais comme une page
+  // exacte. La page d'un PDF, elle, est fiable (page = page).
+  const replacement = realPage != null
+    ? (approx ? `page \u2248 ${realPage} (\u00E0 confirmer)` : `page ${realPage}`)
+    : "(page \u00E0 confirmer)";
   let loc = (location ?? "").trim();
   if (PAGE_TOKEN.test(loc)) {
     loc = loc.replace(PAGE_TOKEN, replacement);
     // Compacte les répétitions éventuelles du même remplacement.
     loc = loc.replace(new RegExp(`(?:${replacement.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?:\\s*[,;·/-]?\\s*(?:${replacement.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}))+`, "g"), replacement);
   } else if (realPage != null) {
-    loc = loc ? `${loc} — page ${realPage}` : `page ${realPage}`;
+    loc = loc ? `${loc} — ${replacement}` : replacement;
   } else if (!loc) {
     loc = "(page à confirmer)";
   }
@@ -141,7 +146,7 @@ function judge(quote: string | null, fullNorm: string, pages: SourcePage[] | nul
 // autres (vraie page, ou « à confirmer »).
 export function verifyAnomalies(
   anomalies: ParsedAnomaly[],
-  source: { fullText: string; pages?: SourcePage[] | null },
+  source: { fullText: string; pages?: SourcePage[] | null; pagesApprox?: boolean },
 ): { kept: ParsedAnomaly[]; stats: VerifyStats } {
   const fullNorm = normalizeForMatch(source.fullText || "");
   const stats: VerifyStats = { kept: 0, dropped: 0, relocated: 0, unverifiable: 0 };
@@ -161,7 +166,7 @@ export function verifyAnomalies(
     // Correction de page uniquement pour les anomalies vérifiables (citation
     // trouvée) : une anomalie non vérifiable garde sa localisation telle quelle.
     if (v.verifiable) {
-      const fixed = fixLocationPages(a.location, v.realPage);
+      const fixed = fixLocationPages(a.location, v.realPage, !!source.pagesApprox);
       if (fixed !== a.location) stats.relocated++;
       kept.push({ ...a, location: fixed });
     } else {
@@ -178,7 +183,7 @@ export function verifyAnomalies(
 // lignes vides) sont conservées telles quelles.
 export function verifySweepReleve(
   releve: string,
-  source: { fullText: string; pages?: SourcePage[] | null },
+  source: { fullText: string; pages?: SourcePage[] | null; pagesApprox?: boolean },
 ): { releve: string; stats: VerifyStats } {
   const fullNorm = normalizeForMatch(source.fullText || "");
   const stats: VerifyStats = { kept: 0, dropped: 0, relocated: 0, unverifiable: 0 };
@@ -207,7 +212,7 @@ export function verifySweepReleve(
     if (barIdx >= 0) {
       const head = j.line.slice(0, barIdx + 1);
       const tail = j.line.slice(barIdx + 1);
-      const fixedTail = fixLocationPages(tail, v.realPage) ?? tail;
+      const fixedTail = fixLocationPages(tail, v.realPage, !!source.pagesApprox) ?? tail;
       const fixedLine = `${head} ${fixedTail.trim()}`;
       if (fixedLine !== j.line) stats.relocated++;
       out.push(fixedLine);

@@ -761,7 +761,7 @@ const PAGE_W_LANDSCAPE = 12800;
 function columnWidths(header: string[], pageW: number): number[] {
   const spec = header.map((h) => {
     const t = h.toLowerCase().trim();
-    if (/^n°|^n$/.test(t)) return { min: 480, weight: 0.4 }; // numéro : juste quelques chiffres
+    if (/^n°|^n$/.test(t)) return { min: 900, weight: 0.5 }; // numéro : doit tenir 3-4 chiffres (au-delà de 99 annotations) + marges de cellule
     if (/s[ée]v/.test(t)) return { min: 680, weight: 0.5 }; // « C1/C2/C3/S »
     if (/statut/.test(t)) return { min: 1450, weight: 1.2 }; // « À corriger » sur une ligne
     if (/page|emplacement/.test(t)) return { min: 1300, weight: 1.2 };
@@ -1165,6 +1165,11 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
     // Texte PAGE PAR PAGE de la source (pagination réelle) pour le garde-fou
     // anti-fabrication : il permet de donner la VRAIE page d'une citation.
     let sourcePageTexts: string[] | null = null;
+    // Fiabilité de la pagination : EXACTE pour un PDF (page = page), APPROXIMATIVE
+    // pour un .docx (reconstruite via les repères lastRenderedPageBreak de Word,
+    // ±1 page) → on la présentera alors « page ≈ N (à confirmer) », jamais une
+    // page exacte fausse.
+    let sourcePagesApprox = false;
     if (isPdfBuffer(version.mimeType, buffer)) {
       const extracted = await extractPdfText(buffer, MANUSCRIT_CHAR_BUDGET);
       if (extracted && extracted.text.replace(/\s/g, "").length > 200) {
@@ -1215,9 +1220,11 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
       }
     } else {
       prepared = await prepareVisualOrText(version.mimeType, buffer);
-      // .docx : on reconstruit la pagination réelle (sauts de page rendus par Word).
+      // .docx : on reconstruit la pagination (sauts de page rendus par Word). Elle
+      // est APPROXIMATIVE (±1 page) → marquée comme telle (affichée « ≈ N »).
       if ((version.mimeType || "").includes("wordprocessingml") || (version.filePath || "").toLowerCase().endsWith(".docx")) {
         try { sourcePageTexts = extractDocxPageTexts(buffer); } catch { sourcePageTexts = null; }
+        if (sourcePageTexts) sourcePagesApprox = true;
       }
     }
 
@@ -1363,7 +1370,7 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
       // sont retirées. Et quand la pagination réelle est connue, la page citée est
       // corrigée en sa vraie valeur (sinon « page à confirmer » plutôt qu'une page
       // fausse). Le rapport est ainsi rédigé à partir d'un relevé fiable.
-      const verifiedSweep = verifySweepReleve(sweep.releve, { fullText: sourceFullText, pages: sourcePages });
+      const verifiedSweep = verifySweepReleve(sweep.releve, { fullText: sourceFullText, pages: sourcePages, pagesApprox: sourcePagesApprox });
       if (verifiedSweep.stats.dropped || verifiedSweep.stats.relocated) {
         console.info(`[ai-reading] garde-fou relevé job=${jobId} : ${verifiedSweep.stats.dropped} citation(s) introuvable(s) retirée(s), ${verifiedSweep.stats.relocated} page(s) corrigée(s) (sur ${verifiedSweep.stats.kept + verifiedSweep.stats.dropped} vérifiées).`);
       }
@@ -1578,7 +1585,7 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
         // que pour le relevé — aucune faute, aucune page inventée ne subsiste.
         let anomaliesToSave = ex.anomalies;
         if (sourceFullText) {
-          const vr = verifyAnomalies(ex.anomalies, { fullText: sourceFullText, pages: sourcePages });
+          const vr = verifyAnomalies(ex.anomalies, { fullText: sourceFullText, pages: sourcePages, pagesApprox: sourcePagesApprox });
           if (vr.stats.dropped || vr.stats.relocated) {
             console.info(`[anomalies] garde-fou fiches job=${jobId} : ${vr.stats.dropped} introuvable(s) rejetée(s), ${vr.stats.relocated} page(s) corrigée(s) (sur ${ex.anomalies.length}).`);
           }

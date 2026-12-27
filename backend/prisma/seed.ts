@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-rapport-relecture-plus-lisible-bloquants-dabord",
+      version: "2026.12",
+      title: "Nouveauté — Rapports de relecture plus lisibles : les points bloquants d'abord",
+      body: "Les rapports de relecture produits par l'application se lisent désormais davantage comme un rapport d'éditeur : l'évaluation globale va droit à l'essentiel, les points BLOQUANTS (mots manquants, phrases inachevées, contresens) sont regroupés en tête (« À traiter en premier ») avec leur page, et les fautes qui reviennent partout sont présentées une seule fois comme motif à corriger globalement. Important : cette amélioration ne concerne que la lisibilité du texte de synthèse — le TABLEAU D'ANNOTATIONS reste COMPLET, aucune anomalie n'est retirée. À noter : actif après le prochain déploiement, sur les nouvelles relectures.",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["DIRED", "DG", "INFOG", "MAQ", "CQ"],
+    },
+    {
       slug: "2026-12-deposer-rapport-relecture-claude-abonnement",
       version: "2026.12",
       title: "Nouveauté — Relire avec Claude (abonnement) puis déposer le rapport dans le circuit",

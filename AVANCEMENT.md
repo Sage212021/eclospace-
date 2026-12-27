@@ -615,6 +615,12 @@
 ## Journal des sessions
 (Claude Code complète à chaque session : date, ce qui a été fait, prochaine étape)
 
+### 27/12/2026 (suite 2) — Rapport automatique plus lisible : bloquants d'abord, sans toucher à l'exhaustivité (D-148)
+- **Décision opérateur** (suite de « Les deux ») : en ouvrant le moteur, constat que le découpage des gros ouvrages assure l'**exhaustivité** (limite de longueur de réponse de l'API) ; lire « d'un seul tenant » rendrait plus fluide mais **risquerait de lister moins d'anomalies**. Arbitrage soumis (AskUserQuestion) → **« Améliorer la rédaction sans toucher à l'exhaustivité »**.
+- **Fait** (prompt-only, prudent) : `aiRunner.REPORT_HIERARCHY_RULES` ajouté au `systemPrompt` de rédaction — prose qui tranche (bloquants regroupés en tête « À traiter en premier » + page, gravités distinguées, motifs récurrents présentés une fois), MAIS **tableau d'annotations garanti COMPLET** (aucune ligne retirée ; hiérarchie limitée à la prose/verdict). Pas de rework du découpage.
+- **Validation** : `report-hierarchy-rules.test.ts` (bloquants en tête ; exhaustivité préservée ; hiérarchie ≠ tableau) ; tsc back au vert. Aucune migration.
+- **Suivi** : note « Nouveauté » diffusée (manuscrits/production ; DIRED/DG/INFOG/MAQ/CQ). Décision **D-148**. Rappel : qualité maximale = dépôt d'un rapport chat (D-147). Visible après **redéploiement**.
+
 ### 27/12/2026 (suite) — Déposer un rapport de relecture fait avec Claude (abonnement) → branché sur le circuit (D-147)
 - **Question/décision opérateur** : après comparaison de rapports faits au chat (« 1000 fois mieux »), « pourquoi l'API ne rend pas comme le chat ? » et proposition d'un lien vers le chat + réinjection. Réponse honnête : même modèle (Opus par défaut) ; l'écart vient de la **chaîne de montage** de la correction (découpage/format imposé/ré-extraction) vs lecture d'un seul tenant au chat. Choix (AskUserQuestion) : « Les deux » → PR 1 = dépôt d'un rapport chat ; PR 2 (à suivre) = relecture auto plus globale.
 - **Fait — backend** : `aiRunner.ingestDepositedReport` (fichier déposé → texte + pièce d'étape + `AiReadingJob` « termine » avec `reportText` + doc produit ; anomalies extraites puis **vérifiées** par le garde-fou via `readManuscriptSourceForVerify`). `findPreviousReportText` préfère `job.reportText` → **BAT2 relit** un rapport déposé de tout format. Rattrapage d'anomalies (`extractAnomaliesForJob`) passé aussi au garde-fou. Route `POST /manuscripts/:id/deposit-relecture-report` (multipart).

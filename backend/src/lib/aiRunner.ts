@@ -569,6 +569,21 @@ const NATURAL_WRITING_AND_AUTHENTICITY_RULES =
   + "Au fil de ton analyse, reste attentif aux signes d'une écriture STANDARDISÉE, impersonnelle ou produite de façon automatique, selon cinq axes : (1) style et langue — uniformité, lissage, formules stéréotypées, absence de voix personnelle ; (2) syntaxe et structure — phrases et paragraphes trop réguliers, transitions mécaniques, plan répétitif ; (3) profondeur et originalité — idées convenues, exemples génériques, peu d'aspérités ou de parti pris ; (4) cohérence narrative ou argumentative — ruptures de ton ou de niveau entre chapitres, dialogues artificiels, incohérences de détail ; (5) régularité des habitudes rédactionnelles — récurrences suspectes, lissage émotionnel.\n"
   + "RÈGLE DE PRUDENCE (impérative) : tu ne déclares JAMAIS catégoriquement qu'un texte « a été produit par une machine ». Tu produis un constat ARGUMENTÉ, tu LOCALISES les passages concernés (chapitre / extrait), tu indiques un DEGRÉ D'INCERTITUDE, et tu distingues trois situations possibles : texte entièrement artificiel ; texte humain fortement remanié ou assisté ; texte authentiquement humain présentant par coïncidence quelques traits standardisés. Beaucoup de textes humains, scolaires ou appliqués, présentent ces traits sans aucune assistance : le doute profite à l'auteur. Ce constat n'est JAMAIS, à lui seul, un motif de rejet ou de refus — c'est un point de vigilance éditoriale. Formule-le dans les rubriques de style/voix, d'originalité et de cohérence, en parlant d'écriture (standardisée, impersonnelle, uniforme), SANS employer les mots « IA » ni « intelligence artificielle » dans le rapport.";
 
+// HIÉRARCHIE & RÉDACTION DU RAPPORT (demande opérateur 27/12/2026, D-148) — pour
+// rapprocher le rapport AUTOMATIQUE du rendu d'un éditeur humain (le « rendu chat »
+// apprécié), SANS toucher à l'exhaustivité : la prose tranche et hiérarchise, mais
+// le TABLEAU D'ANNOTATIONS reste COMPLET (aucune ligne retirée). C'est un gain de
+// LISIBILITÉ, jamais une réduction du relevé.
+export const REPORT_HIERARCHY_RULES =
+  "\n\n=== HIÉRARCHIE & RÉDACTION (au plus près d'un rapport d'éditeur humain) ===\n"
+  + "Tu écris comme un éditeur qui TRANCHE, pas comme une liste à plat :\n"
+  + "- Ouvre l'évaluation globale par l'ESSENTIEL en quelques phrases : la valeur réelle du texte, puis LE point qui décide (ce qui empêche de publier en l'état). Pas de généralités creuses.\n"
+  + "- METS EN AVANT les points BLOQUANTS d'abord : s'il existe des passages incompréhensibles, des mots manquants, des phrases inachevées ou des contresens, regroupe-les en tête (« À traiter en premier »), avec leur page, avant le détail.\n"
+  + "- HIÉRARCHISE la gravité : ne traite pas une coquille et un contresens avec le même poids. Dis ce qui est bloquant, important, ou mineur.\n"
+  + "- MOTIFS RÉCURRENTS : une même faute qui revient partout se présente UNE fois comme motif à corriger globalement (avec son nombre d'occurrences), au lieu d'être re-commentée une par une dans la prose.\n"
+  + "- EXHAUSTIVITÉ PRÉSERVÉE (impératif) : le TABLEAU D'ANNOTATIONS reste COMPLET — CHAQUE anomalie relevée y figure, numérotée, avec sa citation et sa page ; tu n'en retires AUCUNE. La hiérarchie ne concerne QUE la prose de synthèse et le verdict, jamais le tableau.\n"
+  + "- Verdict net, proportionné à la lecture réellement faite.";
+
 // Rédaction du rapport (évaluation ET correction). La réponse VISIBLE reste
 // bornée à 8192 (plafond universel de sécurité de l'API, cf. test), mais la
 // RÉFLEXION APPROFONDIE est élargie le 16/11/2026 (demande opérateur : rapprocher
@@ -1547,7 +1562,7 @@ export async function executeAiReading(jobId: string, params: AiRunParams): Prom
         + `\n\nRègles de forme : ${guidance} Tout tableau est rendu au format Markdown (| … |).`
         + (tpl!.footer ? `\n\nTermine par ce pied de rapport : ${tpl!.footer}` : "")
       : "";
-    const systemPrompt = prompt.systemPrompt + structureBlock + EDITOR_INSTRUCTION_RULES + NATURAL_WRITING_AND_AUTHENTICITY_RULES;
+    const systemPrompt = prompt.systemPrompt + structureBlock + EDITOR_INSTRUCTION_RULES + NATURAL_WRITING_AND_AUTHENTICITY_RULES + REPORT_HIERARCHY_RULES;
 
     const client = new Anthropic({ apiKey });
     const textOf = (blocks: { type: string }[]) =>

@@ -1674,6 +1674,14 @@ async function main() {
   // pôle concerné »). La Direction générale reçoit toujours toutes les notes.
   const releaseNotes: { slug: string; version: string; title: string; body: string; audienceAll?: boolean; permissionModules?: string[]; departmentCodes?: string[]; roleCodes?: string[] }[] = [
     {
+      slug: "2026-12-rapport-relecture-colonne-numero-et-page-word",
+      title: "Nouveauté — Rapports de relecture : numéros d'annotation lisibles et pages Word honnêtes",
+      version: "2026.12",
+      body: "Deux corrections sur les rapports de relecture produits par l'application. 1) La colonne « N° » du tableau d'annotations était trop étroite : au-delà de 99 annotations (100, 101…), les numéros se coupaient. Elle est maintenant assez large pour les grands rapports. 2) Les numéros de page pour un manuscrit Word (.docx). Un fichier Word ne contient pas ses pages « en dur » : Word les calcule à l'affichage. L'application les reconstruit, mais cette reconstruction peut se décaler d'une page. Désormais, pour un Word, le rapport écrit « page ≈ 7 (à confirmer) » au lieu d'un numéro présenté comme certain — et il cite toujours la phrase entière, que l'intégrateur retrouve en un instant (Ctrl+F). Pour un PDF, la page reste exacte. Mieux vaut une page honnêtement approximative qu'une page fausse. À noter : actif après le prochain déploiement, sur les nouvelles relectures.",
+      permissionModules: ["manuscripts", "production"],
+      departmentCodes: ["DIRED", "DG", "INFOG", "MAQ", "CQ"],
+    },
+    {
       slug: "2026-12-relecture-ia-zero-faute-inventee",
       version: "2026.12",
       title: "Nouveauté — Rapports de relecture : plus aucune faute ni page inventée",

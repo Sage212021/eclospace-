@@ -37,5 +37,10 @@ describe("Lisibilité du .docx de rapport (tableau d'annotations)", () => {
     expect(x).toContain("tensions familiales");
     expect(x).toContain("Répétition");
     expect(x).toContain("À corriger");
+    // La 1re colonne (« N° ») doit être assez large pour 3-4 chiffres (au-delà de
+    // 99 annotations les numéros se coupaient) : premier gridCol ≥ 900 DXA.
+    const firstGrid = /<w:gridCol w:w="(\d+)"\s*\/>/.exec(x);
+    expect(firstGrid).toBeTruthy();
+    expect(Number(firstGrid![1])).toBeGreaterThanOrEqual(900);
   });
 });
